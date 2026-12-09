@@ -1,7 +1,9 @@
 import { Order, RestaurantSettings } from '../types';
 import { formatCents, formatDateTime } from '../storage';
-import { Printer, X } from 'lucide-react';
+import { Printer, X, Zap } from 'lucide-react';
 import { OrderTotals } from './OrderTotals';
+import { buildBill } from '../lib/escpos';
+import { printBytes } from '../lib/printer';
 
 interface ReceiptModalProps {
   order: Order | null;
@@ -17,6 +19,14 @@ export function ReceiptModal({ order, settings, isOpen, onClose }: ReceiptModalP
     window.print();
   };
 
+  const handleThermalPrint = async () => {
+    try {
+      await printBytes(buildBill(order, settings, Boolean(settings.upiId)));
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
       <div 
@@ -28,11 +38,18 @@ export function ReceiptModal({ order, settings, isOpen, onClose }: ReceiptModalP
           <h3 className="font-semibold text-[16px] text-[#282824]">Receipt Preview</h3>
           <div className="flex items-center gap-2">
             <button
+              onClick={handleThermalPrint}
+              className="h-[36px] px-3 rounded-md bg-[#3D580B] text-white text-[13px] font-medium flex items-center gap-1.5 hover:bg-[#314609] transition-colors"
+            >
+              <Zap className="w-4 h-4" />
+              ESC/POS Print
+            </button>
+            <button
               onClick={handlePrint}
               className="h-[36px] px-3 rounded-md bg-[#282824] text-white text-[13px] font-medium flex items-center gap-1.5 hover:bg-black transition-colors"
             >
               <Printer className="w-4 h-4" />
-              Print receipt
+              Browser Print
             </button>
             <button
               onClick={onClose}
@@ -51,6 +68,9 @@ export function ReceiptModal({ order, settings, isOpen, onClose }: ReceiptModalP
             <h2 className="font-bold text-[18px] tracking-tight font-serif">{settings.name}</h2>
             <p className="text-[12px] text-[#63635D]">{settings.address}</p>
             <p className="text-[12px] text-[#63635D]">{settings.phone}</p>
+            {settings.receiptTaxId && (
+              <p className="text-[11px] font-semibold text-[#63635D]">GSTIN: {settings.receiptTaxId}</p>
+            )}
           </div>
 
           {/* Meta */}

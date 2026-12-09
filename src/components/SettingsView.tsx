@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { RestaurantSettings, Operator } from '../types';
+import { Esc } from '../lib/escpos';
+import { getPairedPrinter, pairPrinter, printBytes } from '../lib/printer';
 import { 
   Building2, 
   Percent, 
@@ -47,6 +49,8 @@ export function SettingsView({
   const [receiptFooter, setReceiptFooter] = useState(settings.receiptFooter || '');
   const [receiptTaxId, setReceiptTaxId] = useState(settings.receiptTaxId || '');
   const [upiId, setUpiId] = useState(settings.upiId || '');
+  const [paperWidth, setPaperWidth] = useState<58 | 80>(settings.paperWidth ?? 80);
+  const [printerName, setPrinterName] = useState(getPairedPrinter()?.name || '');
   const [kdsWarnMinutes, setKdsWarnMinutes] = useState(String(settings.kdsWarnMinutes ?? 8));
   const [kdsLateMinutes, setKdsLateMinutes] = useState(String(settings.kdsLateMinutes ?? 15));
   const [kdsError, setKdsError] = useState('');
@@ -97,6 +101,7 @@ export function SettingsView({
       receiptFooter: receiptFooter.trim(),
       receiptTaxId: receiptTaxId.trim(),
       upiId: upiId.trim(),
+      paperWidth,
       kdsWarnMinutes: parsedWarn,
       kdsLateMinutes: parsedLate,
       registerTileStyle,
@@ -385,6 +390,52 @@ export function SettingsView({
                 onChange={(e) => setReceiptFooter(e.target.value)}
                 className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
               />
+            </div>
+
+            <div>
+              <label className="font-medium text-[#282824] block mb-1">
+                Thermal Paper Width
+              </label>
+              <select
+                value={paperWidth}
+                onChange={(e) => setPaperWidth(Number(e.target.value) as 58 | 80)}
+                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px] bg-white"
+              >
+                <option value={80}>80mm (48 chars/line)</option>
+                <option value={58}>58mm (32 chars/line)</option>
+              </select>
+            </div>
+
+            <div className="flex items-end gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const n = await pairPrinter();
+                    setPrinterName(n);
+                    onShowToast(`Paired: ${n}`, 'success');
+                  } catch (e) {
+                    onShowToast((e as Error).message, 'error');
+                  }
+                }}
+                className="h-[40px] px-3 rounded border border-[#DEDFD8] bg-[#F7F6F3] text-[13px] font-medium hover:bg-[#EAE8E1]"
+              >
+                {printerName ? `Printer: ${printerName}` : 'Pair Thermal Printer'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await printBytes(new Esc().init().align('c').line(`Test Print ${paperWidth}mm`).line('0123456789'.repeat(paperWidth === 80 ? 4 : 3)).feed(3).cut().bytes());
+                    onShowToast('Test print sent', 'success');
+                  } catch (e) {
+                    onShowToast((e as Error).message, 'error');
+                  }
+                }}
+                className="h-[40px] px-3 rounded bg-[#3D580B] text-white text-[13px] font-medium hover:bg-[#314609]"
+              >
+                Test Print
+              </button>
             </div>
           </div>
         </div>

@@ -60,7 +60,7 @@ export function OrderTotals({
             {od.note ? ` · ${od.note}` : ''}
           </span>
           <span className={`font-medium shrink-0 ${od.amountCents > 0 ? 'text-[#AD3030]' : 'text-[#825400]'}`}>
-            {od.amountCents > 0 ? `−${formatCents(od.amountCents)}` : '$0.00'}
+            {od.amountCents > 0 ? `−${formatCents(od.amountCents)}` : formatCents(0)}
           </span>
         </div>
       ))}
@@ -77,8 +77,12 @@ export function OrderTotals({
       )}
 
       <div className={rowCls}>
-        <span className="text-[#63635D]">Tax ({settings.taxRatePercent}%)</span>
-        <span className="font-medium text-[#282824]">{formatCents(order.taxCents)}</span>
+        <span className="text-[#63635D]">CGST ({(settings.taxRatePercent / 2).toFixed(1).replace(/\.0$/, '')}%)</span>
+        <span className="font-medium text-[#282824]">{formatCents(Math.floor(order.taxCents / 2))}</span>
+      </div>
+      <div className={rowCls}>
+        <span className="text-[#63635D]">SGST ({(settings.taxRatePercent / 2).toFixed(1).replace(/\.0$/, '')}%)</span>
+        <span className="font-medium text-[#282824]">{formatCents(order.taxCents - Math.floor(order.taxCents / 2))}</span>
       </div>
 
       <div

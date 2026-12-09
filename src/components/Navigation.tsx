@@ -10,13 +10,17 @@ import {
   ChefHat,
   ChevronDown,
   Clock,
+  Cloud,
   Grid2x2,
   Menu as HamburgerIcon,
   ReceiptText,
   Settings as SettingsIcon,
+  ShieldCheck,
   SquareAsterisk,
+  TrendingUp,
   Users,
   UtensilsCrossed,
+  Wallet,
   X,
 } from 'lucide-react';
 
@@ -33,6 +37,8 @@ interface NavigationProps {
   waitlistCount?: number;
   inventoryAlertCount?: number;
   happyHourLive?: boolean;
+  cloudLabel?: string;
+  onOpenCloudLogin?: () => void;
   children?: React.ReactNode;
 }
 
@@ -65,8 +71,11 @@ const NAV_GROUPS: Array<{ title: string; items: NavItemDef[] }> = [
   {
     title: 'Manage',
     items: [
+      { id: 'dashboard', label: 'Dashboard', icon: TrendingUp },
+      { id: 'expenses', label: 'Expenses', icon: Wallet },
       { id: 'reports', label: 'Reports', icon: ChartColumn },
       { id: 'shifts', label: 'Shifts', icon: Clock },
+      { id: 'admin', label: 'Super Admin', icon: ShieldCheck },
       { id: 'settings', label: 'Settings', icon: SettingsIcon },
     ],
   },
@@ -85,6 +94,8 @@ export function Navigation({
   waitlistCount = 0,
   inventoryAlertCount = 0,
   happyHourLive = false,
+  cloudLabel,
+  onOpenCloudLogin,
   children,
 }: NavigationProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -271,6 +282,16 @@ export function Navigation({
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
+          {onOpenCloudLogin && (
+            <button
+              type="button"
+              onClick={onOpenCloudLogin}
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F7F6F3] border border-[#DEDFD8] text-[12px] font-medium text-[#282824] hover:bg-[#EAE8E1]"
+            >
+              <Cloud className="w-3.5 h-3.5 text-[#3D580B]" />
+              <span>{cloudLabel || 'Cloud Login'}</span>
+            </button>
+          )}
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F7F6F3] border border-[#DEDFD8] text-[12px]">
             <span
               className={`w-2 h-2 rounded-full ${

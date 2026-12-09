@@ -27,6 +27,14 @@ import { ShiftsView } from './components/ShiftsView';
 import { SettingsView } from './components/SettingsView';
 import { ReceiptModal } from './components/ReceiptModal';
 import { Toast, ToastMessage } from './components/Toast';
+import { BackendLoginModal } from './components/BackendLoginModal';
+import { IncomingOrdersBanner } from './components/IncomingOrdersBanner';
+import { ExpensesView } from './components/ExpensesView';
+import { OwnerDashboardView } from './components/OwnerDashboardView';
+import { SuperAdminView } from './components/SuperAdminView';
+import { BackendSession, getSession, markOrderDirty, setSession, startAutoSync } from './lib/backend';
+import { buildKot } from './lib/escpos';
+import { isPrinterReady, printBytes } from './lib/printer';
 
 const Landing = lazy(() =>
   import('./components/landing/Landing').then((m) => ({ default: m.Landing }))
@@ -49,6 +57,9 @@ const NAV_TITLES: Record<ActiveNav, string> = {
   customers: 'Customers',
   reports: 'Reports',
   shifts: 'Shifts',
+  expenses: 'Expenses',
+  dashboard: 'Owner Dashboard',
+  admin: 'Super Admin',
   settings: 'Settings',
 };
 
@@ -137,6 +148,10 @@ export function App() {
 
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [cloudSession, setCloudSession] = useState<BackendSession | null>(() => getSession());
+  const [isCloudLoginOpen, setIsCloudLoginOpen] = useState(false);
+
+  useEffect(() => startAutoSync(() => settings, 10_000), [settings]);
 
   const showToast = (
     message: string,
@@ -200,6 +215,7 @@ export function App() {
 
   const handleUpdateCurrentOrder = (updated: Order) => {
     const saved = saveOrder(updated);
+    if (saved.lines.some((l) => l.sent) || saved.payments.length > 0) markOrderDirty(saved);
     setCurrentOrder(saved);
     setCurrentRegisterOrderId(saved.id);
   };
@@ -226,8 +242,15 @@ export function App() {
     }
 
     const saved = saveOrder(order);
+    markOrderDirty(saved);
     setCurrentOrder(saved);
     setCurrentRegisterOrderId(saved.id);
+
+    if (newlySentLines.length > 0 && isPrinterReady()) {
+      const hadSentBefore = order.lines.some((l) => l.sent && !newlySentLines.some((n) => n.id === l.id));
+      const kotNo = Math.max(1, order.timeline.filter((t) => t.description.includes('sent')).length);
+      printBytes(buildKot(saved, newlySentLines, settings, kotNo, hadSentBefore)).catch(() => undefined);
+    }
 
     if (order.type === 'dine_in' && order.tableNumber !== null) {
       const table = tables.find((t) => t.number === order.tableNumber);
@@ -291,6 +314,7 @@ export function App() {
       ],
     };
     saveOrder(closedOrder);
+    markOrderDirty(closedOrder);
 
     if (order.type === 'dine_in' && order.tableNumber !== null) {
       const table = tables.find((t) => t.number === order.tableNumber);
@@ -475,6 +499,15 @@ export function App() {
         waitlistCount={waitlistCount}
         inventoryAlertCount={inventoryAlertCount}
         happyHourLive={happyHourLive}
+        cloudLabel={cloudSession ? `${cloudSession.name} (${cloudSession.role})` : 'Cloud Login'}
+        onOpenCloudLogin={() => {
+          if (cloudSession && confirm(`Signed in as ${cloudSession.name}. Sign out?`)) {
+            setSession(null);
+            setCloudSession(null);
+          } else if (!cloudSession) {
+            setIsCloudLoginOpen(true);
+          }
+        }}
       >
         <div className="flex-1 flex flex-col h-[calc(100vh-56px)] overflow-hidden">
           {route.nav === 'register' && (
@@ -508,7 +541,7 @@ export function App() {
               activeOperator={activeOperator}
               currentShift={currentShift}
               onSelectOrderForRegister={handleSelectOrderForRegister}
-              onUpdateOrder={(ord) => saveOrder(ord)}
+              onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
               onOpenReceipt={(ord) => setReceiptOrder(ord)}
               onShowToast={showToast}
             />
@@ -536,7 +569,7 @@ export function App() {
               settings={settings}
               onUpdateTable={(t) => saveTable(t)}
               onUpdateTablesBatch={(batch) => saveTablesBatch(batch)}
-              onUpdateOrder={(ord) => saveOrder(ord)}
+              onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
               onSeatParty={handleSeatParty}
               onOpenOrderInRegister={handleSelectOrderForRegister}
               onShowToast={showToast}
@@ -638,6 +671,10 @@ export function App() {
             />
           )}
 
+          {route.nav === 'expenses' && <ExpensesView onShowToast={showToast} />}
+          {route.nav === 'dashboard' && <OwnerDashboardView onShowToast={showToast} />}
+          {route.nav === 'admin' && <SuperAdminView onShowToast={showToast} />}
+
           {route.nav === 'settings' && (
             <SettingsView
               settings={settings}
@@ -665,6 +702,33 @@ export function App() {
         onClose={() => setReceiptOrder(null)}
       />
 
+      <IncomingOrdersBanner
+        session={cloudSession}
+        settings={settings}
+        onAcceptOrder={(o) => saveOrder(o)}
+        onShowToast={showToast}
+      />
+      <BackendLoginModal
+        isOpen={isCloudLoginOpen}
+        onClose={() => setIsCloudLoginOpen(false)}
+        onSuccess={(s) => {
+          setCloudSession(s);
+          if (s.outlet) {
+            saveSettings({
+              ...settings,
+              name: s.outlet.name,
+              restaurantName: s.outlet.name,
+              address: s.outlet.address || settings.address,
+              phone: s.outlet.phone || settings.phone,
+              receiptTaxId: s.outlet.gstin || settings.receiptTaxId,
+              upiId: s.outlet.upi_id || settings.upiId,
+              paperWidth: s.outlet.paper_width,
+              taxRatePercent: s.outlet.default_gst_rate,
+            });
+          }
+          showToast(`Signed in to ${s.outlet?.name || 'Platform Admin'}`, 'success');
+        }}
+      />
       <Toast toasts={toasts} onDismiss={removeToast} />
     </div>
   );

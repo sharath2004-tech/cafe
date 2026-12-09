@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, BackendSession, wsUrl } from '../lib/backend';
+import { buildKot } from '../lib/escpos';
+import { isPrinterReady, printBytes } from '../lib/printer';
+import type { Order, RestaurantSettings } from '../types';
+
+interface Incoming {
+  id: string;
+  customer_name: string;
+  total: number;
+  source: string;
+  table: string | null;
+  items: { name: string; qty: number }[];
+}
+
+function chime() {
+  try {
+    const ctx = new AudioContext();
+    [880, 1175, 880, 1175].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f;
+      o.connect(g);
+      g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.25 + 0.22);
+      o.start(ctx.currentTime + i * 0.25);
+      o.stop(ctx.currentTime + i * 0.25 + 0.25);
+    });
+  } catch { /* audio blocked before gesture */ }
+}
+
+export function IncomingOrdersBanner({
+  session,
+  settings,
+  onAcceptOrder,
+  onShowToast,
+}: {
+  session: BackendSession | null;
+  settings: RestaurantSettings;
+  onAcceptOrder: (order: Order) => void;
+  onShowToast: (msg: string, type?: 'success' | 'warning' | 'error' | 'info') => void;
+}) {
+  const [list, setList] = useState<Incoming[]>([]);
+  const cbRef = useRef({ onAcceptOrder, onShowToast });
+  cbRef.current = { onAcceptOrder, onShowToast };
+
+  useEffect(() => {
+    if (!session?.outlet) return;
+    let ws: WebSocket, stop = false, ping: number;
+    const connect = () => {
+      ws = new WebSocket(wsUrl(session.token));
+      ws.onmessage = (m) => {
+        const { event, data } = JSON.parse(m.data);
+        if (event === 'order.new') {
+          setList((l) => (l.some((x) => x.id === data.id) ? l : [...l, data]));
+          chime();
+        }
+        if (event === 'order.accepted' || (event === 'order.updated' && data.status !== 'PENDING_ACCEPT')) {
+          setList((l) => l.filter((x) => x.id !== data.id));
+        }
+      };
+      ws.onopen = () => {
+        ping = window.setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000);
+      };
+      ws.onclose = () => {
+        window.clearInterval(ping);
+        if (!stop) window.setTimeout(connect, 3000);
+      };
+    };
+    connect();
+    return () => {
+      stop = true;
+      window.clearInterval(ping);
+      ws?.close();
+    };
+  }, [session?.token, session?.outlet?.id]);
+
+  const accept = async (inc: Incoming) => {
+    try {
+      const r = await api(`/orders/${inc.id}/accept`, { method: 'POST' });
+      const now = new Date().toISOString();
+      const lines = (r.items || []).map((i: any) => ({
+        id: i.id,
+        menuItemId: i.menu_item_id || i.id,
+        nameSnapshot: i.name + (i.variant ? ` (${i.variant})` : ''),
+        basePriceCentsSnapshot: Math.round(i.unit_price * 100),
+        quantity: i.qty,
+        selectedModifiers: (i.addons || []).map((a: string) => ({
+          groupId: 'addon',
+          groupName: 'Addon',
+          optionId: a,
+          optionName: a,
+          priceDeltaCents: 0,
+        })),
+        unitPriceCentsSnapshot: Math.round(i.unit_price * 100),
+        taxRatePercentSnapshot: i.tax_rate,
+        lineTotalCents: Math.round(i.unit_price * 100) * i.qty,
+        station: 'grill' as const,
+        addedAt: now,
+        sent: true,
+        sentAt: now,
+        bumpedAt: null,
+        voided: false,
+        voidReason: null,
+        voidedAt: null,
+        lineNote: '',
+        lineDiscountType: 'none' as const,
+        lineDiscountKind: null,
+        lineDiscountValue: 0,
+        lineDiscountLabel: null,
+        lineDiscountRuleId: null,
+        lineDiscountCents: 0,
+        compReason: null,
+        approvedBy: null,
+      }));
+      const order: Order = {
+        id: r.id,
+        orderNumber: `${inc.source === 'WHATSAPP' ? 'WA' : 'WEB'}-${String(r.id).slice(0, 6).toUpperCase()}`,
+        type: inc.table ? 'dine_in' : 'takeaway',
+        tableNumber: inc.table ? Number(inc.table) || null : null,
+        guestCount: 1,
+        customerId: null,
+        customerName: r.customer_name || null,
+        customerPhone: r.customer_phone || null,
+        operatorId: 'web',
+        operatorName: inc.source,
+        serviceStatus: 'sent',
+        paymentStatus: r.payments?.length ? 'paid' : 'unpaid',
+        lines,
+        orderDiscounts: [],
+        subtotalCents: Math.round((r.subtotal || 0) * 100),
+        lineDiscountCents: 0,
+        compCents: 0,
+        happyHourCents: 0,
+        orderDiscountCents: 0,
+        discountCents: Math.round((r.discount_amount || 0) * 100),
+        serviceChargeCents: 0,
+        taxCents: Math.round((r.tax_amount || 0) * 100),
+        totalDueCents: Math.round((r.total || 0) * 100),
+        amountPaidCents: r.payments?.length ? Math.round((r.total || 0) * 100) : 0,
+        refundedAmountCents: 0,
+        payments: (r.payments || []).map((p: any, idx: number) => ({
+          id: `pay-${idx}`,
+          timestamp: now,
+          shiftId: null,
+          method: p.mode === 'CASH' ? 'cash' : 'card_demo',
+          amountCents: Math.round(p.amount * 100),
+          operatorId: 'web',
+          operatorName: inc.source,
+        })),
+        refunds: [],
+        openedAt: r.created_at || now,
+        sentAt: now,
+        closedAt: null,
+        shiftId: null,
+        prepNote: '',
+        internalNote: '',
+        reservationId: null,
+        timeline: [{ timestamp: now, description: `Accepted ${inc.source} order`, operatorName: 'POS' }],
+      };
+      cbRef.current.onAcceptOrder(order);
+      if (isPrinterReady() && r.kot) {
+        printBytes(buildKot(order, lines, settings, r.kot.kot_no)).catch(() => undefined);
+      }
+      cbRef.current.onShowToast(`${inc.source} order accepted & KOT sent`, 'success');
+      setList((l) => l.filter((x) => x.id !== inc.id));
+    } catch (e) {
+      cbRef.current.onShowToast((e as Error).message, 'error');
+    }
+  };
+
+  const reject = async (inc: Incoming) => {
+    const reason = prompt('Reason for rejecting order:') ?? '';
+    await api(`/orders/${inc.id}/reject?reason=${encodeURIComponent(reason)}`, { method: 'POST' });
+    setList((l) => l.filter((x) => x.id !== inc.id));
+  };
+
+  if (!list.length) return null;
+  return (
+    <div className="fixed top-2 inset-x-4 z-50 space-y-2 max-w-2xl mx-auto">
+      {list.map((o) => (
+        <div key={o.id} className="bg-[#FFF2D1] border-2 border-[#825400] rounded-xl p-3 flex items-center gap-3 shadow-lg">
+          <div className="flex-1 text-[13px] text-[#282824]">
+            <b>{o.source === 'WHATSAPP' ? 'WhatsApp' : 'Web'} order</b> · {o.customer_name}
+            {o.table && ` · Table ${o.table}`} · ₹{o.total}
+            <div className="text-[12px] text-[#63635D]">
+              {o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+            </div>
+          </div>
+          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#3D580B] text-white rounded-lg text-[13px] font-semibold">
+            Accept &amp; KOT
+          </button>
+          <button onClick={() => reject(o)} className="px-3 py-2 bg-[#AD3030] text-white rounded-lg text-[13px] font-semibold">
+            Reject
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}

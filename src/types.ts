@@ -10,6 +10,9 @@ export type ActiveNav =
   | 'customers'
   | 'reports'
   | 'shifts'
+  | 'expenses'
+  | 'dashboard'
+  | 'admin'
   | 'settings';
 
 export type NavTab = ActiveNav;
@@ -66,6 +69,7 @@ export interface RestaurantSettings {
   timezone: string;
   currency: string;
   upiId?: string;
+  paperWidth?: 58 | 80;
   taxRatePercent: number;
   serviceChargeEnabled: boolean;
   serviceChargePercent: number;
@@ -107,6 +111,8 @@ export interface MenuItem {
   description: string;
   priceCents: number;
   taxCategory: 'standard' | 'exempt';
+  taxRatePercent?: number | null;
+  isVeg?: boolean;
   station: Station;
   available: boolean;
   archived: boolean;
@@ -149,6 +155,7 @@ export interface OrderLine {
   quantity: number;
   selectedModifiers: OrderLineModifier[];
   unitPriceCentsSnapshot: number;
+  taxRatePercentSnapshot?: number;
   lineTotalCents: number;
   station: Station;
   addedAt: string;
@@ -222,6 +229,7 @@ export interface Order {
   guestCount: number;
   customerId: string | null;
   customerName: string | null;
+  customerPhone?: string | null;
   operatorId: string;
   operatorName: string;
   shiftId: string | null;

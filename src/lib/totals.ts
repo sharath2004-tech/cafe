@@ -113,18 +113,16 @@ export function recalculateOrderTotals(
     ? Math.round((discountedSubtotal * settings.serviceChargePercent) / 100)
     : 0;
 
-  let taxableNet = 0;
+  const ratio = afterLines > 0 ? Math.max(0, afterLines - orderDiscountCents) / afterLines : 1;
+  let taxCents = 0;
   for (const line of updatedLines) {
     if (line.voided) continue;
     const item = menuItemsMap.get(line.menuItemId);
     if (item && item.taxCategory === 'exempt') continue;
-    taxableNet += Math.max(0, line.lineTotalCents - line.lineDiscountCents);
+    const rate = line.taxRatePercentSnapshot ?? item?.taxRatePercent ?? settings.taxRatePercent;
+    const net = Math.max(0, line.lineTotalCents - line.lineDiscountCents) * ratio;
+    taxCents += Math.round((net * rate) / 100);
   }
-
-  const ratio = afterLines > 0 ? Math.max(0, afterLines - orderDiscountCents) / afterLines : 1;
-  const taxCents = Math.round(
-    (Math.round(taxableNet * ratio) * settings.taxRatePercent) / 100
-  );
 
   const totalDueCents = discountedSubtotal + serviceChargeCents + taxCents;
 
