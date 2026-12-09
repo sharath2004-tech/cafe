@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Order, Shift, Operator, RestaurantSettings, PaymentRecord } from '../types';
 import { formatCents } from '../storage';
+import QRCode from 'qrcode';
 import { CreditCard, DollarSign, Split, CheckCircle2, AlertTriangle, Printer, X } from 'lucide-react';
 
 interface PaymentDialogProps {
@@ -64,16 +65,16 @@ export function PaymentDialog({
   // Quick tender buttons for Cash
   const quickAmounts = [
     { label: 'Exact', value: currentRemainingCents },
-    { label: '$20', value: 2000 },
-    { label: '$50', value: 5000 },
-    { label: '$100', value: 10000 },
+    { label: '₹100', value: 2000 },
+    { label: '₹200', value: 20000 },
+    { label: '₹500', value: 50000 },
     {
-      label: `Next $5 (${formatCents(Math.ceil(currentRemainingCents / 500) * 500)})`,
-      value: Math.ceil(currentRemainingCents / 500) * 500,
+      label: `Next ₹10 (${formatCents(Math.ceil(currentRemainingCents / 1000) * 1000)})`,
+      value: Math.ceil(currentRemainingCents / 1000) * 1000,
     },
     {
-      label: `Next $10 (${formatCents(Math.ceil(currentRemainingCents / 1000) * 1000)})`,
-      value: Math.ceil(currentRemainingCents / 1000) * 1000,
+      label: `Next ₹50 (${formatCents(Math.ceil(currentRemainingCents / 5000) * 5000)})`,
+      value: Math.ceil(currentRemainingCents / 5000) * 5000,
     },
   ].filter((a) => a.value >= currentRemainingCents);
 
@@ -293,7 +294,7 @@ export function PaymentDialog({
                 }`}
               >
                 <CreditCard className="w-4 h-4" />
-                Card demo
+                UPI
               </button>
               <button
                 onClick={() => setActiveTab('cash')}
@@ -322,59 +323,7 @@ export function PaymentDialog({
             {/* Tab 1: Card Demo */}
             {activeTab === 'card_demo' && (
               <div className="flex flex-col gap-4 py-2">
-                <div className="p-4 rounded-lg bg-[#EAF5EE] border border-[#256044]/20 text-[#256044] text-[13px] flex flex-col gap-1">
-                  <span className="font-bold">Simulated payment — no card will be charged</span>
-                  <span>
-                    In demo mode, card transactions are processed locally without connecting to payment hardware.
-                  </span>
-                </div>
-
-                <div>
-                  <span className="block text-[12px] font-semibold uppercase tracking-[0.06em] text-[#63635D] mb-2">
-                    Tip
-                  </span>
-                  <div className="grid grid-cols-5 gap-2">
-                    {(
-                      [
-                        { id: '18', label: '18%', sub: formatCents(Math.round(currentRemainingCents * 0.18)) },
-                        { id: '20', label: '20%', sub: formatCents(Math.round(currentRemainingCents * 0.2)) },
-                        { id: '22', label: '22%', sub: formatCents(Math.round(currentRemainingCents * 0.22)) },
-                        { id: 'custom', label: 'Custom', sub: 'Amount' },
-                        { id: 'none', label: 'No tip', sub: '$0.00' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={tipMode === opt.id}
-                        onClick={() => setTipMode(opt.id)}
-                        className={`h-16 rounded-lg border px-1 flex flex-col items-center justify-center text-center transition-colors ${
-                          tipMode === opt.id
-                            ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                            : 'bg-white border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
-                        }`}
-                      >
-                        <span className="text-[13px] font-semibold">{opt.label}</span>
-                        <span className="text-[11px] opacity-80 tabular-nums">{opt.sub}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {tipMode === 'custom' && (
-                    <div className="mt-2 relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#63635D]">$</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.50"
-                        aria-label="Custom tip amount"
-                        value={customTipDollars}
-                        onChange={(e) => setCustomTipDollars(e.target.value)}
-                        placeholder="0.00"
-                        className="w-full h-11 pl-7 pr-3 rounded-[6px] border border-[#DEDFD8] text-[14px] tabular-nums"
-                      />
-                    </div>
-                  )}
-                </div>
+                <UpiQr upiId={settings.upiId} name={settings.name} amountCents={currentRemainingCents} note={order.id} />
 
                 <div className="flex justify-between items-center py-2 text-[15px]">
                   <span className="text-[#63635D]">Charge Amount{cardTipCents > 0 ? ' (incl. tip)' : ''}:</span>
@@ -388,7 +337,7 @@ export function PaymentDialog({
                   className="h-[48px] rounded-md bg-[#3D580B] text-white text-[15px] font-semibold hover:bg-[#314609] transition-colors flex items-center justify-center gap-2"
                 >
                   <CreditCard className="w-5 h-5" />
-                  Process Card Demo ({formatCents(currentRemainingCents + cardTipCents)})
+                  Confirm UPI payment ({formatCents(currentRemainingCents + cardTipCents)})
                 </button>
               </div>
             )}
@@ -408,7 +357,7 @@ export function PaymentDialog({
                     Tendered Cash Amount
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-3 text-[#63635D] text-[16px]">$</span>
+                    <span className="absolute left-3 top-3 text-[#63635D] text-[16px]">₹</span>
                     <input
                       type="number"
                       step="0.01"
@@ -473,7 +422,7 @@ export function PaymentDialog({
                     {pendingPayments.map((p, i) => (
                       <div key={p.id} className="flex justify-between items-center text-[13px]">
                         <span>
-                          {i + 1}. {p.method === 'cash' ? 'Cash' : 'Card demo'}
+                          {i + 1}. {p.method === 'cash' ? 'Cash' : 'UPI'}
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold tabular-nums">
@@ -503,7 +452,7 @@ export function PaymentDialog({
                         onChange={(e) => setSplitMethod(e.target.value as 'cash' | 'card_demo')}
                         className="h-[44px] px-3 w-full rounded-md border border-[#DEDFD8] text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-[#3D580B]"
                       >
-                        <option value="card_demo">Card demo</option>
+                        <option value="card_demo">UPI</option>
                         <option value="cash">Cash</option>
                       </select>
                     </div>
@@ -549,6 +498,24 @@ export function PaymentDialog({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function UpiQr({ upiId, name, amountCents, note }: { upiId?: string; name: string; amountCents: number; note: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!upiId || amountCents <= 0) { setSrc(''); return; }
+    const link = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${(amountCents / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(note.slice(-8))}`;
+    QRCode.toDataURL(link, { width: 220, margin: 1 }).then(setSrc);
+  }, [upiId, name, amountCents, note]);
+  if (!upiId) {
+    return <div className="p-3 rounded-md bg-[#FFF2D1] text-[#825400] text-[13px]">Add your UPI ID in Settings to show a payment QR. You can still confirm the payment below once the customer has paid.</div>;
+  }
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {src && <img src={src} alt="UPI QR code" width={220} height={220} />}
+      <span className="text-[12px] text-[#63635D]">Scan with any UPI app · {upiId}</span>
     </div>
   );
 }

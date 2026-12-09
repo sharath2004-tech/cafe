@@ -65,6 +65,7 @@ export interface RestaurantSettings {
   receiptTaxId?: string;
   timezone: string;
   currency: string;
+  upiId?: string;
   taxRatePercent: number;
   serviceChargeEnabled: boolean;
   serviceChargePercent: number;

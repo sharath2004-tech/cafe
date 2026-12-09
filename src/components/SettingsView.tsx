@@ -46,6 +46,7 @@ export function SettingsView({
   const [receiptHeader, setReceiptHeader] = useState(settings.receiptHeader || '');
   const [receiptFooter, setReceiptFooter] = useState(settings.receiptFooter || '');
   const [receiptTaxId, setReceiptTaxId] = useState(settings.receiptTaxId || '');
+  const [upiId, setUpiId] = useState(settings.upiId || '');
   const [kdsWarnMinutes, setKdsWarnMinutes] = useState(String(settings.kdsWarnMinutes ?? 8));
   const [kdsLateMinutes, setKdsLateMinutes] = useState(String(settings.kdsLateMinutes ?? 15));
   const [kdsError, setKdsError] = useState('');
@@ -95,6 +96,7 @@ export function SettingsView({
       receiptHeader: receiptHeader.trim(),
       receiptFooter: receiptFooter.trim(),
       receiptTaxId: receiptTaxId.trim(),
+      upiId: upiId.trim(),
       kdsWarnMinutes: parsedWarn,
       kdsLateMinutes: parsedLate,
       registerTileStyle,
@@ -338,12 +340,25 @@ export function SettingsView({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
             <div>
               <label className="font-medium text-[#282824] block mb-1">
-                Receipt Tax ID / Registration #
+                GSTIN (printed on bills)
               </label>
               <input
                 type="text"
                 value={receiptTaxId}
-                onChange={(e) => setReceiptTaxId(e.target.value)}
+                onChange={(e) => setReceiptTaxId(e.target.value.toUpperCase())}
+                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+              />
+            </div>
+
+            <div>
+              <label className="font-medium text-[#282824] block mb-1">
+                UPI ID (for payment QR)
+              </label>
+              <input
+                type="text"
+                placeholder="yourcafe@upi"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value.trim())}
                 className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
               />
             </div>

@@ -11,7 +11,7 @@ import {
 export function formatCents(cents: number): string {
   const isNegative = cents < 0;
   const absDollars = Math.abs(Math.round(cents)) / 100;
-  const formatted = `$${absDollars.toLocaleString('en-US', {
+  const formatted = `₹${absDollars.toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -20,7 +20,7 @@ export function formatCents(cents: number): string {
 
 export function formatDollarsWhole(cents: number): string {
   const roundedDollars = Math.round(cents / 100);
-  return `$${roundedDollars.toLocaleString('en-US')}`;
+  return `₹${roundedDollars.toLocaleString('en-IN')}`;
 }
 
 export function computeLineDiscountCents(line: OrderLine): number {
