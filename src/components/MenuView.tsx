@@ -33,6 +33,7 @@ import {
   AlertCircle,
   LayoutGrid,
   List,
+  Trash2,
   Upload,
 } from 'lucide-react';
 
@@ -287,6 +288,40 @@ export function MenuView({
     onShowToast(`Archived ${item.name}`, 'info');
   };
 
+  const handleAddCategory = () => {
+    const raw = prompt('New category name:');
+    const name = raw?.trim();
+    if (!name) return;
+    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      onShowToast('A category with this name already exists', 'warning');
+      return;
+    }
+    const maxSort = categories.reduce((m, c) => Math.max(m, c.sortOrder), 0);
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `cat-${Date.now()}`;
+    onSaveCategory({
+      id: categories.some((c) => c.id === id) ? `${id}-${Date.now()}` : id,
+      name,
+      sortOrder: maxSort + 1,
+      visible: true,
+    });
+    onShowToast(`Category "${name}" added`, 'success');
+  };
+
+  const handleDeleteCategory = (cat: Category, itemCount: number) => {
+    if (itemCount > 0) {
+      onShowToast(`Move or archive the ${itemCount} item(s) in "${cat.name}" before deleting it.`, 'warning');
+      return;
+    }
+    if (!confirm(`Delete category "${cat.name}"?`)) return;
+    const remaining = categories
+      .filter((c) => c.id !== cat.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((c, idx) => ({ ...c, sortOrder: idx + 1 }));
+    onSaveCategoriesBatch(remaining);
+    if (selectedCategory === cat.id) setSelectedCategory('all');
+    onShowToast(`Category "${cat.name}" deleted`, 'info');
+  };
+
   // Move Category Up / Down
   const handleMoveCategory = (index: number, direction: 'up' | 'down') => {
     const sorted = [...categories].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -428,6 +463,13 @@ export function MenuView({
               <span className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
                 Categories
               </span>
+              <button
+                type="button"
+                onClick={handleAddCategory}
+                className="text-[12px] font-semibold text-[#6E1414] hover:underline inline-flex items-center gap-0.5"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -504,6 +546,14 @@ export function MenuView({
                           ) : (
                             <EyeOff className="w-3.5 h-3.5" />
                           )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(cat, count)}
+                          className="p-1 text-[#6B584C] hover:text-[#AD3030]"
+                          title="Delete category"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
