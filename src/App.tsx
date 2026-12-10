@@ -34,7 +34,10 @@ import { ExpensesView } from './components/ExpensesView';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { SuperAdminView } from './components/SuperAdminView';
 import { SuperAdminLoginView } from './components/SuperAdminLoginView';
+import { AuthFlow } from './components/auth/AuthFlow';
+import { authApi } from './components/auth/authApi';
 import {
+  AUTH_EVENT,
   BackendSession,
   fetchBackendMenu,
   fetchBackendTables,
@@ -91,6 +94,10 @@ function parseHashRoute(): Route {
   const [pathPart, queryPart] = clean.split('?');
   if (pathPart === 'super-admin') {
     return { kind: 'super_admin_login' };
+  }
+  if (pathPart === 'auth' || pathPart.startsWith('auth/')) {
+    const sub = pathPart.split('/')[1] as 'login' | 'signup' | 'forgot' | 'mobile' | undefined;
+    return { kind: 'auth', screen: sub ?? 'login' };
   }
   const seg = pathPart.split('/')[0] as ActiveNav;
   if (VALID_NAVS.has(seg)) {
@@ -292,13 +299,22 @@ export function App() {
     const onHashChange = () => {
       setRoute(parseHashRoute());
     };
+    const onAuthChange = () => {
+      setCloudSession(getSession());
+    };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener(AUTH_EVENT, onAuthChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener(AUTH_EVENT, onAuthChange);
+    };
   }, []);
 
   useEffect(() => {
     if (route.kind === 'super_admin_login') {
       document.title = 'Platform Super-Admin · Urban Crave';
+    } else if (route.kind === 'auth') {
+      document.title = 'Sign In · Urban Crave';
     } else if (route.kind === 'landing') {
       document.title = 'Urban Crave · The Kitchen';
     } else {
@@ -635,6 +651,7 @@ export function App() {
   );
 
   const handleLogoutCloud = () => {
+    if (cloudSession?.refresh_token) authApi.logout(cloudSession.refresh_token);
     setSession(null);
     setCloudSession(null);
     showToast('Signed out of Cloud POS', 'info');
@@ -650,19 +667,25 @@ export function App() {
           hydrateFromCloud().catch(() => undefined);
         }
         showToast(`Signed in to ${s.outlet?.name || 'Platform Admin'} (${s.role})`, 'success');
-        if (route.kind === 'super_admin_login') {
-    if (cloudSession?.role === 'SUPER_ADMIN') {
-      return <SuperAdminView onShowToast={showToast} />;
-    }
+        if (route.kind === 'landing') {
+          navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
+        }
+      }}
+    />
+  );
+
+  if (route.kind === 'auth') {
     return (
       <>
-        <SuperAdminLoginView
+        <AuthFlow
+          initialScreen={route.screen ?? 'login'}
           onSuccess={(s) => {
             setCloudSession(s);
-            navigateTo('admin');
-            showToast('Signed in as Platform Super-Admin', 'success');
+            if (s.outlet) hydrateFromCloud().catch(() => undefined);
+            showToast(`Welcome, ${s.name}`, 'success');
+            navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
           }}
-          onBackToPos={() => {
+          onBack={() => {
             window.location.hash = '#/';
           }}
         />
@@ -670,13 +693,6 @@ export function App() {
       </>
     );
   }
-
-  if (route.kind === 'landing') {
-          navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
-        }
-      }}
-    />
-  );
 
   if (route.kind === 'super_admin_login') {
     if (cloudSession?.role === 'SUPER_ADMIN') {
@@ -712,7 +728,7 @@ export function App() {
             settings={settings}
             cloudSession={cloudSession}
             effectiveRole={effectiveRole}
-            onOpenCloudLogin={() => setIsCloudLoginOpen(true)}
+            onOpenCloudLogin={() => { window.location.hash = '#/auth/login'; }}
             onLogoutCloud={handleLogoutCloud}
             onNavigate={navigateTo}
           />
@@ -742,10 +758,9 @@ export function App() {
         cloudLabel={cloudSession ? `${cloudSession.name} (${cloudSession.role})` : 'Cloud Login'}
         onOpenCloudLogin={() => {
           if (cloudSession && confirm(`Signed in as ${cloudSession.name}. Sign out?`)) {
-            setSession(null);
-            setCloudSession(null);
+            handleLogoutCloud();
           } else if (!cloudSession) {
-            setIsCloudLoginOpen(true);
+            window.location.hash = '#/auth/login';
           }
         }}
       >

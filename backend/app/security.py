@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -22,19 +23,56 @@ def verify_pin(pin: str, hashed: str) -> bool:
     return bcrypt.checkpw(pin.encode(), hashed.encode())
 
 
+def _pw_digest(password: str) -> bytes:
+    # SHA-256 pre-hash so passwords longer than bcrypt's 72-byte limit are fully used
+    return hashlib.sha256(password.encode()).hexdigest().encode()
+
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(_pw_digest(password), bcrypt.gensalt()).decode()
+
+
+def verify_password(password: str, hashed: str | None) -> bool:
+    # Always run a bcrypt check (even for unknown users) so timing doesn't reveal whether an account exists
+    target = hashed or _DUMMY_HASH
+    ok = bcrypt.checkpw(_pw_digest(password), target.encode())
+    return ok and hashed is not None
+
+
+_DUMMY_HASH = bcrypt.hashpw(b"dummy", bcrypt.gensalt()).decode()
+
+
 def make_token(user: User) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(hours=settings.jwt_expire_hours)
+    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_minutes)
     return jwt.encode(
         {"sub": str(user.id), "outlet_id": str(user.outlet_id) if user.outlet_id else None,
-         "role": user.role.value, "exp": exp},
+         "role": user.role.value, "typ": "access", "exp": exp},
         settings.jwt_secret, algorithm="HS256")
+
+
+def make_signup_token(phone: str) -> str:
+    exp = datetime.now(timezone.utc) + timedelta(minutes=15)
+    return jwt.encode({"sub": phone, "typ": "signup", "exp": exp}, settings.jwt_secret, algorithm="HS256")
+
+
+def decode_signup_token(token: str) -> str:
+    try:
+        data = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    except JWTError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired. Please verify your number again.")
+    if data.get("typ") != "signup":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid session")
+    return data["sub"]
 
 
 def decode_token(token: str) -> dict:
     try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        data = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
     except JWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+    if data.get("typ", "access") != "access":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+    return data
 
 
 class Ctx:

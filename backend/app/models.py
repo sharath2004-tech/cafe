@@ -82,6 +82,9 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100))
     username: Mapped[str] = mapped_column(String(50), unique=True)
     email: Mapped[str | None] = mapped_column(String(200), unique=True, nullable=True, index=True)
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True, index=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    password_hash: Mapped[str | None] = mapped_column(String(100), nullable=True)
     auth_provider: Mapped[str] = mapped_column(String(20), default="pin")
     pin_hash: Mapped[str] = mapped_column(String(100))
     role: Mapped[Role] = mapped_column(Enum(Role))
@@ -351,3 +354,27 @@ class RecurringExpense(Base):
     day_of_month: Mapped[int] = mapped_column(Integer, default=1)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_generated_month: Mapped[str] = mapped_column(String(7), default="")  # YYYY-MM
+
+
+class OtpCode(Base):
+    """One-time codes for email verification, password reset and phone login (HMAC-hashed, never stored raw)."""
+    __tablename__ = "otp_codes"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    identifier: Mapped[str] = mapped_column(String(200), index=True)   # email or E.164 phone
+    purpose: Mapped[str] = mapped_column(String(20))                    # verify | reset | login
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    consumed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RefreshToken(Base):
+    """Opaque rotating refresh tokens (only a SHA-256 hash is stored)."""
+    __tablename__ = "refresh_tokens"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

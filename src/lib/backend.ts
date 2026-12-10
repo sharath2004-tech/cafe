@@ -16,12 +16,36 @@ export interface BackendOutlet {
 
 export interface BackendSession {
   token: string;
+  refresh_token?: string;
   role: 'SUPER_ADMIN' | 'OWNER' | 'CASHIER' | 'CAPTAIN';
   name: string;
+  email?: string | null;
   outlet: BackendOutlet | null;
 }
 
+export const AUTH_EVENT = 'cafe-auth-changed';
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 const SESSION_KEY = 'counter_pos_backend_session_v1';
+const REMEMBER_KEY = 'cafe_remember_me';
+
+// "Remember me" unchecked => the session only lives until the browser tab / app process is closed.
+if (typeof window !== 'undefined') {
+  if (localStorage.getItem(REMEMBER_KEY) === '0' && !sessionStorage.getItem('cafe_alive')) {
+    localStorage.removeItem(SESSION_KEY);
+  }
+  sessionStorage.setItem('cafe_alive', '1');
+}
+export const setRemember = (remember: boolean) => localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
 const DIRTY_KEY = 'counter_pos_dirty_orders_v1';
 const UUID_MAP_KEY = 'counter_pos_uuid_map_v1';
 const BASE = (import.meta as any).env?.VITE_API_URL ?? '/api';
@@ -33,6 +57,7 @@ export const getSession = (): BackendSession | null => {
 export const setSession = (s: BackendSession | null) => {
   if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
   else localStorage.removeItem(SESSION_KEY);
+  window.dispatchEvent(new Event(AUTH_EVENT));
 };
 
 export const wsUrl = (token: string) =>
@@ -40,27 +65,75 @@ export const wsUrl = (token: string) =>
     ? BASE.replace(/^http/, 'ws')
     : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${BASE}`) + `/ws?token=${token}`;
 
-export async function api<T = any>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+/** Single-flight refresh. Resolves true (new tokens saved), false (refresh token rejected) or null (network down). */
+let refreshing: Promise<boolean | null> | null = null;
+function tryRefresh(): Promise<boolean | null> {
+  const s = getSession();
+  if (!s?.refresh_token) return Promise.resolve(false);
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const r = await fetch(BASE + '/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: s.refresh_token }),
+        });
+        if (r.status === 401) return false;
+        if (!r.ok) return null;
+        const d = await r.json();
+        const cur = getSession() ?? s;
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ ...cur, token: d.token, refresh_token: d.refresh_token }));
+        return true;
+      } catch {
+        return null;
+      } finally {
+        refreshing = null;
+      }
+    })();
+  }
+  return refreshing;
+}
+
+/** Session is dead: clear it and send the user to the login screen. */
+export function forceLogout() {
+  setSession(null);
+  if (!window.location.hash.startsWith('#/auth')) window.location.hash = '#/auth/login';
+}
+
+export async function api<T = any>(path: string, init: RequestInit & { json?: unknown } = {}, retried = false): Promise<T> {
   const s = getSession();
   const headers: Record<string, string> = { ...(init.headers as any) };
   if (s) headers.Authorization = `Bearer ${s.token}`;
-  if (init.json !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify(init.json);
+  const body = init.json !== undefined ? JSON.stringify(init.json) : init.body;
+  if (init.json !== undefined) headers['Content-Type'] = 'application/json';
+
+  let r: Response;
+  try {
+    r = await fetch(BASE + path, { ...init, body, headers });
+  } catch {
+    throw new ApiError("Can't reach the server. Check your internet connection and try again.", 0, 'network');
   }
-  const r = await fetch(BASE + path, { ...init, headers });
-  if (r.status === 401 && s && !path.startsWith('/auth')) {
-    setSession(null);
+
+  if (r.status === 401 && s && !path.startsWith('/auth/')) {
+    if (!retried) {
+      const refreshed = await tryRefresh();
+      if (refreshed) return api<T>(path, init, true);
+      if (refreshed === null) throw new ApiError("Can't reach the server. Check your internet connection.", 0, 'network');
+    }
+    forceLogout();
+    throw new ApiError('Your session has expired. Please sign in again.', 401, 'unauthorized');
   }
+
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
-    const msg =
-      typeof e.detail === 'string'
-        ? e.detail
-        : Array.isArray(e.detail)
-        ? e.detail.map((d: any) => `${(d.loc || []).slice(-1)[0] || 'field'}: ${d.msg}`).join('; ')
-        : JSON.stringify(e.detail ?? r.statusText);
-    throw new Error(msg);
+    const d = e.detail;
+    let msg: string;
+    let code: string | undefined;
+    if (typeof d === 'string') msg = d;
+    else if (Array.isArray(d)) msg = d.map((x: any) => String(x.msg ?? '').replace(/^Value error, /, '')).filter(Boolean).join('. ') || 'Please check the details you entered.';
+    else if (d && typeof d === 'object') { msg = d.message ?? 'Request failed'; code = d.code; }
+    else msg = r.status >= 500 ? 'Something went wrong on our side. Please try again shortly.' : r.statusText || 'Request failed';
+    throw new ApiError(msg, r.status, code);
   }
   return r.headers.get('content-type')?.includes('json') ? r.json() : (r.text() as any);
 }

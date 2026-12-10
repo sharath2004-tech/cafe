@@ -8,11 +8,33 @@ from app.models import Category, DiningTable, MenuItem, Organization, Outlet, Ro
 from app.security import hash_pin
 
 
+def ensure_columns() -> None:
+    """Tiny forward-only migration so existing dev databases pick up new auth columns without a reset."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("users")}
+    wanted = [
+        ("email", "VARCHAR(200)"), ("auth_provider", "VARCHAR(20) DEFAULT 'pin'"), ("phone", "VARCHAR(20)"),
+        ("email_verified", "BOOLEAN DEFAULT FALSE"), ("password_hash", "VARCHAR(100)"),
+    ]
+    with engine.begin() as conn:
+        for name, ddl in wanted:
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_u ON users(email)"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_u ON users(phone)"))
+        conn.execute(text("UPDATE users SET email_verified = TRUE WHERE (auth_provider IS NULL OR auth_provider IN ('pin','google')) AND (email_verified IS NULL OR email_verified = FALSE)"))
+
+
 def seed_initial_data() -> None:
+    ensure_columns()
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         if not db.scalar(select(User).where(User.username == "admin")):
-            db.add(User(name="Platform Admin", username="admin", email="admin@urbancrave.in", pin_hash=hash_pin("123456"), role=Role.SUPER_ADMIN))
+            db.add(User(name="Platform Admin", username="admin", email="admin@urbancrave.in", email_verified=True, pin_hash=hash_pin("123456"), role=Role.SUPER_ADMIN))
 
         if not db.scalar(select(Outlet).where(Outlet.slug == "urban-crave")):
             org = Organization(name="Urban Crave Hospitality")
@@ -33,9 +55,9 @@ def seed_initial_data() -> None:
             db.add(o)
             db.flush()
 
-            db.add(User(outlet_id=o.id, name="Owner", username="owner", email="owner@urbancrave.in", pin_hash=hash_pin("1234"), role=Role.OWNER))
-            db.add(User(outlet_id=o.id, name="Cashier", username="cashier", pin_hash=hash_pin("2222"), role=Role.CASHIER))
-            db.add(User(outlet_id=o.id, name="Captain", username="captain", pin_hash=hash_pin("3333"), role=Role.CAPTAIN))
+            db.add(User(outlet_id=o.id, name="Owner", username="owner", email="owner@urbancrave.in", email_verified=True, pin_hash=hash_pin("1234"), role=Role.OWNER))
+            db.add(User(outlet_id=o.id, name="Cashier", username="cashier", email_verified=True, pin_hash=hash_pin("2222"), role=Role.CASHIER))
+            db.add(User(outlet_id=o.id, name="Captain", username="captain", email_verified=True, pin_hash=hash_pin("3333"), role=Role.CAPTAIN))
 
             continental = Category(outlet_id=o.id, name="Continental", color="#6E1414", sort=1)
             italian = Category(outlet_id=o.id, name="Italian", color="#B88635", sort=2)

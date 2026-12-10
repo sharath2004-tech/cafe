@@ -19,6 +19,7 @@ export type NavTab = ActiveNav;
 
 export type Route =
   | { kind: 'landing' }
+  | { kind: 'auth'; screen?: 'login' | 'signup' | 'forgot' | 'mobile' }
   | { kind: 'super_admin_login' }
   | { kind: 'app'; nav: ActiveNav; zReportToday?: boolean };
 

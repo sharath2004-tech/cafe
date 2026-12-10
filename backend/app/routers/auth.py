@@ -1,23 +1,59 @@
+import re
+import secrets
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
 from ..models import Organization, Outlet, Role, SubStatus, User
-from ..security import Ctx, current_ctx, hash_pin, make_token, verify_pin
+from ..security import (Ctx, current_ctx, decode_signup_token, hash_password, hash_pin, make_signup_token,
+                        make_token, verify_password, verify_pin)
+from ..services.authkit import (check_otp, client_ip, deliver_code, issue_otp, issue_refresh, rate_limit,
+                                revoke_all_refresh, revoke_refresh, rotate_refresh)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+GENERIC_LOGIN_ERROR = "Invalid email or password"
+
+
+# ---------- helpers ----------
+def _norm_email(v: str) -> str:
+    v = v.strip().lower()
+    if not EMAIL_RE.match(v) or len(v) > 200:
+        raise ValueError("Enter a valid email address")
+    return v
+
+
+def _norm_phone(v: str) -> str:
+    digits = re.sub(r"[^\d+]", "", v.strip())
+    if not re.fullmatch(r"\+\d{8,15}", digits):
+        raise ValueError("Enter a valid phone number with country code")
+    return digits
+
+
+def _check_password(v: str) -> str:
+    if len(v) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if not re.search(r"\d", v):
+        raise ValueError("Password must include a number")
+    if not re.search(r"[^A-Za-z0-9]", v):
+        raise ValueError("Password must include a symbol")
+    if len(v) > 128:
+        raise ValueError("Password is too long")
+    return v
 
 
 def _auth_payload(u: User, db: Session) -> dict:
     outlet = db.get(Outlet, u.outlet_id) if u.outlet_id else None
     return {
         "token": make_token(u),
+        "refresh_token": issue_refresh(db, u),
         "role": u.role,
         "name": u.name,
         "email": u.email,
@@ -30,13 +66,51 @@ def _auth_payload(u: User, db: Session) -> dict:
     }
 
 
+def _dev(code: str | None) -> dict:
+    return {"dev_code": code} if code and settings.auth_dev_return_codes else {}
+
+
+def _unique_username(db: Session, base: str) -> str:
+    base = re.sub(r"[^a-z0-9_]", "", base.lower())[:36] or "user"
+    name = base
+    while db.scalar(select(User).where(User.username == name)):
+        name = f"{base}_{secrets.randbelow(10000)}"
+    return name
+
+
+def _create_owner(db: Session, *, name: str, cafe_name: str, email: str | None, phone: str | None,
+                  password_hash: str | None, provider: str, verified: bool) -> User:
+    cafe = cafe_name.strip() or f"{name.strip()}'s Cafe"
+    org = Organization(name=cafe)
+    db.add(org)
+    db.flush()
+    slug_base = re.sub(r"[^a-z0-9]+", "-", cafe.lower()).strip("-")[:32] or "cafe"
+    slug = slug_base
+    while db.scalar(select(Outlet).where(Outlet.slug == slug)):
+        slug = f"{slug_base}-{secrets.randbelow(10000)}"
+    outlet = Outlet(org_id=org.id, name=cafe, slug=slug, subscription_status=SubStatus.TRIAL,
+                    subscription_expires_on=date.today() + timedelta(days=14))
+    db.add(outlet)
+    db.flush()
+    u = User(
+        outlet_id=outlet.id, name=name.strip(), username=_unique_username(db, (email or phone or name).split("@")[0]),
+        email=email, phone=phone, email_verified=verified, auth_provider=provider,
+        password_hash=password_hash, pin_hash=hash_pin(secrets.token_hex(8)), role=Role.OWNER,
+    )
+    db.add(u)
+    db.commit()
+    return u
+
+
+# ---------- staff PIN login (counter devices) ----------
 class LoginIn(BaseModel):
-    username: str  # accepts username OR email (e.g. Gmail)
+    username: str  # username OR email
     pin: str
 
 
 @router.post("/login")
-def login(p: LoginIn, db: Session = Depends(get_db)):
+def login(p: LoginIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"pin:{client_ip(request)}", 30, 300)
     ident = p.username.strip().lower()
     u = db.scalar(select(User).where(or_(User.username == ident, User.email == ident)))
     now = datetime.now(timezone.utc)
@@ -48,9 +122,235 @@ def login(p: LoginIn, db: Session = Depends(get_db)):
             if u.failed_attempts >= 5:
                 u.locked_until, u.failed_attempts = now + timedelta(minutes=5), 0
             db.commit()
-        raise HTTPException(401, "Invalid email/username or PIN")
+        raise HTTPException(401, "Invalid username or PIN")
     u.failed_attempts = 0
     db.commit()
+    return _auth_payload(u, db)
+
+
+# ---------- email + password ----------
+class RegisterIn(BaseModel):
+    name: str
+    email: str
+    password: str
+    cafe_name: str = ""
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+    _p = field_validator("password")(lambda cls, v: _check_password(v))
+
+    @field_validator("name")
+    @classmethod
+    def _n(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("Enter your full name")
+        return v[:100]
+
+
+@router.post("/register")
+async def register(p: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"reg:{client_ip(request)}", 10, 600)
+    existing = db.scalar(select(User).where(User.email == p.email))
+    code = None
+    if existing is None:
+        _create_owner(db, name=p.name, cafe_name=p.cafe_name, email=p.email, phone=None,
+                      password_hash=hash_password(p.password), provider="password", verified=False)
+        code = issue_otp(db, p.email, "verify")
+    elif not existing.email_verified and existing.auth_provider == "password":
+        code = issue_otp(db, p.email, "verify")  # resume an unfinished sign-up
+    if code:
+        await deliver_code(p.email, code, "verify")
+    # Same response whether or not the email was already registered (prevents account enumeration)
+    return {"status": "verification_sent", **_dev(code)}
+
+
+class VerifyIn(BaseModel):
+    email: str
+    code: str
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+@router.post("/verify-email")
+def verify_email(p: VerifyIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"ver:{client_ip(request)}:{p.email}", 10, 600)
+    u = db.scalar(select(User).where(User.email == p.email))
+    if not u or not check_otp(db, p.email, "verify", p.code):
+        raise HTTPException(400, "That code is invalid or has expired")
+    u.email_verified = True
+    db.commit()
+    return _auth_payload(u, db)
+
+
+class ResendIn(BaseModel):
+    email: str
+    purpose: str = "verify"
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+@router.post("/resend")
+async def resend(p: ResendIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"resend:{client_ip(request)}:{p.email}", 5, 600)
+    purpose = "reset" if p.purpose == "reset" else "verify"
+    u = db.scalar(select(User).where(User.email == p.email))
+    code = None
+    if u and (purpose == "reset" or not u.email_verified):
+        code = issue_otp(db, p.email, purpose)
+        await deliver_code(p.email, code, purpose)
+    return {"status": "sent", **_dev(code)}
+
+
+class PasswordLoginIn(BaseModel):
+    email: str
+    password: str
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+@router.post("/login-password")
+def login_password(p: PasswordLoginIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"pw:{client_ip(request)}", 20, 300)
+    u = db.scalar(select(User).where(User.email == p.email))
+    now = datetime.now(timezone.utc)
+    if u and u.locked_until and u.locked_until.replace(tzinfo=timezone.utc) > now:
+        raise HTTPException(429, "Too many attempts. Try again in a few minutes.")
+    ok = verify_password(p.password, u.password_hash if u else None)
+    if not u or not u.active or not ok:
+        if u:
+            u.failed_attempts += 1
+            if u.failed_attempts >= 5:
+                u.locked_until, u.failed_attempts = now + timedelta(minutes=5), 0
+            db.commit()
+        raise HTTPException(401, GENERIC_LOGIN_ERROR)
+    if not u.email_verified:
+        raise HTTPException(403, {"code": "email_unverified", "message": "Please verify your email to continue."})
+    u.failed_attempts = 0
+    db.commit()
+    return _auth_payload(u, db)
+
+
+class ForgotIn(BaseModel):
+    email: str
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+@router.post("/forgot")
+async def forgot(p: ForgotIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"forgot:{client_ip(request)}", 8, 600)
+    u = db.scalar(select(User).where(User.email == p.email))
+    code = None
+    if u and u.active:
+        code = issue_otp(db, p.email, "reset")
+        await deliver_code(p.email, code, "reset")
+    return {"status": "sent", **_dev(code)}  # identical response for unknown emails
+
+
+class ResetIn(BaseModel):
+    email: str
+    code: str
+    new_password: str
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+    _p = field_validator("new_password")(lambda cls, v: _check_password(v))
+
+
+@router.post("/reset")
+def reset(p: ResetIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"reset:{client_ip(request)}:{p.email}", 10, 600)
+    u = db.scalar(select(User).where(User.email == p.email))
+    if not u or not check_otp(db, p.email, "reset", p.code):
+        raise HTTPException(400, "That code is invalid or has expired")
+    u.password_hash = hash_password(p.new_password)
+    u.email_verified = True
+    u.failed_attempts, u.locked_until = 0, None
+    db.commit()
+    revoke_all_refresh(db, u.id)  # sign out every other session
+    return {"status": "password_updated"}
+
+
+# ---------- phone OTP (mobile) ----------
+class PhoneIn(BaseModel):
+    phone: str
+
+    _ph = field_validator("phone")(lambda cls, v: _norm_phone(v))
+
+
+@router.post("/otp/request")
+async def otp_request(p: PhoneIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"otpreq:{client_ip(request)}", 10, 600)
+    rate_limit(f"otpreq:{p.phone}", 5, 600)
+    code = issue_otp(db, p.phone, "login")
+    await deliver_code(p.phone, code, "login")
+    return {"status": "sent", **_dev(code)}
+
+
+class PhoneVerifyIn(BaseModel):
+    phone: str
+    code: str
+
+    _ph = field_validator("phone")(lambda cls, v: _norm_phone(v))
+
+
+@router.post("/otp/verify")
+def otp_verify(p: PhoneVerifyIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"otpver:{client_ip(request)}:{p.phone}", 10, 600)
+    if not check_otp(db, p.phone, "login", p.code):
+        raise HTTPException(400, "Invalid OTP, please try again")
+    u = db.scalar(select(User).where(User.phone == p.phone))
+    if u:
+        if not u.active:
+            raise HTTPException(403, "This account is disabled")
+        return _auth_payload(u, db)
+    return {"needs_profile": True, "signup_token": make_signup_token(p.phone)}
+
+
+class ProfileIn(BaseModel):
+    signup_token: str
+    name: str
+    email: str | None = None
+    cafe_name: str = ""
+
+    @field_validator("email")
+    @classmethod
+    def _e(cls, v):
+        return _norm_email(v) if v and v.strip() else None
+
+    @field_validator("name")
+    @classmethod
+    def _n(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("Enter your full name")
+        return v[:100]
+
+
+@router.post("/profile-setup")
+def profile_setup(p: ProfileIn, db: Session = Depends(get_db)):
+    phone = decode_signup_token(p.signup_token)
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise HTTPException(409, "This number is already registered. Please sign in.")
+    if p.email and db.scalar(select(User).where(User.email == p.email)):
+        raise HTTPException(409, "That email is already in use")
+    u = _create_owner(db, name=p.name, cafe_name=p.cafe_name, email=p.email, phone=phone,
+                      password_hash=None, provider="phone", verified=False)
+    return _auth_payload(u, db)
+
+
+# ---------- social ----------
+def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: str | None):
+    u = db.scalar(select(User).where(User.email == email))
+    if not u:
+        if not cafe_name:
+            return {"needs_onboarding": True, "email": email, "name": name}
+        u = _create_owner(db, name=name, cafe_name=cafe_name, email=email, phone=None,
+                          password_hash=None, provider=provider, verified=True)
+    if not u.active:
+        raise HTTPException(403, "User disabled")
+    if not u.email_verified:
+        u.email_verified = True
+        db.commit()
     return _auth_payload(u, db)
 
 
@@ -77,36 +377,53 @@ async def google_login(p: GoogleIn, db: Session = Depends(get_db)):
     info = await _verify_google_token(p.id_token)
     email = info["email"].strip().lower()
     name = (info.get("name") or email.split("@")[0]).strip()
-    u = db.scalar(select(User).where(User.email == email))
+    return _social_login(db, email, name, "google", p.cafe_name)
+
+
+class GithubIn(BaseModel):
+    code: str
+    cafe_name: str | None = None
+
+
+@router.post("/github")
+async def github_login(p: GithubIn, db: Session = Depends(get_db)):
+    if not settings.github_client_id or not settings.github_client_secret:
+        raise HTTPException(501, "GitHub sign-in is not configured on this server")
+    async with httpx.AsyncClient(timeout=10) as c:
+        t = await c.post("https://github.com/login/oauth/access_token", headers={"Accept": "application/json"},
+                         data={"client_id": settings.github_client_id, "client_secret": settings.github_client_secret,
+                               "code": p.code})
+        token = t.json().get("access_token") if t.status_code == 200 else None
+        if not token:
+            raise HTTPException(401, "GitHub sign-in failed. Please try again.")
+        h = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+        emails = (await c.get("https://api.github.com/user/emails", headers=h)).json()
+        user = (await c.get("https://api.github.com/user", headers=h)).json()
+    primary = next((e for e in emails if isinstance(e, dict) and e.get("primary") and e.get("verified")), None)
+    if not primary:
+        raise HTTPException(401, "Your GitHub account has no verified primary email")
+    email = primary["email"].strip().lower()
+    return _social_login(db, email, user.get("name") or user.get("login") or email.split("@")[0], "github", p.cafe_name)
+
+
+# ---------- sessions ----------
+class RefreshIn(BaseModel):
+    refresh_token: str
+
+
+@router.post("/refresh")
+def refresh(p: RefreshIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"refresh:{client_ip(request)}", 120, 300)
+    u = rotate_refresh(db, p.refresh_token)
     if not u:
-        if not p.cafe_name:
-            return {"needs_onboarding": True, "email": email, "name": name}
-        slug_base = "".join(ch if ch.isalnum() else "-" for ch in p.cafe_name.lower()).strip("-")[:32] or "cafe"
-        slug = slug_base
-        if db.scalar(select(Outlet).where(Outlet.slug == slug)):
-            slug = f"{slug_base}-{int(datetime.now(timezone.utc).timestamp()) % 10000}"
-        org = Organization(name=p.cafe_name.strip())
-        db.add(org)
-        db.flush()
-        outlet = Outlet(
-            org_id=org.id, name=p.cafe_name.strip(), slug=slug,
-            subscription_status=SubStatus.TRIAL,
-            subscription_expires_on=date.today() + timedelta(days=14),
-        )
-        db.add(outlet)
-        db.flush()
-        uname = email.split("@")[0][:40]
-        if db.scalar(select(User).where(User.username == uname)):
-            uname = f"{uname}_{int(datetime.now(timezone.utc).timestamp()) % 1000}"
-        u = User(
-            outlet_id=outlet.id, name=name, username=uname, email=email,
-            auth_provider="google", pin_hash=hash_pin("0000"), role=Role.OWNER,
-        )
-        db.add(u)
-        db.commit()
-    if not u.active:
-        raise HTTPException(403, "User disabled")
-    return _auth_payload(u, db)
+        raise HTTPException(401, "Session expired. Please sign in again.")
+    return {"token": make_token(u), "refresh_token": issue_refresh(db, u)}
+
+
+@router.post("/logout")
+def logout(p: RefreshIn, db: Session = Depends(get_db)):
+    revoke_refresh(db, p.refresh_token)
+    return {"status": "signed_out"}
 
 
 @router.get("/me")

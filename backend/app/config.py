@@ -25,6 +25,21 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_client_id: str = ""
 
+    # Auth
+    access_token_minutes: int = 60
+    refresh_token_days: int = 30
+    auth_dev_return_codes: bool = True   # DEV ONLY: echo OTP codes in API responses. Set False in production.
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Urban Crave <no-reply@urbancrave.in>"
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+
     # Cloudflare R2 / S3-compatible object storage (optional; falls back to local disk if unset)
     s3_endpoint_url: str = ""      # e.g. https://<account_id>.r2.cloudflarestorage.com
     s3_access_key_id: str = ""

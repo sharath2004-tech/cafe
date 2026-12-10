@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Outfit', sans-serif;
   --font-serif: 'Fraunces', Georgia, serif;
@@ -45,6 +47,17 @@ button, a, select, input {
 
 .view-enter {
   animation: viewFadeIn 180ms ease-out;
+}
+
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+
+.shake {
+  animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 /* Fraunces for recipe titles, hero banners, headings, and restaurant branding */
