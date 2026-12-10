@@ -38,7 +38,7 @@ export const STORAGE_KEYS = {
   DISCOUNT_RULES: 'counter_pos_discount_rules_v2',
   STOCK_LOG: 'counter_pos_stock_log_v2',
   CURRENT_REGISTER_ORDER_ID: 'counter_pos_current_reg_order_id_v2',
-  SEEDED_AT: 'counter_pos_seeded_at_v2',
+  SEEDED_AT: 'counter_pos_seeded_at_v3',
 } as const;
 
 let quotaHandler: (() => void) | null = null;
@@ -82,7 +82,7 @@ function removeV1Keys() {
   const toDelete: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && k.startsWith('counter_pos_') && k.endsWith('_v1')) {
+    if (k && k.startsWith('counter_pos_') && (k.endsWith('_v1') || k.endsWith('_v2'))) {
       toDelete.push(k);
     }
   }
@@ -113,9 +113,9 @@ function writeSeedToStorage(seed: ReturnType<typeof buildSeed>) {
 
 function ensureSeeded(): ReturnType<typeof buildSeed> | null {
   if (!localStorage.getItem(STORAGE_KEYS.SEEDED_AT)) {
+    removeV1Keys();
     const seed = buildSeed(new Date());
     writeSeedToStorage(seed);
-    removeV1Keys();
     return seed;
   }
   return null;
