@@ -1733,6 +1733,6 @@ export function buildSeed(now: Date): {
     waitlist,
     discountRules,
     stockLog,
-    currentRegisterOrderId: l6.id,
+    currentRegisterOrderId: '',
   };
 }

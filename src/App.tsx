@@ -162,9 +162,7 @@ export function App() {
     if (byId && byId.serviceStatus !== 'closed' && byId.serviceStatus !== 'canceled') {
       return byId;
     }
-    const existingDraft = orders.find((o) => o.serviceStatus === 'draft');
-    if (existingDraft) return existingDraft;
-    return createDraftOrder('dine_in', 1, 2);
+    return createDraftOrder('dine_in', null, 2);
   });
 
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
