@@ -25,34 +25,34 @@ export function OrderTotals({
   return (
     <div className="space-y-1.5">
       <div className={rowCls}>
-        <span className="text-[#63635D]">Subtotal</span>
-        <span className="font-medium text-[#282824]">{formatCents(order.subtotalCents)}</span>
+        <span className="text-[#6B584C]">Subtotal</span>
+        <span className="font-medium text-[#2B1B12]">{formatCents(order.subtotalCents)}</span>
       </div>
 
       {order.happyHourCents > 0 && (
         <div className={rowCls}>
-          <span className="text-[#63635D]">Happy hour</span>
+          <span className="text-[#6B584C]">Happy hour</span>
           <span className="font-medium text-[#AD3030]">−{formatCents(order.happyHourCents)}</span>
         </div>
       )}
 
       {itemDiscountOnlyCents > 0 && (
         <div className={rowCls}>
-          <span className="text-[#63635D]">Item discounts</span>
+          <span className="text-[#6B584C]">Item discounts</span>
           <span className="font-medium text-[#AD3030]">−{formatCents(itemDiscountOnlyCents)}</span>
         </div>
       )}
 
       {order.compCents > 0 && (
         <div className={rowCls}>
-          <span className="text-[#63635D]">Comps</span>
+          <span className="text-[#6B584C]">Comps</span>
           <span className="font-medium text-[#AD3030]">−{formatCents(order.compCents)}</span>
         </div>
       )}
 
       {order.orderDiscounts.map((od) => (
         <div key={od.id} className={rowCls}>
-          <span className="text-[#63635D] truncate pr-2">
+          <span className="text-[#6B584C] truncate pr-2">
             {od.name}
             {od.source === 'coupon' && od.couponCode && od.couponCode !== od.name
               ? ` (${od.couponCode})`
@@ -67,29 +67,29 @@ export function OrderTotals({
 
       {order.serviceChargeCents > 0 && (
         <div className={rowCls}>
-          <span className="text-[#63635D]">
+          <span className="text-[#6B584C]">
             Service charge ({settings.serviceChargePercent}%)
           </span>
-          <span className="font-medium text-[#282824]">
+          <span className="font-medium text-[#2B1B12]">
             {formatCents(order.serviceChargeCents)}
           </span>
         </div>
       )}
 
       <div className={rowCls}>
-        <span className="text-[#63635D]">CGST ({(settings.taxRatePercent / 2).toFixed(1).replace(/\.0$/, '')}%)</span>
-        <span className="font-medium text-[#282824]">{formatCents(Math.floor(order.taxCents / 2))}</span>
+        <span className="text-[#6B584C]">CGST ({(settings.taxRatePercent / 2).toFixed(1).replace(/\.0$/, '')}%)</span>
+        <span className="font-medium text-[#2B1B12]">{formatCents(Math.floor(order.taxCents / 2))}</span>
       </div>
       <div className={rowCls}>
-        <span className="text-[#63635D]">SGST ({(settings.taxRatePercent / 2).toFixed(1).replace(/\.0$/, '')}%)</span>
-        <span className="font-medium text-[#282824]">{formatCents(order.taxCents - Math.floor(order.taxCents / 2))}</span>
+        <span className="text-[#6B584C]">SGST ({(settings.taxRatePercent / 2).toFixed(1).replace(/\.0$/, '')}%)</span>
+        <span className="font-medium text-[#2B1B12]">{formatCents(order.taxCents - Math.floor(order.taxCents / 2))}</span>
       </div>
 
       <div
         className={`flex items-center justify-between pt-2 mt-1.5 tabular-nums ${
           isReceipt
-            ? 'border-t border-dashed border-[#DEDFD8] text-[15px] font-bold text-[#282824]'
-            : 'border-t border-[#DEDFD8] text-[16px] font-bold text-[#282824]'
+            ? 'border-t border-dashed border-[#E3D5BE] text-[15px] font-bold text-[#2B1B12]'
+            : 'border-t border-[#E3D5BE] text-[16px] font-bold text-[#2B1B12]'
         }`}
       >
         <span>Total due</span>
@@ -99,15 +99,15 @@ export function OrderTotals({
       {showPaymentRows && order.amountPaidCents > 0 && (
         <>
           <div className={rowCls}>
-            <span className="text-[#63635D]">Amount paid</span>
+            <span className="text-[#6B584C]">Amount paid</span>
             <span className="font-medium text-[#256044]">
               {formatCents(order.amountPaidCents)}
             </span>
           </div>
           {remainingBalance > 0 && (
             <div className={rowCls}>
-              <span className="font-semibold text-[#282824]">Balance due</span>
-              <span className="font-bold text-[#282824]">
+              <span className="font-semibold text-[#2B1B12]">Balance due</span>
+              <span className="font-bold text-[#2B1B12]">
                 {formatCents(remainingBalance)}
               </span>
             </div>

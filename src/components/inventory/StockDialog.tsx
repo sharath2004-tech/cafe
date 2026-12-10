@@ -152,15 +152,15 @@ export function StockDialog({
       titleId="stock-dialog-title"
       maxWidthClass={mode === 'bulk_count' ? 'max-w-[560px]' : 'max-w-[440px]'}
     >
-      <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-        <h2 id="stock-dialog-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+      <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+        <h2 id="stock-dialog-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
           {title}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close stock dialog"
-          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3]"
+          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
         >
           <X className="w-5 h-5" />
         </button>
@@ -168,7 +168,7 @@ export function StockDialog({
 
       <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
         {mode !== 'bulk_count' && item && (
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-[#F7F6F3] border border-[#DEDFD8]">
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE]">
             <DishImage
               item={item}
               variant="thumb"
@@ -177,10 +177,10 @@ export function StockDialog({
               className="w-[60px] h-[40px] shrink-0"
             />
             <div className="min-w-0">
-              <div className="font-serif font-semibold text-[15px] text-[#282824] truncate">
+              <div className="font-serif font-semibold text-[15px] text-[#2B1B12] truncate">
                 {item.name}
               </div>
-              <div className="text-[12px] text-[#63635D] tabular-nums">
+              <div className="text-[12px] text-[#6B584C] tabular-nums">
                 Current on hand: {item.stockOnHand} · Par: {item.parLevel}
               </div>
             </div>
@@ -190,7 +190,7 @@ export function StockDialog({
         {mode === 'restock' && item && (
           <>
             <div>
-              <label htmlFor="stock-amount" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="stock-amount" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Add portions
               </label>
               <div className="flex items-center gap-2">
@@ -200,14 +200,14 @@ export function StockDialog({
                   min={1}
                   value={amount}
                   onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
-                  className="w-28 h-11 px-3 rounded-[6px] border border-[#DEDFD8] font-semibold text-[15px] tabular-nums"
+                  className="w-28 h-11 px-3 rounded-[6px] border border-[#E3D5BE] font-semibold text-[15px] tabular-nums"
                 />
                 {[1, 5, 10].map((inc) => (
                   <button
                     key={inc}
                     type="button"
                     onClick={() => setAmount((a) => a + inc)}
-                    className="h-11 px-3 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+                    className="h-11 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
                   >
                     +{inc}
                   </button>
@@ -216,7 +216,7 @@ export function StockDialog({
             </div>
 
             <div>
-              <label htmlFor="stock-note" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="stock-note" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Note (optional)
               </label>
               <input
@@ -225,7 +225,7 @@ export function StockDialog({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="e.g. Delivery from Harlow Farms"
-                className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px]"
+                className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
@@ -238,7 +238,7 @@ export function StockDialog({
         {mode === 'count' && item && (
           <>
             <div>
-              <label htmlFor="stock-count" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="stock-count" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Counted on hand
               </label>
               <input
@@ -247,26 +247,26 @@ export function StockDialog({
                 min={0}
                 value={amount}
                 onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
-                className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] font-semibold text-[15px] tabular-nums"
+                className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] font-semibold text-[15px] tabular-nums"
               />
             </div>
 
             <div>
-              <label htmlFor="count-reason" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="count-reason" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Reason
               </label>
               <select
                 id="count-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px]"
+                className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px]"
               >
                 <option value="Physical count">Physical count</option>
                 <option value="Correction">Correction</option>
               </select>
             </div>
 
-            <div className="text-[13px] font-semibold text-[#282824] tabular-nums">
+            <div className="text-[13px] font-semibold text-[#2B1B12] tabular-nums">
               Change: {amount - item.stockOnHand >= 0 ? `+${amount - item.stockOnHand}` : `−${Math.abs(amount - item.stockOnHand)}`}
             </div>
           </>
@@ -275,7 +275,7 @@ export function StockDialog({
         {mode === 'waste' && item && (
           <>
             <div>
-              <label htmlFor="waste-amount" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="waste-amount" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Portions wasted
               </label>
               <input
@@ -285,19 +285,19 @@ export function StockDialog({
                 max={Math.max(1, item.stockOnHand)}
                 value={amount}
                 onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
-                className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] font-semibold text-[15px] tabular-nums"
+                className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] font-semibold text-[15px] tabular-nums"
               />
             </div>
 
             <div>
-              <label htmlFor="waste-reason" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="waste-reason" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Reason
               </label>
               <select
                 id="waste-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px]"
+                className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px]"
               >
                 <option value="Dropped">Dropped</option>
                 <option value="Spoiled">Spoiled</option>
@@ -309,20 +309,20 @@ export function StockDialog({
         )}
 
         {mode === 'bulk_count' && (
-          <div className="border border-[#DEDFD8] rounded-lg overflow-hidden">
+          <div className="border border-[#E3D5BE] rounded-lg overflow-hidden">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[12px] font-semibold text-[#63635D]">
+              <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] font-semibold text-[#6B584C]">
                 <tr>
                   <th className="py-2.5 px-3">Item</th>
                   <th className="py-2.5 px-3 text-right">Current</th>
                   <th className="py-2.5 px-3 text-right">Counted</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DEDFD8] text-[13px]">
+              <tbody className="divide-y divide-[#E3D5BE] text-[13px]">
                 {trackedItems.map((it) => (
                   <tr key={it.id}>
-                    <td className="py-2 px-3 font-medium text-[#282824]">{it.name}</td>
-                    <td className="py-2 px-3 text-right text-[#63635D] tabular-nums">{it.stockOnHand}</td>
+                    <td className="py-2 px-3 font-medium text-[#2B1B12]">{it.name}</td>
+                    <td className="py-2 px-3 text-right text-[#6B584C] tabular-nums">{it.stockOnHand}</td>
                     <td className="py-2 px-3 text-right">
                       <input
                         type="number"
@@ -335,7 +335,7 @@ export function StockDialog({
                             [it.id]: Math.max(0, Number(e.target.value)),
                           }))
                         }
-                        className="w-20 h-11 px-2 rounded-[6px] border border-[#DEDFD8] text-right font-semibold tabular-nums"
+                        className="w-20 h-11 px-2 rounded-[6px] border border-[#E3D5BE] text-right font-semibold tabular-nums"
                       />
                     </td>
                   </tr>
@@ -351,7 +351,7 @@ export function StockDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[14px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
           >
             Cancel
           </button>
@@ -360,7 +360,7 @@ export function StockDialog({
             className={`h-11 px-5 rounded-lg text-white text-[14px] font-semibold ${
               mode === 'waste'
                 ? 'bg-[#AD3030] hover:bg-[#8f2626]'
-                : 'bg-[#3D580B] hover:bg-[#314609]'
+                : 'bg-[#6E1414] hover:bg-[#550E0E]'
             }`}
           >
             {mode === 'restock'

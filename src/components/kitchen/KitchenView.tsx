@@ -128,16 +128,16 @@ export function KitchenView({
   return (
     <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
       {/* Header */}
-      <div className="pb-4 border-b border-[#DEDFD8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="pb-4 border-b border-[#E3D5BE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1
             id="view-title"
             tabIndex={-1}
-            className="font-serif font-semibold text-[24px] leading-tight text-[#282824] focus:outline-none"
+            className="font-serif font-semibold text-[24px] leading-tight text-[#2B1B12] focus:outline-none"
           >
             Kitchen display
           </h1>
-          <p className="mt-1 text-[13px] text-[#63635D]">
+          <p className="mt-1 text-[13px] text-[#6B584C]">
             Tickets from the register, by station. Tap an item when it is up; bump the ticket when it is done.
           </p>
         </div>
@@ -147,10 +147,10 @@ export function KitchenView({
             type="button"
             aria-pressed={allDayDrawerOpen}
             onClick={() => setAllDayDrawerOpen((v) => !v)}
-            className={`xl:hidden h-11 px-3.5 rounded-lg border text-[13px] font-semibold flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2 ${
+            className={`xl:hidden h-11 px-3.5 rounded-lg border text-[13px] font-semibold flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 ${
               allDayDrawerOpen
-                ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                : 'bg-[#FFFFFF] border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]'
+                : 'bg-[#FFFFFF] border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
             }`}
           >
             <ListOrdered className="w-4 h-4" />
@@ -166,12 +166,12 @@ export function KitchenView({
                 : 'Recall recently bumped ticket'
             }
             onClick={() => setRecallOpen(true)}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-[#FFFFFF] text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-[#FFFFFF] text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
             <Undo2 className="w-4 h-4" />
             <span>Recall</span>
             {recallTickets.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#F7F6F3] text-[11px] tabular-nums">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#FAF6EE] text-[11px] tabular-nums">
                 {recallTickets.length}
               </span>
             )}
@@ -185,10 +185,10 @@ export function KitchenView({
           type="button"
           aria-pressed={stationFilter === 'all'}
           onClick={() => setStationFilter('all')}
-          className={`h-11 px-3.5 rounded-lg border text-[13px] font-semibold shrink-0 flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2 ${
+          className={`h-11 px-3.5 rounded-lg border text-[13px] font-semibold shrink-0 flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 ${
             stationFilter === 'all'
-              ? 'bg-[#282824] border-[#282824] text-white'
-              : 'bg-[#FFFFFF] border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+              ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+              : 'bg-[#FFFFFF] border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
           }`}
         >
           <span>All</span>
@@ -204,10 +204,10 @@ export function KitchenView({
               type="button"
               aria-pressed={active}
               onClick={() => setStationFilter(s.id)}
-              className={`h-11 px-3.5 rounded-lg border text-[13px] font-semibold shrink-0 flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2 ${
+              className={`h-11 px-3.5 rounded-lg border text-[13px] font-semibold shrink-0 flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 ${
                 active
-                  ? 'bg-[#282824] border-[#282824] text-white'
-                  : 'bg-[#FFFFFF] border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                  ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                  : 'bg-[#FFFFFF] border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -220,43 +220,43 @@ export function KitchenView({
 
       {/* 5-up Summary Strip */}
       <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Active tickets
           </div>
-          <div className="mt-1 font-sans font-bold text-[22px] text-[#282824] tabular-nums">
+          <div className="mt-1 font-sans font-bold text-[22px] text-[#2B1B12] tabular-nums">
             {summary.total}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             On time
           </div>
           <div className="mt-1 font-sans font-bold text-[22px] text-[#256044] tabular-nums">
             {summary.onTime}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Watch
           </div>
           <div className="mt-1 font-sans font-bold text-[22px] text-[#825400] tabular-nums">
             {summary.watch}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Late
           </div>
           <div className="mt-1 font-sans font-bold text-[22px] text-[#AD3030] tabular-nums">
             {summary.late}
           </div>
         </div>
-        <div className="col-span-2 sm:col-span-1 bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="col-span-2 sm:col-span-1 bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Longest wait
           </div>
-          <div className="mt-1 font-sans font-bold text-[22px] text-[#282824] tabular-nums">
+          <div className="mt-1 font-sans font-bold text-[22px] text-[#2B1B12] tabular-nums">
             {summary.longestWait}
           </div>
         </div>
@@ -264,16 +264,16 @@ export function KitchenView({
 
       {/* Collapsible All-day strip below 1280 */}
       {allDayDrawerOpen && (
-        <div className="xl:hidden mt-4 bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3">
-          <div className="text-[13px] font-semibold text-[#282824] mb-2">All day</div>
+        <div className="xl:hidden mt-4 bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3">
+          <div className="text-[13px] font-semibold text-[#2B1B12] mb-2">All day</div>
           {allDay.length === 0 ? (
-            <p className="text-[13px] text-[#63635D]">Nothing waiting.</p>
+            <p className="text-[13px] text-[#6B584C]">Nothing waiting.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {allDay.map((row) => (
                 <span
                   key={row.key}
-                  className="px-2.5 py-1 rounded-md bg-[#F7F6F3] border border-[#DEDFD8] text-[13px] font-medium text-[#282824] tabular-nums"
+                  className="px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[13px] font-medium text-[#2B1B12] tabular-nums"
                 >
                   {row.count} × {row.name}
                 </span>
@@ -287,18 +287,18 @@ export function KitchenView({
       <div className="mt-4 flex items-start gap-5">
         <div className="flex-1 min-w-0">
           {filteredTickets.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-dashed border-[#DEDFD8] rounded-[10px] p-12 text-center flex flex-col items-center">
-              <ChefHat className="w-8 h-8 text-[#63635D]" />
-              <h2 className="mt-3 font-serif font-semibold text-[20px] text-[#282824]">
+            <div className="bg-[#FFFFFF] border border-dashed border-[#E3D5BE] rounded-[10px] p-12 text-center flex flex-col items-center">
+              <ChefHat className="w-8 h-8 text-[#6B584C]" />
+              <h2 className="mt-3 font-serif font-semibold text-[20px] text-[#2B1B12]">
                 All caught up
               </h2>
-              <p className="mt-1 text-[14px] text-[#63635D] max-w-sm">
+              <p className="mt-1 text-[14px] text-[#6B584C] max-w-sm">
                 New tickets appear here the moment a server sends an order.
               </p>
               <button
                 type="button"
                 onClick={onNavigateRegister}
-                className="mt-5 h-11 px-5 rounded-lg border border-[#282824] bg-[#FFFFFF] text-[14px] font-semibold text-[#282824] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+                className="mt-5 h-11 px-5 rounded-lg border border-[#2B1B12] bg-[#FFFFFF] text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
               >
                 Go to the register
               </button>
@@ -336,25 +336,25 @@ export function KitchenView({
         </div>
 
         {/* Sticky All-day rail >=1280 */}
-        <aside className="hidden xl:block w-[280px] shrink-0 sticky top-0 bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-4">
-          <h2 className="font-sans font-semibold text-[15px] text-[#282824] pb-3 border-b border-[#DEDFD8]">
+        <aside className="hidden xl:block w-[280px] shrink-0 sticky top-0 bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-4">
+          <h2 className="font-sans font-semibold text-[15px] text-[#2B1B12] pb-3 border-b border-[#E3D5BE]">
             All day
           </h2>
           {allDay.length === 0 ? (
-            <p className="py-4 text-[13px] text-[#63635D]">Nothing waiting.</p>
+            <p className="py-4 text-[13px] text-[#6B584C]">Nothing waiting.</p>
           ) : (
-            <ul className="divide-y divide-[#DEDFD8]">
+            <ul className="divide-y divide-[#E3D5BE]">
               {allDay.map((row) => {
                 const SIcon = stationMeta(row.station).icon;
                 return (
                   <li key={row.key} className="min-h-[44px] py-2 flex items-center gap-2">
-                    <span className="w-10 font-sans font-bold text-[18px] text-[#282824] tabular-nums shrink-0">
+                    <span className="w-10 font-sans font-bold text-[18px] text-[#2B1B12] tabular-nums shrink-0">
                       {row.count}
                     </span>
-                    <span className="flex-1 text-[13px] font-medium text-[#282824] leading-snug">
+                    <span className="flex-1 text-[13px] font-medium text-[#2B1B12] leading-snug">
                       {row.name}
                     </span>
-                    <SIcon className="w-3.5 h-3.5 text-[#63635D] shrink-0" />
+                    <SIcon className="w-3.5 h-3.5 text-[#6B584C] shrink-0" />
                   </li>
                 );
               })}
@@ -370,22 +370,22 @@ export function KitchenView({
         titleId="kds-recall-title"
         maxWidthClass="max-w-[380px]"
       >
-        <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-          <h2 id="kds-recall-title" className="font-serif font-semibold text-[18px] text-[#282824]">
+        <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+          <h2 id="kds-recall-title" className="font-serif font-semibold text-[18px] text-[#2B1B12]">
             Recently bumped
           </h2>
           <button
             type="button"
             onClick={() => setRecallOpen(false)}
             aria-label="Close recall"
-            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto divide-y divide-[#DEDFD8]">
+        <div className="p-4 overflow-y-auto divide-y divide-[#E3D5BE]">
           {recallTickets.length === 0 ? (
-            <p className="py-4 text-[13px] text-[#63635D]">Nothing bumped in the last 30 minutes.</p>
+            <p className="py-4 text-[13px] text-[#6B584C]">Nothing bumped in the last 30 minutes.</p>
           ) : (
             recallTickets.map((t) => {
               const minsAgo = t.latestBumpedAt
@@ -394,17 +394,17 @@ export function KitchenView({
               return (
                 <div key={t.id} className="py-3 flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[14px] font-semibold text-[#282824]">
+                    <div className="text-[14px] font-semibold text-[#2B1B12]">
                       {t.orderNumber} · {t.tableNumber ? `T${t.tableNumber}` : 'Takeaway'}
                     </div>
-                    <div className="text-[12px] text-[#63635D]">
+                    <div className="text-[12px] text-[#6B584C]">
                       {stationLabel(t.station)} · Bumped {minsAgo} min ago
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleRecallTicket(t)}
-                    className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-[#FFFFFF] text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+                    className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-[#FFFFFF] text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
                   >
                     Recall
                   </button>

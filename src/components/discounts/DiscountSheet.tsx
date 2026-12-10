@@ -191,15 +191,15 @@ export function DiscountSheet({
         titleId="discount-sheet-title"
         maxWidthClass="max-w-[480px]"
       >
-        <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-          <h2 id="discount-sheet-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+        <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+          <h2 id="discount-sheet-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
             Discounts & coupons
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close discounts"
-            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3]"
+            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -211,18 +211,18 @@ export function DiscountSheet({
             nonCompLineDiscounts > 0 ||
             order.compCents > 0) && (
             <div className="space-y-2">
-              <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+              <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
                 Applied on this check
               </div>
 
               {order.orderDiscounts.map((od) => (
                 <div
                   key={od.id}
-                  className="p-3 rounded-lg border border-[#DEDFD8] bg-[#F7F6F3] flex items-center justify-between gap-2"
+                  className="p-3 rounded-lg border border-[#E3D5BE] bg-[#FAF6EE] flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-[#282824]">{od.name}</div>
-                    <div className="text-[12px] text-[#63635D]">
+                    <div className="text-[13px] font-semibold text-[#2B1B12]">{od.name}</div>
+                    <div className="text-[12px] text-[#6B584C]">
                       {od.note ? (
                         <span className="text-[#825400] font-medium">{od.note}</span>
                       ) : (
@@ -235,7 +235,7 @@ export function DiscountSheet({
                   <button
                     type="button"
                     onClick={() => onRemoveOrderDiscount(od.id)}
-                    className="h-11 px-3 rounded-lg border border-[#DEDFD8] bg-white text-[12px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
+                    className="h-11 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[12px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
                   >
                     Remove
                   </button>
@@ -243,27 +243,27 @@ export function DiscountSheet({
               ))}
 
               {nonCompLineDiscounts > 0 && (
-                <div className="px-3 py-2 rounded-lg border border-[#DEDFD8] bg-white flex items-center justify-between text-[13px]">
-                  <span className="text-[#3D580B] font-medium">
+                <div className="px-3 py-2 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-between text-[13px]">
+                  <span className="text-[#6E1414] font-medium">
                     Line discounts (happy hour / item) · −{formatCents(nonCompLineDiscounts)}
                   </span>
-                  <span className="text-[11px] text-[#63635D]">Edit on the line</span>
+                  <span className="text-[11px] text-[#6B584C]">Edit on the line</span>
                 </div>
               )}
 
               {order.compCents > 0 && (
-                <div className="px-3 py-2 rounded-lg border border-[#DEDFD8] bg-white flex items-center justify-between text-[13px]">
+                <div className="px-3 py-2 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-between text-[13px]">
                   <span className="text-[#AD3030] font-medium">
                     Comps · −{formatCents(order.compCents)}
                   </span>
-                  <span className="text-[11px] text-[#63635D]">Edit on the line</span>
+                  <span className="text-[11px] text-[#6B584C]">Edit on the line</span>
                 </div>
               )}
             </div>
           )}
 
           {/* Tabs */}
-          <div role="tablist" className="flex border-b border-[#DEDFD8] gap-2">
+          <div role="tablist" className="flex border-b border-[#E3D5BE] gap-2">
             <button
               type="button"
               role="tab"
@@ -271,8 +271,8 @@ export function DiscountSheet({
               onClick={() => setTab('staff')}
               className={`h-11 px-4 text-[14px] font-semibold border-b-2 -mb-px ${
                 tab === 'staff'
-                  ? 'border-[#3D580B] text-[#3D580B]'
-                  : 'border-transparent text-[#63635D]'
+                  ? 'border-[#6E1414] text-[#6E1414]'
+                  : 'border-transparent text-[#6B584C]'
               }`}
             >
               Staff discount
@@ -284,8 +284,8 @@ export function DiscountSheet({
               onClick={() => setTab('coupon')}
               className={`h-11 px-4 text-[14px] font-semibold border-b-2 -mb-px ${
                 tab === 'coupon'
-                  ? 'border-[#3D580B] text-[#3D580B]'
-                  : 'border-transparent text-[#63635D]'
+                  ? 'border-[#6E1414] text-[#6E1414]'
+                  : 'border-transparent text-[#6B584C]'
               }`}
             >
               Coupon
@@ -306,17 +306,17 @@ export function DiscountSheet({
                     key={rule.id}
                     type="button"
                     onClick={() => handleApplyRule(rule)}
-                    className="h-16 px-3.5 rounded-[10px] border border-[#DEDFD8] bg-white hover:border-[#3D580B] text-left flex flex-col justify-center"
+                    className="h-16 px-3.5 rounded-[10px] border border-[#E3D5BE] bg-white hover:border-[#6E1414] text-left flex flex-col justify-center"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-semibold text-[14px] text-[#282824] truncate">
+                      <span className="font-semibold text-[14px] text-[#2B1B12] truncate">
                         {rule.name}
                       </span>
                       {rule.requiresManager && (
-                        <Lock className="w-3.5 h-3.5 text-[#63635D] shrink-0" />
+                        <Lock className="w-3.5 h-3.5 text-[#6B584C] shrink-0" />
                       )}
                     </div>
-                    <span className="text-[12px] text-[#63635D]">
+                    <span className="text-[12px] text-[#6B584C]">
                       {rule.kind === 'percent'
                         ? `${rule.value}% off`
                         : `${formatCents(rule.value)} off`}
@@ -326,8 +326,8 @@ export function DiscountSheet({
               </div>
 
               {/* Custom */}
-              <form onSubmit={handleApplyCustom} className="pt-3 border-t border-[#DEDFD8] space-y-3">
-                <div className="text-[13px] font-semibold text-[#282824]">Custom discount</div>
+              <form onSubmit={handleApplyCustom} className="pt-3 border-t border-[#E3D5BE] space-y-3">
+                <div className="text-[13px] font-semibold text-[#2B1B12]">Custom discount</div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="grid grid-cols-2 gap-1">
                     <button
@@ -336,8 +336,8 @@ export function DiscountSheet({
                       onClick={() => setCustomKind('percent')}
                       className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                         customKind === 'percent'
-                          ? 'bg-[#282824] border-[#282824] text-white'
-                          : 'bg-white border-[#DEDFD8]'
+                          ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                          : 'bg-white border-[#E3D5BE]'
                       }`}
                     >
                       Percent
@@ -348,8 +348,8 @@ export function DiscountSheet({
                       onClick={() => setCustomKind('amount')}
                       className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                         customKind === 'amount'
-                          ? 'bg-[#282824] border-[#282824] text-white'
-                          : 'bg-white border-[#DEDFD8]'
+                          ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                          : 'bg-white border-[#E3D5BE]'
                       }`}
                     >
                       Fixed $
@@ -362,7 +362,7 @@ export function DiscountSheet({
                     value={customVal}
                     onChange={(e) => setCustomVal(e.target.value)}
                     placeholder={customKind === 'percent' ? 'e.g. 15' : 'e.g. 10.00'}
-                    className="h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px] tabular-nums"
+                    className="h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px] tabular-nums"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -372,11 +372,11 @@ export function DiscountSheet({
                     value={customReason}
                     onChange={(e) => setCustomReason(e.target.value)}
                     placeholder="Reason (required)"
-                    className="flex-1 h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px]"
+                    className="flex-1 h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px]"
                   />
                   <button
                     type="submit"
-                    className="h-11 px-4 rounded-lg bg-[#3D580B] text-white text-[13px] font-semibold hover:bg-[#314609]"
+                    className="h-11 px-4 rounded-lg bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E]"
                   >
                     Apply
                   </button>
@@ -388,7 +388,7 @@ export function DiscountSheet({
             </div>
           ) : (
             <form onSubmit={handleApplyCoupon} className="space-y-3">
-              <label htmlFor="coupon-code-input" className="block text-[13px] font-semibold text-[#282824]">
+              <label htmlFor="coupon-code-input" className="block text-[13px] font-semibold text-[#2B1B12]">
                 Enter coupon code
               </label>
               <div className="flex gap-2">
@@ -401,11 +401,11 @@ export function DiscountSheet({
                     if (couponError) setCouponError('');
                   }}
                   placeholder="WELCOME10"
-                  className="flex-1 h-12 px-3.5 rounded-[6px] border border-[#DEDFD8] font-semibold tracking-[0.06em] uppercase text-[15px]"
+                  className="flex-1 h-12 px-3.5 rounded-[6px] border border-[#E3D5BE] font-semibold tracking-[0.06em] uppercase text-[15px]"
                 />
                 <button
                   type="submit"
-                  className="h-12 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609]"
+                  className="h-12 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E]"
                 >
                   Apply code
                 </button>
@@ -415,7 +415,7 @@ export function DiscountSheet({
                   {couponError}
                 </p>
               )}
-              <p className="text-[12px] text-[#63635D]">
+              <p className="text-[12px] text-[#6B584C]">
                 Try WELCOME10 ($40+ check) or BRUNCH5 (weekends, $25+ check).
               </p>
             </form>

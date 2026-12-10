@@ -180,14 +180,14 @@ export function IncomingOrdersBanner({
     <div className="fixed top-2 inset-x-4 z-50 space-y-2 max-w-2xl mx-auto">
       {list.map((o) => (
         <div key={o.id} className="bg-[#FFF2D1] border-2 border-[#825400] rounded-xl p-3 flex items-center gap-3 shadow-lg">
-          <div className="flex-1 text-[13px] text-[#282824]">
+          <div className="flex-1 text-[13px] text-[#2B1B12]">
             <b>{o.source === 'WHATSAPP' ? 'WhatsApp' : 'Web'} order</b> · {o.customer_name}
             {o.table && ` · Table ${o.table}`} · ₹{o.total}
-            <div className="text-[12px] text-[#63635D]">
+            <div className="text-[12px] text-[#6B584C]">
               {o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
             </div>
           </div>
-          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#3D580B] text-white rounded-lg text-[13px] font-semibold">
+          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#6E1414] text-white rounded-lg text-[13px] font-semibold">
             Accept &amp; KOT
           </button>
           <button onClick={() => reject(o)} className="px-3 py-2 bg-[#AD3030] text-white rounded-lg text-[13px] font-semibold">

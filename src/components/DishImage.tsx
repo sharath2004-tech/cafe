@@ -36,14 +36,15 @@ export function DishImage({
   const showFallback = !imageSrc || errored;
 
   if (!showFallback && imageSrc) {
-    const stem = imageSrc.replace(/\.jpg$/i, '');
-    const srcSet = `${stem}-400.jpg 400w, ${imageSrc} 800w`;
+    const isRemoteJpg = imageSrc.startsWith('http') && /\.jpg$/i.test(imageSrc);
+    const stem = isRemoteJpg ? imageSrc.replace(/\.jpg$/i, '') : '';
+    const srcSet = isRemoteJpg ? `${stem}-400.jpg 400w, ${imageSrc} 800w` : undefined;
     return (
-      <div className={`bg-[#EFE9DF] overflow-hidden ${rounded} ${className}`}>
+      <div className={`bg-[#F2E9D8] overflow-hidden ${rounded} ${className}`}>
         <img
           src={imageSrc}
           srcSet={srcSet}
-          sizes={sizes}
+          sizes={srcSet ? sizes : undefined}
           width={800}
           height={533}
           alt={item.imageAlt || item.name}
@@ -63,9 +64,9 @@ export function DishImage({
       <div
         role="img"
         aria-label={`${item.name}, no photo`}
-        className={`bg-[#EFE9DF] flex items-center justify-center overflow-hidden select-none ${rounded} ${className}`}
+        className={`bg-[#F2E9D8] flex items-center justify-center overflow-hidden select-none ${rounded} ${className}`}
       >
-        <span className="font-serif font-semibold text-[16px] leading-none text-[#282824]">
+        <span className="font-serif font-semibold text-[16px] leading-none text-[#2B1B12]">
           {getInitials(item.name)}
         </span>
       </div>
@@ -76,13 +77,13 @@ export function DishImage({
     <div
       role="img"
       aria-label={`${item.name}, no photo`}
-      className={`bg-[#EFE9DF] flex flex-col items-center justify-center text-center p-3 overflow-hidden select-none ${rounded} ${className}`}
+      className={`bg-[#F2E9D8] flex flex-col items-center justify-center text-center p-3 overflow-hidden select-none ${rounded} ${className}`}
     >
-      <span className="w-6 h-[2px] bg-[#3D580B] shrink-0" />
-      <span className="mt-2 font-serif font-semibold italic text-[17px] leading-[21px] text-[#282824] line-clamp-3">
+      <span className="w-6 h-[2px] bg-[#6E1414] shrink-0" />
+      <span className="mt-2 font-serif font-semibold italic text-[17px] leading-[21px] text-[#2B1B12] line-clamp-3">
         {item.name}
       </span>
-      <span className="mt-1.5 font-sans font-semibold text-[10px] leading-none tracking-[0.1em] uppercase text-[#63635D]">
+      <span className="mt-1.5 font-sans font-semibold text-[10px] leading-none tracking-[0.1em] uppercase text-[#6B584C]">
         {item.category}
       </span>
     </div>
@@ -94,10 +95,10 @@ export function StationChip({ station }: { station: Station }) {
   const Icon = meta.icon;
   return (
     <span
-      className="absolute top-2 left-2 z-10 h-[22px] px-2 rounded-full border border-[#DEDFD8] inline-flex items-center gap-1 text-[11px] font-semibold text-[#282824] pointer-events-none"
+      className="absolute top-2 left-2 z-10 h-[22px] px-2 rounded-full border border-[#E3D5BE] inline-flex items-center gap-1 text-[11px] font-semibold text-[#2B1B12] pointer-events-none"
       style={{ backgroundColor: 'rgba(255, 255, 255, 0.92)' }}
     >
-      <Icon className="w-3 h-3 text-[#3D580B]" />
+      <Icon className="w-3 h-3 text-[#6E1414]" />
       <span>{meta.label}</span>
     </span>
   );

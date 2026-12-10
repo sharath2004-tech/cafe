@@ -131,19 +131,19 @@ export function CustomersView({
   return (
     <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
       {/* Header */}
-      <div className="flex justify-between items-center pb-4 border-b border-[#DEDFD8]">
+      <div className="flex justify-between items-center pb-4 border-b border-[#E3D5BE]">
         <div>
-          <h1 className="text-[24px] font-semibold text-[#282824] leading-tight">
+          <h1 className="text-[24px] font-semibold text-[#2B1B12] leading-tight">
             Customers
           </h1>
-          <p className="text-[13px] text-[#63635D] mt-0.5">
+          <p className="text-[13px] text-[#6B584C] mt-0.5">
             Customer directory, preferences, allergens, and complete visit histories
           </p>
         </div>
 
         <button
           onClick={() => handleOpenModal()}
-          className="h-[38px] px-4 rounded-md bg-[#3D580B] text-white text-[13px] font-semibold hover:bg-[#314609] transition-colors flex items-center gap-1.5"
+          className="h-[38px] px-4 rounded-md bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" />
           Add Customer
@@ -155,19 +155,19 @@ export function CustomersView({
         {/* Left Column: Customer Directory (320px) */}
         <div className="w-full md:w-[320px] flex flex-col gap-3 shrink-0">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#63635D] absolute left-3 top-3.5" />
+            <Search className="w-4 h-4 text-[#6B584C] absolute left-3 top-3.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, phone, email..."
-              className="h-[44px] pl-9 pr-3 w-full rounded-lg border border-[#DEDFD8] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#3D580B]"
+              className="h-[44px] pl-9 pr-3 w-full rounded-lg border border-[#E3D5BE] bg-white text-[13px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]"
             />
           </div>
 
-          <div className="flex-1 overflow-y-auto bg-white rounded-lg border border-[#DEDFD8] divide-y divide-[#DEDFD8]">
+          <div className="flex-1 overflow-y-auto bg-white rounded-lg border border-[#E3D5BE] divide-y divide-[#E3D5BE]">
             {filteredCustomers.length === 0 ? (
-              <div className="p-6 text-center text-[#63635D] text-[13px]">
+              <div className="p-6 text-center text-[#6B584C] text-[13px]">
                 No customers found.
               </div>
             ) : (
@@ -179,15 +179,15 @@ export function CustomersView({
                     onClick={() => setSelectedCustomerId(c.id)}
                     className={`w-full p-3 text-left flex items-start justify-between transition-colors ${
                       isSelected
-                        ? 'bg-[#EDF3E4] border-l-4 border-[#3D580B]'
-                        : 'hover:bg-[#F7F6F3]'
+                        ? 'bg-[#FDF4E7] border-l-4 border-[#6E1414]'
+                        : 'hover:bg-[#FAF6EE]'
                     }`}
                   >
                     <div>
-                      <span className="font-semibold text-[14px] text-[#282824] block">
+                      <span className="font-semibold text-[14px] text-[#2B1B12] block">
                         {c.name}
                       </span>
-                      <span className="text-[12px] text-[#63635D] block">
+                      <span className="text-[12px] text-[#6B584C] block">
                         {c.phone || c.email}
                       </span>
                       {c.serviceNotes && (
@@ -196,7 +196,7 @@ export function CustomersView({
                         </span>
                       )}
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#63635D] mt-1 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[#6B584C] mt-1 shrink-0" />
                   </button>
                 );
               })
@@ -206,23 +206,23 @@ export function CustomersView({
 
         {/* Right Column: Customer Profile & Order History */}
         {selectedCustomer ? (
-          <div className="flex-1 bg-white rounded-lg border border-[#DEDFD8] p-6 overflow-y-auto flex flex-col gap-6">
+          <div className="flex-1 bg-white rounded-lg border border-[#E3D5BE] p-6 overflow-y-auto flex flex-col gap-6">
             {/* Profile Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-[#DEDFD8]">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-[#E3D5BE]">
               <div>
                 <div className="flex items-center gap-3">
-                  <h2 className="text-[22px] font-bold text-[#282824]">
+                  <h2 className="text-[22px] font-bold text-[#2B1B12]">
                     {selectedCustomer.name}
                   </h2>
                   <button
                     onClick={() => handleOpenModal(selectedCustomer)}
-                    className="p-1 rounded text-[#63635D] hover:text-[#282824] hover:bg-[#F7F6F3]"
+                    className="p-1 rounded text-[#6B584C] hover:text-[#2B1B12] hover:bg-[#FAF6EE]"
                     title="Edit profile"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-[13px] text-[#63635D] mt-1">
+                <div className="flex flex-wrap items-center gap-4 text-[13px] text-[#6B584C] mt-1">
                   {selectedCustomer.phone && (
                     <span className="flex items-center gap-1">
                       <Phone className="w-3.5 h-3.5" />
@@ -241,7 +241,7 @@ export function CustomersView({
               {/* Start Order for Customer Button */}
               <button
                 onClick={() => onStartOrderForCustomer(selectedCustomer)}
-                className="h-[40px] px-4 rounded-md bg-[#3D580B] text-white text-[13px] font-semibold hover:bg-[#314609] transition-colors flex items-center gap-2"
+                className="h-[40px] px-4 rounded-md bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center gap-2"
               >
                 <ShoppingBag className="w-4 h-4" />
                 Start order for customer
@@ -250,27 +250,27 @@ export function CustomersView({
 
             {/* Metrics Strip */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3 rounded-lg bg-[#F7F6F3] border border-[#DEDFD8]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#63635D] block">
+              <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] block">
                   Total Spend
                 </span>
-                <span className="text-[20px] font-bold text-[#282824] tabular-nums">
+                <span className="text-[20px] font-bold text-[#2B1B12] tabular-nums">
                   {formatCents(selectedCustomer.totalSpendCents)}
                 </span>
               </div>
-              <div className="p-3 rounded-lg bg-[#F7F6F3] border border-[#DEDFD8]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#63635D] block">
+              <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] block">
                   Visits / Orders
                 </span>
-                <span className="text-[20px] font-bold text-[#282824] tabular-nums">
+                <span className="text-[20px] font-bold text-[#2B1B12] tabular-nums">
                   {selectedCustomer.totalOrdersCount}
                 </span>
               </div>
-              <div className="p-3 rounded-lg bg-[#F7F6F3] border border-[#DEDFD8]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#63635D] block">
+              <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] block">
                   Last Visit
                 </span>
-                <span className="text-[14px] font-semibold text-[#282824] mt-1 block">
+                <span className="text-[14px] font-semibold text-[#2B1B12] mt-1 block">
                   {selectedCustomer.lastVisitAt
                     ? formatDateTime(selectedCustomer.lastVisitAt)
                     : 'Today'}
@@ -289,25 +289,25 @@ export function CustomersView({
                 value={selectedCustomer.serviceNotes}
                 onChange={(e) => handleUpdateServiceNotes(e.target.value)}
                 placeholder="e.g. Nut allergy, prefers patio corner table, sparkling water on arrival"
-                className="p-2.5 rounded border border-[#DEDFD8] bg-white text-[13px] text-[#282824] focus:ring-1 focus:ring-[#3D580B]"
+                className="p-2.5 rounded border border-[#E3D5BE] bg-white text-[13px] text-[#2B1B12] focus:ring-1 focus:ring-[#6E1414]"
               />
-              <span className="text-[11px] text-[#63635D]">
+              <span className="text-[11px] text-[#6B584C]">
                 These notes persist across all visits and appear when linking this customer to an order.
               </span>
             </div>
 
             {/* Order History */}
             <div className="flex flex-col gap-3">
-              <h3 className="font-bold text-[16px] text-[#282824]">
+              <h3 className="font-bold text-[16px] text-[#2B1B12]">
                 Order History ({customerOrders.length})
               </h3>
 
               {customerOrders.length === 0 ? (
-                <div className="p-6 text-center text-[#63635D] border border-dashed border-[#DEDFD8] rounded-lg text-[13px]">
+                <div className="p-6 text-center text-[#6B584C] border border-dashed border-[#E3D5BE] rounded-lg text-[13px]">
                   No past orders recorded for this customer.
                 </div>
               ) : (
-                <div className="border border-[#DEDFD8] rounded-lg divide-y divide-[#DEDFD8]">
+                <div className="border border-[#E3D5BE] rounded-lg divide-y divide-[#E3D5BE]">
                   {customerOrders.map((ord) => {
                     const itemsSummary = ord.lines
                       .filter((l) => !l.voided)
@@ -317,32 +317,32 @@ export function CustomersView({
                     return (
                       <div
                         key={ord.id}
-                        className="p-3.5 flex items-center justify-between hover:bg-[#F7F6F3] transition-colors"
+                        className="p-3.5 flex items-center justify-between hover:bg-[#FAF6EE] transition-colors"
                       >
                         <div className="flex-1 pr-4">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-[14px] text-[#282824]">
+                            <span className="font-bold text-[14px] text-[#2B1B12]">
                               {ord.orderNumber}
                             </span>
-                            <span className="text-[12px] text-[#63635D]">
+                            <span className="text-[12px] text-[#6B584C]">
                               • {formatDateTime(ord.openedAt)}
                             </span>
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#F7F6F3] text-[#63635D] border border-[#DEDFD8]">
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FAF6EE] text-[#6B584C] border border-[#E3D5BE]">
                               {ord.type === 'dine_in' ? `Table ${ord.tableNumber}` : 'Takeaway'}
                             </span>
                           </div>
-                          <p className="text-[13px] text-[#63635D] mt-1 line-clamp-1">
+                          <p className="text-[13px] text-[#6B584C] mt-1 line-clamp-1">
                             {itemsSummary || 'No items'}
                           </p>
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-bold text-[15px] tabular-nums text-[#282824]">
+                          <span className="font-bold text-[15px] tabular-nums text-[#2B1B12]">
                             {formatCents(ord.totalDueCents)}
                           </span>
                           <button
                             onClick={() => onViewOrderDetail(ord)}
-                            className="h-[32px] px-2.5 rounded border border-[#DEDFD8] bg-white text-[12px] font-medium text-[#282824] hover:bg-[#F7F6F3] flex items-center gap-1"
+                            className="h-[32px] px-2.5 rounded border border-[#E3D5BE] bg-white text-[12px] font-medium text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center gap-1"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             Details
@@ -356,7 +356,7 @@ export function CustomersView({
             </div>
           </div>
         ) : (
-          <div className="flex-1 p-12 text-center text-[#63635D] bg-white rounded-lg border border-[#DEDFD8]">
+          <div className="flex-1 p-12 text-center text-[#6B584C] bg-white rounded-lg border border-[#E3D5BE]">
             Select a customer from the directory to view details.
           </div>
         )}
@@ -366,16 +366,16 @@ export function CustomersView({
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div 
-            className="bg-white rounded-lg border border-[#DEDFD8] w-full max-w-md p-6 flex flex-col gap-4"
+            className="bg-white rounded-lg border border-[#E3D5BE] w-full max-w-md p-6 flex flex-col gap-4"
             style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#DEDFD8]">
-              <h3 className="font-semibold text-[17px] text-[#282824]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E3D5BE]">
+              <h3 className="font-semibold text-[17px] text-[#2B1B12]">
                 {editingCustomer ? 'Edit Customer' : 'New Customer'}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-[#63635D] hover:text-[#282824]"
+                className="text-[#6B584C] hover:text-[#2B1B12]"
               >
                 ✕
               </button>
@@ -383,7 +383,7 @@ export function CustomersView({
 
             <div className="flex flex-col gap-3 text-[13px]">
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Full Name *
                 </label>
                 <input
@@ -391,12 +391,12 @@ export function CustomersView({
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. Clara Oswald"
-                  className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[13px]"
+                  className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Phone Number
                 </label>
                 <input
@@ -404,12 +404,12 @@ export function CustomersView({
                   value={formPhone}
                   onChange={(e) => setFormPhone(e.target.value)}
                   placeholder="e.g. (555) 342-1982"
-                  className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[13px]"
+                  className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Email Address
                 </label>
                 <input
@@ -417,12 +417,12 @@ export function CustomersView({
                   value={formEmail}
                   onChange={(e) => setFormEmail(e.target.value)}
                   placeholder="e.g. clara@neighborhood.com"
-                  className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[13px]"
+                  className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Service Notes / Preferences / Allergies
                 </label>
                 <textarea
@@ -430,21 +430,21 @@ export function CustomersView({
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="e.g. Allergic to pine nuts, prefers Booth 4"
-                  className="p-2.5 w-full rounded border border-[#DEDFD8] text-[13px]"
+                  className="p-2.5 w-full rounded border border-[#E3D5BE] text-[13px]"
                 />
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#DEDFD8] flex justify-end gap-2">
+            <div className="pt-3 border-t border-[#E3D5BE] flex justify-end gap-2">
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="h-[40px] px-4 rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-4 rounded border border-[#E3D5BE] text-[14px]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSave}
-                className="h-[40px] px-5 rounded bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609]"
+                className="h-[40px] px-5 rounded bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E]"
               >
                 Save customer
               </button>

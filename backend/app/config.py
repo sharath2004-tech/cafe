@@ -1,10 +1,11 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/bunty"
+    database_url: str = Field(default="sqlite:///./urbancrave.db", validation_alias="CAFE_DATABASE_URL")
     jwt_secret: str = "CHANGE_ME"
     jwt_expire_hours: int = 16
     public_web_url: str = "http://localhost:3000"

@@ -1,19 +1,34 @@
 from contextlib import asynccontextmanager
 
+from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .db import SessionLocal
 from .models import Outlet, SubStatus, User
-from .routers import admin, auth, menu, orders, public, reports, whatsapp
+from .routers import admin, auth, menu, orders, public, reports, sync_state, whatsapp
 from .security import decode_token
 from .services.hub import hub
 
-app = FastAPI(title="Bunty POS API")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        from scripts.seed import seed_initial_data
+        seed_initial_data()
+    except Exception as exc:
+        print(f"Startup seed skipped: {exc}")
+    yield
+
+
+app = FastAPI(title="Urban Crave POS API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-for r in (auth, menu, orders, reports, public, whatsapp, admin):
+for r in (auth, menu, orders, reports, public, whatsapp, admin, sync_state):
     app.include_router(r.router)
+
+Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
 
 
 @app.get("/health")

@@ -52,7 +52,7 @@ export function HBarChart({ rows, title, desc }: HBarChartProps) {
               <text
                 x={0}
                 y={y + rowH / 2 + 4}
-                fill="#282824"
+                fill="#2B1B12"
                 fontSize={12}
                 fontWeight={500}
               >
@@ -64,7 +64,7 @@ export function HBarChart({ rows, title, desc }: HBarChartProps) {
                 width={barMaxW}
                 height={rowH - 8}
                 rx={4}
-                fill="#F7F6F3"
+                fill="#FAF6EE"
               />
               <motion.rect
                 x={labelW + 8}
@@ -72,7 +72,7 @@ export function HBarChart({ rows, title, desc }: HBarChartProps) {
                 width={Math.max(4, w)}
                 height={rowH - 8}
                 rx={4}
-                fill="#3D580B"
+                fill="#6E1414"
                 initial={shouldReduceMotion ? false : { scaleX: 0 }}
                 whileInView={{ scaleX: 1 }}
                 viewport={{ once: true, amount: 0.1 }}
@@ -86,7 +86,7 @@ export function HBarChart({ rows, title, desc }: HBarChartProps) {
               <text
                 x={labelW + 8 + barMaxW + 8}
                 y={y + rowH / 2 + 4}
-                fill="#282824"
+                fill="#2B1B12"
                 fontSize={12}
                 fontWeight={600}
               >

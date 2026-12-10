@@ -39,7 +39,7 @@ export function SettingsView({
   onShowToast,
 }: SettingsViewProps) {
   // Local form state for settings
-  const [name, setName] = useState(settings.restaurantName || settings.name || 'Counter Bistro');
+  const [name, setName] = useState(settings.restaurantName || settings.name || 'Urban Crave');
   const [address, setAddress] = useState(settings.address || '');
   const [phone, setPhone] = useState(settings.phone || '');
   const [taxRatePercent, setTaxRatePercent] = useState(settings.taxRatePercent.toString());
@@ -90,8 +90,8 @@ export function SettingsView({
 
     const updated: RestaurantSettings = {
       ...settings,
-      name: name.trim() || 'Counter Bistro',
-      restaurantName: name.trim() || 'Counter Bistro',
+      name: name.trim() || 'Urban Crave',
+      restaurantName: name.trim() || 'Urban Crave',
       address: address.trim(),
       phone: phone.trim(),
       taxRatePercent: parsedTax,
@@ -182,19 +182,19 @@ export function SettingsView({
   return (
     <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
       {/* Header */}
-      <div className="flex justify-between items-center pb-4 border-b border-[#DEDFD8]">
+      <div className="flex justify-between items-center pb-4 border-b border-[#E3D5BE]">
         <div>
-          <h1 className="text-[24px] font-semibold text-[#282824] leading-tight">
+          <h1 className="text-[24px] font-semibold text-[#2B1B12] leading-tight">
             Settings
           </h1>
-          <p className="text-[13px] text-[#63635D] mt-0.5">
+          <p className="text-[13px] text-[#6B584C] mt-0.5">
             Store identity, tax rules, receipts, staff access, and data backups
           </p>
         </div>
 
         <button
           onClick={handleSaveAllSettings}
-          className="h-[40px] px-5 rounded-md bg-[#3D580B] text-white text-[13px] font-semibold hover:bg-[#314609] transition-colors"
+          className="h-[40px] px-5 rounded-md bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] transition-colors"
         >
           Save Changes
         </button>
@@ -202,89 +202,89 @@ export function SettingsView({
 
       <div className="my-6 flex flex-col gap-8">
         {/* 1. Restaurant Identity */}
-        <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-[#DEDFD8]">
-            <Building2 className="w-5 h-5 text-[#3D580B]" />
-            <h2 className="text-[17px] font-bold text-[#282824]">
+        <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-[#E3D5BE]">
+            <Building2 className="w-5 h-5 text-[#6E1414]" />
+            <h2 className="text-[17px] font-bold text-[#2B1B12]">
               Restaurant Identity
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Restaurant Name
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Phone Number
               </label>
               <input
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Address
               </label>
               <input
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Currency
               </label>
               <input
                 type="text"
                 disabled
                 value="USD ($) - Single currency"
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] bg-[#F7F6F3] text-[13px] text-[#63635D]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[13px] text-[#6B584C]"
               />
             </div>
 
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Service Timezone
               </label>
               <input
                 type="text"
                 disabled
                 value={settings.timezone}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] bg-[#F7F6F3] text-[13px] text-[#63635D]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[13px] text-[#6B584C]"
               />
             </div>
           </div>
         </div>
 
         {/* 2. Tax & Service Charge */}
-        <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-[#DEDFD8]">
-            <Percent className="w-5 h-5 text-[#3D580B]" />
-            <h2 className="text-[17px] font-bold text-[#282824]">
+        <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-[#E3D5BE]">
+            <Percent className="w-5 h-5 text-[#6E1414]" />
+            <h2 className="text-[17px] font-bold text-[#2B1B12]">
               Tax & Service Charge
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Standard Sales Tax Rate (%)
               </label>
               <input
@@ -292,15 +292,15 @@ export function SettingsView({
                 step="0.01"
                 value={taxRatePercent}
                 onChange={(e) => setTaxRatePercent(e.target.value)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px] font-bold tabular-nums"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px] font-bold tabular-nums"
               />
-              <span className="text-[11px] text-[#63635D] mt-0.5 block">
+              <span className="text-[11px] text-[#6B584C] mt-0.5 block">
                 Applied to standard tax-treated menu items.
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="font-medium text-[#282824] block">
+              <label className="font-medium text-[#2B1B12] block">
                 Service Charge (Auto-Gratuity)
               </label>
               <div className="flex items-center gap-3">
@@ -309,9 +309,9 @@ export function SettingsView({
                     type="checkbox"
                     checked={serviceChargeEnabled}
                     onChange={(e) => setServiceChargeEnabled(e.target.checked)}
-                    className="text-[#3D580B] focus:ring-[#3D580B]"
+                    className="text-[#6E1414] focus:ring-[#6E1414]"
                   />
-                  <span className="text-[13px] font-semibold text-[#282824]">
+                  <span className="text-[13px] font-semibold text-[#2B1B12]">
                     Enable service charge
                   </span>
                 </label>
@@ -323,9 +323,9 @@ export function SettingsView({
                       step="0.5"
                       value={serviceChargePercent}
                       onChange={(e) => setServiceChargePercent(e.target.value)}
-                      className="h-[36px] w-20 px-2 rounded border border-[#DEDFD8] text-[13px] font-bold text-center tabular-nums"
+                      className="h-[36px] w-20 px-2 rounded border border-[#E3D5BE] text-[13px] font-bold text-center tabular-nums"
                     />
-                    <span className="text-[13px] text-[#63635D]">%</span>
+                    <span className="text-[13px] text-[#6B584C]">%</span>
                   </div>
                 )}
               </div>
@@ -334,29 +334,29 @@ export function SettingsView({
         </div>
 
         {/* 3. Receipt Customization */}
-        <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-[#DEDFD8]">
-            <Receipt className="w-5 h-5 text-[#3D580B]" />
-            <h2 className="text-[17px] font-bold text-[#282824]">
+        <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-[#E3D5BE]">
+            <Receipt className="w-5 h-5 text-[#6E1414]" />
+            <h2 className="text-[17px] font-bold text-[#2B1B12]">
               Printed Receipt Customization
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 GSTIN (printed on bills)
               </label>
               <input
                 type="text"
                 value={receiptTaxId}
                 onChange={(e) => setReceiptTaxId(e.target.value.toUpperCase())}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 UPI ID (for payment QR)
               </label>
               <input
@@ -364,42 +364,42 @@ export function SettingsView({
                 placeholder="yourcafe@upi"
                 value={upiId}
                 onChange={(e) => setUpiId(e.target.value.trim())}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Header Greeting
               </label>
               <input
                 type="text"
                 value={receiptHeader}
                 onChange={(e) => setReceiptHeader(e.target.value)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Footer Message
               </label>
               <input
                 type="text"
                 value={receiptFooter}
                 onChange={(e) => setReceiptFooter(e.target.value)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px]"
               />
             </div>
 
             <div>
-              <label className="font-medium text-[#282824] block mb-1">
+              <label className="font-medium text-[#2B1B12] block mb-1">
                 Thermal Paper Width
               </label>
               <select
                 value={paperWidth}
                 onChange={(e) => setPaperWidth(Number(e.target.value) as 58 | 80)}
-                className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[14px] bg-white"
+                className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[14px] bg-white"
               >
                 <option value={80}>80mm (48 chars/line)</option>
                 <option value={58}>58mm (32 chars/line)</option>
@@ -418,7 +418,7 @@ export function SettingsView({
                     onShowToast((e as Error).message, 'error');
                   }
                 }}
-                className="h-[40px] px-3 rounded border border-[#DEDFD8] bg-[#F7F6F3] text-[13px] font-medium hover:bg-[#EAE8E1]"
+                className="h-[40px] px-3 rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[13px] font-medium hover:bg-[#EAE8E1]"
               >
                 {printerName ? `Printer: ${printerName}` : 'Pair Thermal Printer'}
               </button>
@@ -432,7 +432,7 @@ export function SettingsView({
                     onShowToast((e as Error).message, 'error');
                   }
                 }}
-                className="h-[40px] px-3 rounded bg-[#3D580B] text-white text-[13px] font-medium hover:bg-[#314609]"
+                className="h-[40px] px-3 rounded bg-[#6E1414] text-white text-[13px] font-medium hover:bg-[#550E0E]"
               >
                 Test Print
               </button>
@@ -441,34 +441,34 @@ export function SettingsView({
         </div>
 
         {/* 4. Staff Operators Manager */}
-        <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[#DEDFD8]">
+        <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-4">
+          <div className="flex items-center justify-between pb-2 border-b border-[#E3D5BE]">
             <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-[#3D580B]" />
-              <h2 className="text-[17px] font-bold text-[#282824]">
+              <Users className="w-5 h-5 text-[#6E1414]" />
+              <h2 className="text-[17px] font-bold text-[#2B1B12]">
                 Staff Operators ({operators.length})
               </h2>
             </div>
             <button
               onClick={() => handleOpenOpModal()}
-              className="h-[34px] px-3 rounded-md bg-[#282824] text-white text-[12px] font-semibold hover:bg-black flex items-center gap-1"
+              className="h-[34px] px-3 rounded-md bg-[#2B1B12] text-white text-[12px] font-semibold hover:bg-black flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Operator
             </button>
           </div>
 
-          <div className="border border-[#DEDFD8] rounded-lg divide-y divide-[#DEDFD8]">
+          <div className="border border-[#E3D5BE] rounded-lg divide-y divide-[#E3D5BE]">
             {operators.map((op) => (
               <div
                 key={op.id}
-                className="p-3.5 flex items-center justify-between hover:bg-[#F7F6F3]"
+                className="p-3.5 flex items-center justify-between hover:bg-[#FAF6EE]"
               >
                 <div>
-                  <span className="font-bold text-[14px] text-[#282824]">
+                  <span className="font-bold text-[14px] text-[#2B1B12]">
                     {op.name}
                   </span>
-                  <div className="flex items-center gap-2 text-[12px] text-[#63635D] mt-0.5">
+                  <div className="flex items-center gap-2 text-[12px] text-[#6B584C] mt-0.5">
                     <span className="capitalize font-medium">{op.role || 'Staff'}</span>
                     <span>• PIN: ••••</span>
                   </div>
@@ -477,7 +477,7 @@ export function SettingsView({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleOpenOpModal(op)}
-                    className="p-1.5 rounded text-[#63635D] hover:text-[#282824] hover:bg-[#DEDFD8]"
+                    className="p-1.5 rounded text-[#6B584C] hover:text-[#2B1B12] hover:bg-[#E3D5BE]"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -497,13 +497,13 @@ export function SettingsView({
 
         {/* Kitchen display & Register */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-4">
-            <h2 className="text-[17px] font-bold text-[#282824] pb-2 border-b border-[#DEDFD8]">
+          <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-4">
+            <h2 className="text-[17px] font-bold text-[#2B1B12] pb-2 border-b border-[#E3D5BE]">
               Kitchen display
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="kds-warn" className="text-[13px] font-medium text-[#282824] block mb-1">
+                <label htmlFor="kds-warn" className="text-[13px] font-medium text-[#2B1B12] block mb-1">
                   Watch after (minutes)
                 </label>
                 <input
@@ -516,11 +516,11 @@ export function SettingsView({
                     setKdsWarnMinutes(e.target.value);
                     setKdsError('');
                   }}
-                  className="h-11 px-3 w-full rounded-[6px] border border-[#DEDFD8] text-[14px] tabular-nums"
+                  className="h-11 px-3 w-full rounded-[6px] border border-[#E3D5BE] text-[14px] tabular-nums"
                 />
               </div>
               <div>
-                <label htmlFor="kds-late" className="text-[13px] font-medium text-[#282824] block mb-1">
+                <label htmlFor="kds-late" className="text-[13px] font-medium text-[#2B1B12] block mb-1">
                   Late after (minutes)
                 </label>
                 <input
@@ -533,37 +533,37 @@ export function SettingsView({
                     setKdsLateMinutes(e.target.value);
                     setKdsError('');
                   }}
-                  className="h-11 px-3 w-full rounded-[6px] border border-[#DEDFD8] text-[14px] tabular-nums"
+                  className="h-11 px-3 w-full rounded-[6px] border border-[#E3D5BE] text-[14px] tabular-nums"
                 />
               </div>
             </div>
             {kdsError && <p className="text-[12px] text-[#AD3030]">{kdsError}</p>}
           </div>
 
-          <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-4">
-            <h2 className="text-[17px] font-bold text-[#282824] pb-2 border-b border-[#DEDFD8]">
+          <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-4">
+            <h2 className="text-[17px] font-bold text-[#2B1B12] pb-2 border-b border-[#E3D5BE]">
               Register
             </h2>
             <div className="space-y-2">
-              <span className="text-[13px] font-medium text-[#282824] block">Tile style</span>
+              <span className="text-[13px] font-medium text-[#2B1B12] block">Tile style</span>
               <div className="grid grid-cols-2 gap-2.5">
-                <label className={`h-11 px-3 rounded-[6px] border flex items-center gap-2 text-[13px] font-semibold cursor-pointer ${registerTileStyle === 'photo' ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]' : 'border-[#DEDFD8]'}`}>
+                <label className={`h-11 px-3 rounded-[6px] border flex items-center gap-2 text-[13px] font-semibold cursor-pointer ${registerTileStyle === 'photo' ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]' : 'border-[#E3D5BE]'}`}>
                   <input
                     type="radio"
                     name="tile-style"
                     checked={registerTileStyle === 'photo'}
                     onChange={() => setRegisterTileStyle('photo')}
-                    className="accent-[#3D580B]"
+                    className="accent-[#6E1414]"
                   />
                   <span>Photo tiles</span>
                 </label>
-                <label className={`h-11 px-3 rounded-[6px] border flex items-center gap-2 text-[13px] font-semibold cursor-pointer ${registerTileStyle === 'compact' ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]' : 'border-[#DEDFD8]'}`}>
+                <label className={`h-11 px-3 rounded-[6px] border flex items-center gap-2 text-[13px] font-semibold cursor-pointer ${registerTileStyle === 'compact' ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]' : 'border-[#E3D5BE]'}`}>
                   <input
                     type="radio"
                     name="tile-style"
                     checked={registerTileStyle === 'compact'}
                     onChange={() => setRegisterTileStyle('compact')}
-                    className="accent-[#3D580B]"
+                    className="accent-[#6E1414]"
                   />
                   <span>Compact text tiles</span>
                 </label>
@@ -573,79 +573,79 @@ export function SettingsView({
         </div>
 
         {/* 5. Backup, CSV Export & Demo Reset */}
-        <div className="bg-white rounded-lg border border-[#DEDFD8] p-6 flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DEDFD8]">
+        <div className="bg-white rounded-lg border border-[#E3D5BE] p-6 flex flex-col gap-5">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E3D5BE]">
             <div className="flex items-center gap-2">
-              <Database className="w-5 h-5 text-[#3D580B]" />
-              <h2 className="text-[17px] font-bold text-[#282824]">Data</h2>
+              <Database className="w-5 h-5 text-[#6E1414]" />
+              <h2 className="text-[17px] font-bold text-[#2B1B12]">Data</h2>
             </div>
-            <span className="text-[12px] text-[#63635D] tabular-nums">
+            <span className="text-[12px] text-[#6B584C] tabular-nums">
               Storage used: {Math.round(storageBytesUsed / 1024).toLocaleString('en-US')} KB of about 5,000 KB
             </span>
           </div>
 
-          <p className="text-[13px] text-[#63635D]">
+          <p className="text-[13px] text-[#6B584C]">
             Everything Counter records is stored in this browser's localStorage. Clearing site data or using another browser starts fresh.
           </p>
 
           {/* CSV Exports */}
           <div>
-            <span className="text-[13px] font-bold text-[#282824] block mb-2">
+            <span className="text-[13px] font-bold text-[#2B1B12] block mb-2">
               Export Records (CSV Format)
             </span>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => onExportCSV('orders')}
-                className="h-[44px] px-3.5 rounded-md border border-[#DEDFD8] bg-white text-[13px] font-medium hover:bg-[#F7F6F3] flex items-center gap-1.5"
+                className="h-[44px] px-3.5 rounded-md border border-[#E3D5BE] bg-white text-[13px] font-medium hover:bg-[#FAF6EE] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#63635D]" />
+                <Download className="w-3.5 h-3.5 text-[#6B584C]" />
                 Orders CSV
               </button>
               <button
                 onClick={() => onExportCSV('history')}
-                className="h-[44px] px-3.5 rounded-md border border-[#DEDFD8] bg-white text-[13px] font-medium hover:bg-[#F7F6F3] flex items-center gap-1.5"
+                className="h-[44px] px-3.5 rounded-md border border-[#E3D5BE] bg-white text-[13px] font-medium hover:bg-[#FAF6EE] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#63635D]" />
+                <Download className="w-3.5 h-3.5 text-[#6B584C]" />
                 Order history (14 days)
               </button>
               <button
                 onClick={() => onExportCSV('payments')}
-                className="h-[38px] px-3.5 rounded-md border border-[#DEDFD8] bg-white text-[13px] font-medium hover:bg-[#F7F6F3] flex items-center gap-1.5"
+                className="h-[38px] px-3.5 rounded-md border border-[#E3D5BE] bg-white text-[13px] font-medium hover:bg-[#FAF6EE] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#63635D]" />
+                <Download className="w-3.5 h-3.5 text-[#6B584C]" />
                 Payments CSV
               </button>
               <button
                 onClick={() => onExportCSV('shifts')}
-                className="h-[38px] px-3.5 rounded-md border border-[#DEDFD8] bg-white text-[13px] font-medium hover:bg-[#F7F6F3] flex items-center gap-1.5"
+                className="h-[38px] px-3.5 rounded-md border border-[#E3D5BE] bg-white text-[13px] font-medium hover:bg-[#FAF6EE] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#63635D]" />
+                <Download className="w-3.5 h-3.5 text-[#6B584C]" />
                 Shifts CSV
               </button>
               <button
                 onClick={() => onExportCSV('menu')}
-                className="h-[38px] px-3.5 rounded-md border border-[#DEDFD8] bg-white text-[13px] font-medium hover:bg-[#F7F6F3] flex items-center gap-1.5"
+                className="h-[38px] px-3.5 rounded-md border border-[#E3D5BE] bg-white text-[13px] font-medium hover:bg-[#FAF6EE] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#63635D]" />
+                <Download className="w-3.5 h-3.5 text-[#6B584C]" />
                 Menu Items CSV
               </button>
               <button
                 onClick={() => onExportCSV('customers')}
-                className="h-[38px] px-3.5 rounded-md border border-[#DEDFD8] bg-white text-[13px] font-medium hover:bg-[#F7F6F3] flex items-center gap-1.5"
+                className="h-[38px] px-3.5 rounded-md border border-[#E3D5BE] bg-white text-[13px] font-medium hover:bg-[#FAF6EE] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#63635D]" />
+                <Download className="w-3.5 h-3.5 text-[#6B584C]" />
                 Customers CSV
               </button>
             </div>
           </div>
 
           {/* Reset Demo Data */}
-          <div className="pt-4 border-t border-[#DEDFD8] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div className="pt-4 border-t border-[#E3D5BE] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
               <span className="font-bold text-[14px] text-[#AD3030] block">
                 Reset to Demo Seed State
               </span>
-              <span className="text-[12px] text-[#63635D]">
+              <span className="text-[12px] text-[#6B584C]">
                 Restores the initial 30 menu items, 12 tables, customers, and seed history.
               </span>
             </div>
@@ -665,16 +665,16 @@ export function SettingsView({
       {isOpModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div 
-            className="bg-white rounded-lg border border-[#DEDFD8] w-full max-w-sm p-6 flex flex-col gap-4"
+            className="bg-white rounded-lg border border-[#E3D5BE] w-full max-w-sm p-6 flex flex-col gap-4"
             style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#DEDFD8]">
-              <h3 className="font-semibold text-[17px] text-[#282824]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E3D5BE]">
+              <h3 className="font-semibold text-[17px] text-[#2B1B12]">
                 {editingOp ? 'Edit Operator' : 'New Staff Operator'}
               </h3>
               <button
                 onClick={() => setIsOpModalOpen(false)}
-                className="text-[#63635D] hover:text-[#282824]"
+                className="text-[#6B584C] hover:text-[#2B1B12]"
               >
                 ✕
               </button>
@@ -682,7 +682,7 @@ export function SettingsView({
 
             <div className="flex flex-col gap-3 text-[13px]">
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Name *
                 </label>
                 <input
@@ -690,18 +690,18 @@ export function SettingsView({
                   value={opName}
                   onChange={(e) => setOpName(e.target.value)}
                   placeholder="e.g. Maya Lin"
-                  className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[13px]"
+                  className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[13px]"
                 />
               </div>
 
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Role
                 </label>
                 <select
                   value={opRole}
                   onChange={(e) => setOpRole(e.target.value as any)}
-                  className="h-[40px] px-3 w-full rounded border border-[#DEDFD8] text-[13px] bg-white capitalize"
+                  className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[13px] bg-white capitalize"
                 >
                   <option value="server">Server</option>
                   <option value="cashier">Cashier</option>
@@ -710,7 +710,7 @@ export function SettingsView({
               </div>
 
               <div>
-                <label className="font-medium text-[#282824] block mb-1">
+                <label className="font-medium text-[#2B1B12] block mb-1">
                   Operator Passcode / PIN (4 digits) *
                 </label>
                 <div className="flex gap-2">
@@ -724,12 +724,12 @@ export function SettingsView({
                       setPinError('');
                     }}
                     placeholder="1234"
-                    className="h-[44px] px-3 flex-1 rounded border border-[#DEDFD8] text-[14px] tabular-nums"
+                    className="h-[44px] px-3 flex-1 rounded border border-[#E3D5BE] text-[14px] tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPin((s) => !s)}
-                    className="h-[44px] px-3 rounded border border-[#DEDFD8] text-[13px] font-semibold text-[#282824]"
+                    className="h-[44px] px-3 rounded border border-[#E3D5BE] text-[13px] font-semibold text-[#2B1B12]"
                   >
                     {showPin ? 'Hide' : 'Show'}
                   </button>
@@ -738,16 +738,16 @@ export function SettingsView({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#DEDFD8] flex justify-end gap-2">
+            <div className="pt-3 border-t border-[#E3D5BE] flex justify-end gap-2">
               <button
                 onClick={() => setIsOpModalOpen(false)}
-                className="h-[40px] px-4 rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[40px] px-4 rounded border border-[#E3D5BE] text-[14px]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveOperator}
-                className="h-[40px] px-5 rounded bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609]"
+                className="h-[40px] px-5 rounded bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E]"
               >
                 Save operator
               </button>
@@ -760,22 +760,22 @@ export function SettingsView({
       {isResetConfirmOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div 
-            className="bg-white rounded-lg border border-[#DEDFD8] w-full max-w-md p-6 flex flex-col gap-4"
+            className="bg-white rounded-lg border border-[#E3D5BE] w-full max-w-md p-6 flex flex-col gap-4"
             style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
           >
             <div className="flex items-center gap-2 text-[#AD3030]">
               <AlertTriangle className="w-5 h-5" />
-              <h3 className="font-semibold text-[17px] text-[#282824]">
+              <h3 className="font-semibold text-[17px] text-[#2B1B12]">
                 Confirm Reset to Demo State?
               </h3>
             </div>
-            <p className="text-[13px] text-[#63635D]">
+            <p className="text-[13px] text-[#6B584C]">
               This replaces every order, reservation, rule and stock count with the sample restaurant, dated today. Your changes will be lost.
             </p>
-            <div className="pt-3 border-t border-[#DEDFD8] flex justify-end gap-2">
+            <div className="pt-3 border-t border-[#E3D5BE] flex justify-end gap-2">
               <button
                 onClick={() => setIsResetConfirmOpen(false)}
-                className="h-[44px] px-4 rounded border border-[#DEDFD8] text-[14px]"
+                className="h-[44px] px-4 rounded border border-[#E3D5BE] text-[14px]"
               >
                 Keep my data
               </button>

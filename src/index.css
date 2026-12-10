@@ -4,29 +4,31 @@
   --font-sans: 'Outfit', sans-serif;
   --font-serif: 'Fraunces', Georgia, serif;
   --font-display: 'Fraunces', Georgia, serif;
-  --color-canvas: #F7F6F3;
+  --color-canvas: #FAF6EE;
   --color-surface: #FFFFFF;
-  --color-primary: #282824;
-  --color-muted: #63635D;
-  --color-border: #DEDFD8;
-  --color-accent: #3D580B;
-  --color-accent-hover: #314609;
-  --color-accent-tint: #EDF3E4;
-  --color-surface-warm: #EFE9DF;
+  --color-primary: #2B1B12;
+  --color-muted: #6B584C;
+  --color-border: #E3D5BE;
+  --color-accent: #6E1414;
+  --color-accent-hover: #550E0E;
+  --color-accent-tint: #FDF4E7;
+  --color-gold: #B88635;
+  --color-gold-light: #D4AF63;
+  --color-surface-warm: #F2E9D8;
   --color-ok: #256044;
   --color-ok-tint: #EAF5EE;
   --color-warn: #825400;
   --color-warn-tint: #FFF2D1;
   --color-danger: #AD3030;
   --color-danger-tint: #FDECEC;
-  --color-cat-sides: #7A8F4E;
-  --color-cat-desserts: #A4502F;
+  --color-cat-sides: #B88635;
+  --color-cat-desserts: #8C2D19;
 }
 
 body {
   font-family: 'Outfit', sans-serif;
-  background-color: #F7F6F3;
-  color: #282824;
+  background-color: #FAF6EE;
+  color: #2B1B12;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -90,4 +92,3 @@ h1, h2, h3, .font-serif, .font-display, .font-fraunces {
     transition-duration: 0.01ms !important;
   }
 }
-

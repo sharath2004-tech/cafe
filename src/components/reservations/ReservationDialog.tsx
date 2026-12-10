@@ -166,15 +166,15 @@ export function ReservationDialog({
 
   return (
     <Modal open={open} onClose={onClose} titleId="res-dialog-title" maxWidthClass="max-w-[500px]">
-      <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-        <h2 id="res-dialog-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+      <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+        <h2 id="res-dialog-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
           {editing ? 'Edit reservation' : 'New reservation'}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close reservation dialog"
-          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
         >
           <X className="w-5 h-5" />
         </button>
@@ -183,11 +183,11 @@ export function ReservationDialog({
       <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
         {/* Link customer */}
         <div>
-          <label htmlFor="res-customer-search" className="block text-[13px] font-semibold text-[#282824] mb-1">
+          <label htmlFor="res-customer-search" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
             Link customer (optional)
           </label>
           {linkedCustomer ? (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#EDF3E4] border border-[#3D580B]/30 text-[13px] font-medium text-[#3D580B]">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#FDF4E7] border border-[#6E1414]/30 text-[13px] font-medium text-[#6E1414]">
               <span>Linked: {linkedCustomer.name}</span>
               <button
                 type="button"
@@ -200,17 +200,17 @@ export function ReservationDialog({
             </div>
           ) : (
             <div className="relative">
-              <Search className="w-4 h-4 text-[#63635D] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#6B584C] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="res-customer-search"
                 type="text"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="Search guest by name or phone..."
-                className="w-full h-11 pl-9 pr-3 rounded-[6px] border border-[#DEDFD8] text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+                className="w-full h-11 pl-9 pr-3 rounded-[6px] border border-[#E3D5BE] text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
               />
               {matchingCustomers.length > 0 && (
-                <div className="mt-1 border border-[#DEDFD8] rounded-[6px] bg-white divide-y divide-[#DEDFD8]">
+                <div className="mt-1 border border-[#E3D5BE] rounded-[6px] bg-white divide-y divide-[#E3D5BE]">
                   {matchingCustomers.map((c) => (
                     <button
                       key={c.id}
@@ -221,10 +221,10 @@ export function ReservationDialog({
                         setPhone(c.phone);
                         setCustomerSearch('');
                       }}
-                      className="w-full min-h-[44px] px-3 py-2 text-left text-[13px] hover:bg-[#F7F6F3] flex items-center justify-between"
+                      className="w-full min-h-[44px] px-3 py-2 text-left text-[13px] hover:bg-[#FAF6EE] flex items-center justify-between"
                     >
-                      <span className="font-semibold text-[#282824]">{c.name}</span>
-                      <span className="text-[#63635D]">{c.phone}</span>
+                      <span className="font-semibold text-[#2B1B12]">{c.name}</span>
+                      <span className="text-[#6B584C]">{c.phone}</span>
                     </button>
                   ))}
                 </div>
@@ -236,7 +236,7 @@ export function ReservationDialog({
         {/* Guest name & Phone */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="res-guest-name" className="block text-[13px] font-semibold text-[#282824] mb-1">
+            <label htmlFor="res-guest-name" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
               Guest name
             </label>
             <input
@@ -248,7 +248,7 @@ export function ReservationDialog({
                 if (nameError) setNameError('');
               }}
               aria-describedby={nameError ? 'res-guest-name-err' : undefined}
-              className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+              className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             />
             {nameError && (
               <p id="res-guest-name-err" className="mt-1 text-[12px] text-[#AD3030]">
@@ -258,7 +258,7 @@ export function ReservationDialog({
           </div>
 
           <div>
-            <label htmlFor="res-phone" className="block text-[13px] font-semibold text-[#282824] mb-1">
+            <label htmlFor="res-phone" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
               Phone
             </label>
             <input
@@ -267,7 +267,7 @@ export function ReservationDialog({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="555-0199"
-              className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+              className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             />
           </div>
         </div>
@@ -275,14 +275,14 @@ export function ReservationDialog({
         {/* Party size & Date */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <span className="block text-[13px] font-semibold text-[#282824] mb-1">Party size</span>
-            <div className="inline-flex items-center border border-[#DEDFD8] rounded-[6px] bg-white">
+            <span className="block text-[13px] font-semibold text-[#2B1B12] mb-1">Party size</span>
+            <div className="inline-flex items-center border border-[#E3D5BE] rounded-[6px] bg-white">
               <button
                 type="button"
                 aria-label="Decrease party size"
                 disabled={partySize <= 1}
                 onClick={() => setPartySize((p) => Math.max(1, p - 1))}
-                className="w-11 h-11 flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+                className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -294,7 +294,7 @@ export function ReservationDialog({
                 aria-label="Increase party size"
                 disabled={partySize >= 12}
                 onClick={() => setPartySize((p) => Math.min(12, p + 1))}
-                className="w-11 h-11 flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+                className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -302,7 +302,7 @@ export function ReservationDialog({
           </div>
 
           <div>
-            <label htmlFor="res-date" className="block text-[13px] font-semibold text-[#282824] mb-1">
+            <label htmlFor="res-date" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
               Date
             </label>
             <input
@@ -312,7 +312,7 @@ export function ReservationDialog({
               max={maxDate}
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+              className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             />
           </div>
         </div>
@@ -320,14 +320,14 @@ export function ReservationDialog({
         {/* Time & Duration */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="res-time" className="block text-[13px] font-semibold text-[#282824] mb-1">
+            <label htmlFor="res-time" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
               Time
             </label>
             <select
               id="res-time"
               value={time}
               onChange={(e) => setTime(e.target.value)}
-              className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+              className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             >
               {TIME_SLOTS.map((slot) => (
                 <option key={slot} value={slot}>
@@ -338,7 +338,7 @@ export function ReservationDialog({
           </div>
 
           <div>
-            <span className="block text-[13px] font-semibold text-[#282824] mb-1">Duration</span>
+            <span className="block text-[13px] font-semibold text-[#2B1B12] mb-1">Duration</span>
             <div className="grid grid-cols-3 gap-1.5">
               {([60, 90, 120] as const).map((dur) => (
                 <button
@@ -346,10 +346,10 @@ export function ReservationDialog({
                   type="button"
                   aria-pressed={durationMin === dur}
                   onClick={() => setDurationMin(dur)}
-                  className={`h-11 rounded-[6px] border text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] ${
+                  className={`h-11 rounded-[6px] border text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${
                     durationMin === dur
-                      ? 'bg-[#282824] border-[#282824] text-white'
-                      : 'bg-white border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                      ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                      : 'bg-white border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
                   }`}
                 >
                   {dur}m
@@ -361,7 +361,7 @@ export function ReservationDialog({
 
         {/* Table */}
         <div>
-          <label htmlFor="res-table-select" className="block text-[13px] font-semibold text-[#282824] mb-1">
+          <label htmlFor="res-table-select" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
             Table
           </label>
           <select
@@ -372,7 +372,7 @@ export function ReservationDialog({
               if (tableError) setTableError('');
             }}
             aria-describedby={tableError ? 'res-table-err' : undefined}
-            className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+            className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
           >
             <option value="">Assign later</option>
             {tables.map((t) => {
@@ -395,10 +395,10 @@ export function ReservationDialog({
         {/* Notes */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label htmlFor="res-notes" className="text-[13px] font-semibold text-[#282824]">
+            <label htmlFor="res-notes" className="text-[13px] font-semibold text-[#2B1B12]">
               Notes
             </label>
-            <span className="text-[11px] text-[#63635D] tabular-nums">{notes.length}/200</span>
+            <span className="text-[11px] text-[#6B584C] tabular-nums">{notes.length}/200</span>
           </div>
           <textarea
             id="res-notes"
@@ -406,7 +406,7 @@ export function ReservationDialog({
             maxLength={200}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full p-2.5 rounded-[6px] border border-[#DEDFD8] text-[14px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+            className="w-full p-2.5 rounded-[6px] border border-[#E3D5BE] text-[14px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
           />
         </div>
 
@@ -414,13 +414,13 @@ export function ReservationDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[14px] font-semibold text-[#282824] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="h-11 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+            className="h-11 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
             Save reservation
           </button>

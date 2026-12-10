@@ -174,48 +174,48 @@ export function DiscountsView({
     return (
       <div
         key={rule.id}
-        className="bg-white border border-[#DEDFD8] rounded-[10px] p-4 flex flex-col justify-between gap-3"
+        className="bg-white border border-[#E3D5BE] rounded-[10px] p-4 flex flex-col justify-between gap-3"
       >
         <div>
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-serif font-semibold text-[18px] text-[#282824]">
+            <h3 className="font-serif font-semibold text-[18px] text-[#2B1B12]">
               {rule.name}
             </h3>
             {isLive ? (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EDF3E4] text-[#3D580B] text-[11px] font-semibold shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FDF4E7] text-[#6E1414] text-[11px] font-semibold shrink-0">
                 Live now
               </span>
             ) : rule.active ? (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#F7F6F3] text-[#63635D] text-[11px] font-semibold shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6EE] text-[#6B584C] text-[11px] font-semibold shrink-0">
                 Scheduled
               </span>
             ) : (
-              <span className="px-2.5 py-0.5 rounded-full border border-dashed border-[#DEDFD8] text-[#63635D] text-[11px] font-semibold shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full border border-dashed border-[#E3D5BE] text-[#6B584C] text-[11px] font-semibold shrink-0">
                 Paused
               </span>
             )}
           </div>
           {rule.description && (
-            <p className="mt-1 text-[13px] text-[#63635D]">{rule.description}</p>
+            <p className="mt-1 text-[13px] text-[#6B584C]">{rule.description}</p>
           )}
 
           <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
             {rule.trigger === 'scheduled' && (
               <>
-                <span className="px-2 py-0.5 rounded bg-[#F7F6F3] text-[#282824] font-medium">
+                <span className="px-2 py-0.5 rounded bg-[#FAF6EE] text-[#2B1B12] font-medium">
                   {formatDaysShort(rule.days)}
                 </span>
                 {rule.startTime && rule.endTime && (
-                  <span className="px-2 py-0.5 rounded bg-[#F7F6F3] text-[#282824] font-medium">
+                  <span className="px-2 py-0.5 rounded bg-[#FAF6EE] text-[#2B1B12] font-medium">
                     {formatHHMM(rule.startTime)}–{formatHHMM(rule.endTime)}
                   </span>
                 )}
               </>
             )}
-            <span className="px-2 py-0.5 rounded bg-[#F7F6F3] text-[#282824] font-medium">
+            <span className="px-2 py-0.5 rounded bg-[#FAF6EE] text-[#2B1B12] font-medium">
               {targetLabel}
             </span>
-            <span className="px-2 py-0.5 rounded bg-[#EDF3E4] text-[#3D580B] font-semibold">
+            <span className="px-2 py-0.5 rounded bg-[#FDF4E7] text-[#6E1414] font-semibold">
               {rule.kind === 'percent' ? `${rule.value}% off` : `${formatCents(rule.value)} off`}
             </span>
             {rule.requiresManager && (
@@ -226,7 +226,7 @@ export function DiscountsView({
           </div>
         </div>
 
-        <div className="pt-2 border-t border-[#DEDFD8] flex items-center justify-between gap-2">
+        <div className="pt-2 border-t border-[#E3D5BE] flex items-center justify-between gap-2">
           <button
             type="button"
             role="switch"
@@ -234,7 +234,7 @@ export function DiscountsView({
             aria-label={`Toggle ${rule.name}`}
             onClick={() => onSaveRule({ ...rule, active: !rule.active })}
             className={`w-12 h-7 rounded-full transition-colors p-0.5 ${
-              rule.active ? 'bg-[#3D580B]' : 'bg-[#DEDFD8]'
+              rule.active ? 'bg-[#6E1414]' : 'bg-[#E3D5BE]'
             }`}
           >
             <span
@@ -251,7 +251,7 @@ export function DiscountsView({
                 setEditingRule(rule);
                 setDialogOpen(true);
               }}
-              className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+              className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
             >
               Edit
             </button>
@@ -271,7 +271,7 @@ export function DiscountsView({
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteId(null)}
-                  className="h-11 px-3 rounded-lg border border-[#DEDFD8] text-[12px] font-semibold"
+                  className="h-11 px-3 rounded-lg border border-[#E3D5BE] text-[12px] font-semibold"
                 >
                   Keep
                 </button>
@@ -280,7 +280,7 @@ export function DiscountsView({
               <button
                 type="button"
                 onClick={() => setConfirmDeleteId(rule.id)}
-                className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
+                className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
               >
                 Delete
               </button>
@@ -297,16 +297,16 @@ export function DiscountsView({
   return (
     <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
       {/* Header */}
-      <div className="pb-4 border-b border-[#DEDFD8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="pb-4 border-b border-[#E3D5BE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1
             id="view-title"
             tabIndex={-1}
-            className="font-serif font-semibold text-[24px] leading-tight text-[#282824] focus:outline-none"
+            className="font-serif font-semibold text-[24px] leading-tight text-[#2B1B12] focus:outline-none"
           >
             Discounts & happy hour
           </h1>
-          <p className="mt-1 text-[13px] text-[#63635D]">
+          <p className="mt-1 text-[13px] text-[#6B584C]">
             Rules the register applies for you, discounts staff can choose, coupon codes, and comps.
           </p>
         </div>
@@ -317,7 +317,7 @@ export function DiscountsView({
             setEditingRule(null);
             setDialogOpen(true);
           }}
-          className="h-11 px-4 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609] flex items-center gap-2 self-start sm:self-auto"
+          className="h-11 px-4 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] flex items-center gap-2 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>New rule</span>
@@ -328,8 +328,8 @@ export function DiscountsView({
       <div
         className={`my-4 min-h-[56px] px-4 py-3 rounded-[10px] border flex items-center gap-3 ${
           liveRules.length > 0
-            ? 'bg-[#EDF3E4] border-[#3D580B]/30 text-[#3D580B]'
-            : 'bg-[#F7F6F3] border-[#DEDFD8] text-[#63635D]'
+            ? 'bg-[#FDF4E7] border-[#6E1414]/30 text-[#6E1414]'
+            : 'bg-[#FAF6EE] border-[#E3D5BE] text-[#6B584C]'
         }`}
       >
         <Timer className="w-[18px] h-[18px] shrink-0" />
@@ -345,7 +345,7 @@ export function DiscountsView({
       </div>
 
       {/* Tabs */}
-      <div role="tablist" className="flex items-center gap-1 border-b border-[#DEDFD8] overflow-x-auto">
+      <div role="tablist" className="flex items-center gap-1 border-b border-[#E3D5BE] overflow-x-auto">
         {(
           [
             { id: 'scheduled', label: 'Happy hour' },
@@ -363,8 +363,8 @@ export function DiscountsView({
             onClick={() => setTab(t.id)}
             className={`h-11 px-4 text-[14px] font-semibold border-b-2 -mb-px shrink-0 ${
               tab === t.id
-                ? 'border-[#3D580B] text-[#3D580B]'
-                : 'border-transparent text-[#63635D] hover:text-[#282824]'
+                ? 'border-[#6E1414] text-[#6E1414]'
+                : 'border-transparent text-[#6B584C] hover:text-[#2B1B12]'
             }`}
           >
             {t.label}
@@ -377,15 +377,15 @@ export function DiscountsView({
         {tab === 'scheduled' && (
           <div className="space-y-5">
             {/* Week grid >= 768 */}
-            <div className="hidden md:block bg-white border border-[#DEDFD8] rounded-[10px] overflow-hidden">
-              <div className="flex h-9 bg-[#F7F6F3] border-b border-[#DEDFD8] text-[11px] font-semibold text-[#63635D]">
-                <div className="w-[56px] shrink-0 border-r border-[#DEDFD8]" />
+            <div className="hidden md:block bg-white border border-[#E3D5BE] rounded-[10px] overflow-hidden">
+              <div className="flex h-9 bg-[#FAF6EE] border-b border-[#E3D5BE] text-[11px] font-semibold text-[#6B584C]">
+                <div className="w-[56px] shrink-0 border-r border-[#E3D5BE]" />
                 <div className="flex-1 grid grid-cols-12">
                   {Array.from({ length: 12 }).map((_, i) => {
                     const h = 11 + i;
                     const lbl = h === 12 ? '12p' : h > 12 ? `${h - 12}p` : `${h}a`;
                     return (
-                      <div key={h} className="px-1.5 flex items-center border-l border-[#DEDFD8]">
+                      <div key={h} className="px-1.5 flex items-center border-l border-[#E3D5BE]">
                         {lbl}
                       </div>
                     );
@@ -393,7 +393,7 @@ export function DiscountsView({
                 </div>
               </div>
 
-              <div className="divide-y divide-[#DEDFD8]">
+              <div className="divide-y divide-[#E3D5BE]">
                 {WEEKDAYS_MON_FIRST.map(({ dayIdx, label }) => {
                   const dayRules = scheduledRules.filter(
                     (r) => r.days.length === 0 || r.days.includes(dayIdx)
@@ -401,18 +401,18 @@ export function DiscountsView({
                   const isTodayRow = now.getDay() === dayIdx;
                   return (
                     <div key={dayIdx} className="flex h-10">
-                      <div className="w-[56px] shrink-0 border-r border-[#DEDFD8] px-3 flex items-center text-[12px] font-semibold text-[#282824]">
+                      <div className="w-[56px] shrink-0 border-r border-[#E3D5BE] px-3 flex items-center text-[12px] font-semibold text-[#2B1B12]">
                         {label}
                       </div>
                       <div className="flex-1 relative grid grid-cols-12">
                         {Array.from({ length: 12 }).map((_, i) => (
-                          <div key={i} className="border-l border-[#DEDFD8]" />
+                          <div key={i} className="border-l border-[#E3D5BE]" />
                         ))}
 
                         {isTodayRow && nowMin >= 11 * 60 && nowMin <= 23 * 60 && (
                           <div
                             style={{ left: `${nowPct}%` }}
-                            className="absolute top-0 bottom-0 w-0.5 bg-[#3D580B] z-20"
+                            className="absolute top-0 bottom-0 w-0.5 bg-[#6E1414] z-20"
                           />
                         )}
 
@@ -438,8 +438,8 @@ export function DiscountsView({
                               title={r.name}
                               className={`absolute rounded px-1.5 flex items-center text-[11px] font-semibold truncate z-10 ${
                                 r.active
-                                  ? 'bg-[#EDF3E4] border border-[#3D580B] text-[#3D580B]'
-                                  : 'bg-[#F7F6F3] border border-dashed border-[#DEDFD8] text-[#63635D]'
+                                  ? 'bg-[#FDF4E7] border border-[#6E1414] text-[#6E1414]'
+                                  : 'bg-[#FAF6EE] border border-dashed border-[#E3D5BE] text-[#6B584C]'
                               }`}
                             >
                               <span className="truncate">{r.name}</span>
@@ -467,9 +467,9 @@ export function DiscountsView({
 
         {tab === 'coupon' && (
           <div className="space-y-3">
-            <div className="bg-white border border-[#DEDFD8] rounded-[10px] overflow-x-auto">
+            <div className="bg-white border border-[#E3D5BE] rounded-[10px] overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[700px]">
-                <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[12px] font-semibold text-[#63635D]">
+                <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] font-semibold text-[#6B584C]">
                   <tr>
                     <th className="py-3 px-4">Code</th>
                     <th className="py-3 px-3">Discount</th>
@@ -481,23 +481,23 @@ export function DiscountsView({
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DEDFD8] text-[13px]">
+                <tbody className="divide-y divide-[#E3D5BE] text-[13px]">
                   {couponRules.map((c) => {
                     const expired = Boolean(c.expiresOn && todayKey > c.expiresOn);
                     const uses = c.couponCode ? couponUsageMap.get(c.couponCode.toUpperCase()) || 0 : 0;
                     return (
                       <tr key={c.id}>
-                        <td className="py-3 px-4 font-semibold tracking-[0.06em] text-[#282824]">
+                        <td className="py-3 px-4 font-semibold tracking-[0.06em] text-[#2B1B12]">
                           {c.couponCode}
                         </td>
-                        <td className="py-3 px-3 text-[#282824]">
+                        <td className="py-3 px-3 text-[#2B1B12]">
                           {c.kind === 'percent' ? `${c.value}% off` : `${formatCents(c.value)} off`}
                         </td>
-                        <td className="py-3 px-3 text-[#63635D]">
+                        <td className="py-3 px-3 text-[#6B584C]">
                           {c.minSubtotalCents > 0 ? `Over ${formatCents(c.minSubtotalCents)}` : 'None'}
                         </td>
-                        <td className="py-3 px-3 text-[#63635D]">{formatDaysShort(c.days)}</td>
-                        <td className="py-3 px-3 text-[#63635D]">
+                        <td className="py-3 px-3 text-[#6B584C]">{formatDaysShort(c.days)}</td>
+                        <td className="py-3 px-3 text-[#6B584C]">
                           {c.expiresOn ? formatMonthDay(c.expiresOn) : 'Never'}
                         </td>
                         <td className="py-3 px-3">
@@ -510,7 +510,7 @@ export function DiscountsView({
                               Active
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-[#F7F6F3] text-[#63635D] text-[11px] font-semibold">
+                            <span className="px-2 py-0.5 rounded-full bg-[#FAF6EE] text-[#6B584C] text-[11px] font-semibold">
                               Paused
                             </span>
                           )}
@@ -523,7 +523,7 @@ export function DiscountsView({
                               setEditingRule(c);
                               setDialogOpen(true);
                             }}
-                            className="h-11 px-3 rounded-lg border border-[#DEDFD8] bg-white text-[12px] font-semibold hover:bg-[#F7F6F3]"
+                            className="h-11 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[12px] font-semibold hover:bg-[#FAF6EE]"
                           >
                             Edit
                           </button>
@@ -534,7 +534,7 @@ export function DiscountsView({
                 </tbody>
               </table>
             </div>
-            <p className="text-[13px] text-[#63635D]">
+            <p className="text-[13px] text-[#6B584C]">
               Guests give the code to the server, who enters it on the check under Discounts.
             </p>
           </div>
@@ -542,10 +542,10 @@ export function DiscountsView({
 
         {tab === 'reasons' && (
           <div className="max-w-xl space-y-4">
-            <div className="bg-white border border-[#DEDFD8] rounded-[10px] divide-y divide-[#DEDFD8]">
+            <div className="bg-white border border-[#E3D5BE] rounded-[10px] divide-y divide-[#E3D5BE]">
               {settings.compReasons.map((reason) => (
                 <div key={reason} className="px-4 py-2.5 flex items-center justify-between gap-2">
-                  <span className="text-[14px] font-medium text-[#282824]">{reason}</span>
+                  <span className="text-[14px] font-medium text-[#2B1B12]">{reason}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -554,7 +554,7 @@ export function DiscountsView({
                         compReasons: settings.compReasons.filter((r) => r !== reason),
                       })
                     }
-                    className="h-11 px-3 rounded-lg border border-[#DEDFD8] text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
+                    className="h-11 px-3 rounded-lg border border-[#E3D5BE] text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
                   >
                     Remove
                   </button>
@@ -572,29 +572,29 @@ export function DiscountsView({
                   setReasonError('');
                 }}
                 placeholder="New comp reason..."
-                className="flex-1 h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px]"
+                className="flex-1 h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px]"
               />
               <button
                 type="submit"
-                className="h-11 px-4 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609]"
+                className="h-11 px-4 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E]"
               >
                 Add reason
               </button>
             </form>
             {reasonError && <p className="text-[12px] text-[#AD3030]">{reasonError}</p>}
-            <p className="text-[13px] text-[#63635D]">
+            <p className="text-[13px] text-[#6B584C]">
               Every comp needs one of these reasons and a manager PIN.
             </p>
           </div>
         )}
 
         {tab === 'activity' && (
-          <div className="bg-white border border-[#DEDFD8] rounded-[10px] overflow-x-auto">
+          <div className="bg-white border border-[#E3D5BE] rounded-[10px] overflow-x-auto">
             {todayActivity.length === 0 ? (
-              <p className="p-8 text-center text-[14px] text-[#63635D]">No discounts yet today.</p>
+              <p className="p-8 text-center text-[14px] text-[#6B584C]">No discounts yet today.</p>
             ) : (
               <table className="w-full text-left border-collapse min-w-[680px]">
-                <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[12px] font-semibold text-[#63635D]">
+                <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] font-semibold text-[#6B584C]">
                   <tr>
                     <th className="py-3 px-4">Time</th>
                     <th className="py-3 px-3">Order</th>
@@ -606,29 +606,29 @@ export function DiscountsView({
                     <th className="py-3 px-4">Approved by</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DEDFD8] text-[13px]">
+                <tbody className="divide-y divide-[#E3D5BE] text-[13px]">
                   {todayActivity.map((row) => (
                     <tr key={row.id}>
-                      <td className="py-2.5 px-4 text-[#63635D] tabular-nums">{formatClock(row.time)}</td>
-                      <td className="py-2.5 px-3 font-semibold text-[#282824]">{row.orderNumber}</td>
-                      <td className="py-2.5 px-3 text-[#63635D]">{row.table}</td>
+                      <td className="py-2.5 px-4 text-[#6B584C] tabular-nums">{formatClock(row.time)}</td>
+                      <td className="py-2.5 px-3 font-semibold text-[#2B1B12]">{row.orderNumber}</td>
+                      <td className="py-2.5 px-3 text-[#6B584C]">{row.table}</td>
                       <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded bg-[#F7F6F3] text-[11px] font-semibold text-[#282824]">
+                        <span className="px-2 py-0.5 rounded bg-[#FAF6EE] text-[11px] font-semibold text-[#2B1B12]">
                           {row.type}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-[#282824]">{row.name}</td>
+                      <td className="py-2.5 px-3 text-[#2B1B12]">{row.name}</td>
                       <td className="py-2.5 px-3 text-right font-semibold text-[#AD3030] tabular-nums">
                         −{formatCents(row.amountCents)}
                       </td>
-                      <td className="py-2.5 px-3 text-[#63635D]">{row.operatorName}</td>
-                      <td className="py-2.5 px-4 text-[#63635D]">{row.approvedBy}</td>
+                      <td className="py-2.5 px-3 text-[#6B584C]">{row.operatorName}</td>
+                      <td className="py-2.5 px-4 text-[#6B584C]">{row.approvedBy}</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-[#F7F6F3] border-t border-[#DEDFD8] text-[13px] font-semibold">
+                <tfoot className="bg-[#FAF6EE] border-t border-[#E3D5BE] text-[13px] font-semibold">
                   <tr>
-                    <td colSpan={5} className="py-2.5 px-4 text-[#282824]">
+                    <td colSpan={5} className="py-2.5 px-4 text-[#2B1B12]">
                       Today: {todayActivity.length} discounts
                     </td>
                     <td className="py-2.5 px-3 text-right text-[#AD3030] tabular-nums">

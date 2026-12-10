@@ -11,13 +11,18 @@ import {
   Clock,
   Grid2x2,
   ListOrdered,
+  Lock,
+  LogOut,
   ReceiptText,
   Settings,
+  ShieldCheck,
   Split,
   SquareAsterisk,
+  TrendingUp,
   Undo2,
   Users,
   UtensilsCrossed,
+  Wallet,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -39,6 +44,13 @@ import { ZReportBody } from '../reports/ZReportBody';
 import { KdsTicketCard } from '../kitchen/KdsTicketCard';
 import { LandingDemo } from './LandingDemo';
 import { KdsTicket } from '../../lib/kds';
+import type { BackendSession } from '../../lib/backend';
+import {
+  ALLOWED_NAVS_BY_ROLE,
+  DEFAULT_NAV_BY_ROLE,
+  EffectiveRole,
+  ROLE_LABELS,
+} from '../../lib/roles';
 
 interface LandingProps {
   orderHistory: Order[];
@@ -47,6 +59,10 @@ interface LandingProps {
   categories: Category[];
   shifts: Shift[];
   settings: RestaurantSettings;
+  cloudSession: BackendSession | null;
+  effectiveRole: EffectiveRole;
+  onOpenCloudLogin: () => void;
+  onLogoutCloud: () => void;
   onNavigate: (nav: ActiveNav) => void;
 }
 
@@ -65,8 +81,11 @@ const INDEX_ITEMS: Array<{
   { nav: 'inventory', label: 'Inventory', desc: 'Portions on hand, par levels, auto-86, stock log.', icon: Boxes },
   { nav: 'discounts', label: 'Discounts', desc: 'Happy hour, coupons, comps with manager PIN.', icon: BadgePercent },
   { nav: 'customers', label: 'Customers', desc: 'Guest notes, visits and spend.', icon: Users },
+  { nav: 'dashboard', label: 'Owner Dashboard', desc: 'Live sales, top items, monthly net profit & Tally CSV.', icon: TrendingUp },
+  { nav: 'expenses', label: 'Expenses', desc: 'Daily cash & UPI expense logger with receipts.', icon: Wallet },
   { nav: 'reports', label: 'Reports', desc: 'Sales by hour, item mix, tenders, Z-report.', icon: ChartColumn },
   { nav: 'shifts', label: 'Shifts', desc: 'Cash drawer float, paid in and out, variance.', icon: Clock },
+  { nav: 'admin', label: 'Super Admin', desc: 'Onboard cafes, manage outlets & subscriptions.', icon: ShieldCheck },
   { nav: 'settings', label: 'Settings', desc: 'Tax, service charge, receipts, staff, data.', icon: Settings },
 ];
 
@@ -91,7 +110,7 @@ function LandingPhoto({
 }) {
   const [errored, setErrored] = useState(false);
   return (
-    <div className={`bg-[#EFE9DF] rounded-[12px] overflow-hidden ${aspectClass} ${className}`}>
+    <div className={`bg-[#F2E9D8] rounded-[12px] overflow-hidden ${aspectClass} ${className}`}>
       {!errored ? (
         <img
           src={src}
@@ -112,7 +131,7 @@ function LandingPhoto({
           aria-label={alt}
           className="w-full h-full flex items-center justify-center p-6 text-center"
         >
-          <span className="font-serif italic text-[16px] text-[#63635D]">{alt}</span>
+          <span className="font-serif italic text-[16px] text-[#6B584C]">{alt}</span>
         </div>
       )}
     </div>
@@ -126,6 +145,10 @@ export function Landing({
   categories,
   shifts,
   settings,
+  cloudSession,
+  effectiveRole,
+  onOpenCloudLogin,
+  onLogoutCloud,
   onNavigate,
 }: LandingProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -472,15 +495,24 @@ export function Landing({
   const sectionPad = 'py-12 md:py-16 lg:py-[72px] xl:py-24 px-5 md:px-6 lg:px-8 xl:px-10';
   const containerCls = 'max-w-[1200px] mx-auto';
   const h2Cls =
-    'font-serif font-semibold text-[28px] leading-[32px] md:text-[32px] md:leading-[36px] lg:text-[40px] lg:leading-[44px] tracking-[-0.015em] text-[#282824]';
+    'font-serif font-semibold text-[28px] leading-[32px] md:text-[32px] md:leading-[36px] lg:text-[40px] lg:leading-[44px] tracking-[-0.015em] text-[#2B1B12]';
 
   const nextOrdStr = `${settings.receiptPrefix}${settings.nextReceiptNumber}`;
 
+  const visibleIndexItems = useMemo(() => {
+    const allowed = cloudSession
+      ? ALLOWED_NAVS_BY_ROLE[effectiveRole]
+      : (['register', 'orders', 'kitchen', 'tables'] as ActiveNav[]);
+    return INDEX_ITEMS.filter((item) => allowed.includes(item.nav));
+  }, [cloudSession, effectiveRole]);
+
+  const primaryNav = DEFAULT_NAV_BY_ROLE[effectiveRole];
+
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#282824]">
+    <div className="min-h-screen bg-[#FAF6EE] text-[#2B1B12]">
       <a
         href="#landing-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#3D580B] focus:text-white focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#6E1414] focus:text-white focus:font-semibold"
       >
         Skip to content
       </a>
@@ -488,19 +520,29 @@ export function Landing({
       {/* 5.2 Sticky Top Bar */}
       <header
         className={`sticky top-0 z-30 h-16 px-5 md:px-6 lg:px-8 xl:px-10 transition-colors ${
-          scrolled ? 'border-b border-[#DEDFD8]' : 'border-b border-transparent'
+          scrolled ? 'border-b border-[#E3D5BE]' : 'border-b border-transparent'
         }`}
         style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.92)',
+          backgroundColor: 'rgba(250, 246, 238, 0.94)',
           backdropFilter: 'blur(8px)',
         }}
       >
         <div className="max-w-[1200px] mx-auto h-full flex items-center justify-between gap-4">
           <a
             href="#/"
-            className="inline-flex items-center gap-1.5 font-serif font-bold text-[22px] text-[#282824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2 rounded"
+            className="inline-flex items-center gap-2.5 font-serif font-bold text-[20px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 rounded"
           >
-            <span>Counter</span>
+            <img
+              src="/urban-crave-logo.jpg"
+              alt="Urban Crave — The Kitchen"
+              className="w-10 h-10 rounded-full border-2 border-[#B88635] object-cover shadow-sm"
+            />
+            <div className="flex flex-col leading-none">
+              <span>Urban Crave</span>
+              <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.14em] text-[#B88635] mt-0.5">
+                The Kitchen
+              </span>
+            </div>
           </a>
 
           <nav className="hidden lg:flex items-center gap-6" aria-label="Landing sections">
@@ -508,28 +550,58 @@ export function Landing({
               { label: 'Register', sec: 'register-preview', h: 'view-title' },
               { label: 'Kitchen', sec: 'kitchen-preview', h: 'kitchen-h2' },
               { label: 'Reports', sec: 'reports-preview', h: 'reports-h2' },
-              { label: 'Everything included', sec: 'included', h: 'included-h2' },
+              { label: 'Workspace', sec: 'included', h: 'included-h2' },
             ].map((link) => (
               <button
                 key={link.sec}
                 type="button"
                 onClick={() => scrollToSection(link.sec, link.h)}
-                className="h-11 font-sans font-medium text-[14px] text-[#282824] hover:underline decoration-[#3D580B] decoration-2 underline-offset-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] rounded"
+                className="h-11 font-sans font-medium text-[14px] text-[#2B1B12] hover:underline decoration-[#6E1414] decoration-2 underline-offset-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] rounded"
               >
                 {link.label}
               </button>
             ))}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('register')}
-            className="h-11 px-5 rounded-lg bg-[#3D580B] text-white font-sans font-semibold text-[15px] hover:bg-[#314609] active:bg-[#263707] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
-          >
-            <span className="hidden md:inline">Open the register</span>
-            <span className="md:hidden">Open register</span>
-            <ArrowRight className="w-[18px] h-[18px]" />
-          </button>
+          <div className="flex items-center gap-2.5">
+            {cloudSession ? (
+              <>
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDF4E7] border border-[#B88635]/50 text-[12px] font-semibold text-[#6E1414]">
+                  {cloudSession.name} · {ROLE_LABELS[effectiveRole]}
+                </span>
+                <button
+                  type="button"
+                  onClick={onLogoutCloud}
+                  title="Sign out"
+                  className="h-11 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[#6B584C] hover:text-[#2B1B12] hover:bg-[#F2E9D8] flex items-center gap-1.5 text-[13px] font-medium"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span className="hidden md:inline">Sign out</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenCloudLogin}
+                className="h-11 px-4 rounded-lg border border-[#B88635] bg-[#FDFBF7] text-[#2B1B12] font-sans font-semibold text-[14px] hover:bg-[#FDF4E7] flex items-center gap-2"
+              >
+                <Lock className="w-4 h-4 text-[#6E1414]" />
+                <span>Staff Sign In</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate(primaryNav)}
+              className="h-11 px-5 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 shadow-sm"
+            >
+              <span className="hidden md:inline">
+                {cloudSession ? `Open ${ROLE_LABELS[effectiveRole]}` : 'Open Register'}
+              </span>
+              <span className="md:hidden">Open POS</span>
+              <ArrowRight className="w-[18px] h-[18px]" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -538,37 +610,49 @@ export function Landing({
         <section id="register-preview" className={sectionPad}>
           <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-start`}>
             <div className="lg:col-span-5">
+              <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-full bg-[#FDFBF7] border border-[#B88635]/60 shadow-sm">
+                <img
+                  src="/urban-crave-logo.jpg"
+                  alt="Urban Crave"
+                  className="w-8 h-8 rounded-full border border-[#6E1414] object-cover"
+                />
+                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#6E1414]">
+                  Continental · Italian · Chinese
+                </span>
+              </div>
               <h1
                 id="view-title"
                 tabIndex={-1}
-                className="mt-4 font-serif font-semibold text-[36px] leading-[40px] md:text-[44px] md:leading-[48px] lg:text-[48px] lg:leading-[52px] xl:text-[60px] xl:leading-[62px] tracking-[-0.02em] text-[#282824] focus:outline-none"
+                className="mt-4 font-serif font-semibold text-[36px] leading-[40px] md:text-[44px] md:leading-[48px] lg:text-[48px] lg:leading-[52px] xl:text-[60px] xl:leading-[62px] tracking-[-0.02em] text-[#2B1B12] focus:outline-none"
               >
                 <span className="block">Ring it in.</span>
-                <span className="block">Fire it.</span>
+                <span className="block text-[#6E1414]">Fire it.</span>
                 <span className="block">Close the night.</span>
               </h1>
-              <p className="mt-5 text-[18px] leading-[28px] text-[#63635D] max-w-[44ch]">
-                Counter is a restaurant point of sale that runs in a browser tab. It has a photo register, a kitchen display, reservations, inventory that 86s itself, happy-hour rules and a Z-report at close. It opens on Counter Bistro, a sample restaurant with two weeks of service already on the books.
+              <p className="mt-5 text-[18px] leading-[28px] text-[#6B584C] max-w-[44ch]">
+                Urban Crave — The Kitchen POS connects your dining floor, kitchen display, online QR ordering, inventory, and cloud reports in one unified system.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => onNavigate('register')}
-                  className="h-12 px-6 rounded-lg bg-[#3D580B] text-white font-sans font-semibold text-[15px] hover:bg-[#314609] active:bg-[#263707] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+                  onClick={() => onNavigate(primaryNav)}
+                  className="h-12 px-6 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 shadow-sm"
                 >
-                  <span>Open the register</span>
+                  <span>{cloudSession ? `Enter ${ROLE_LABELS[effectiveRole]} Workspace` : 'Open the register'}</span>
                   <ArrowRight className="w-[18px] h-[18px]" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('kitchen-preview', 'kitchen-h2')}
-                  className="h-12 px-3 rounded-lg text-[#3D580B] font-sans font-semibold text-[15px] hover:bg-[#EDF3E4] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
-                >
-                  <ChefHat className="w-[18px] h-[18px]" />
-                  <span>Watch the kitchen display</span>
-                </button>
+                {!cloudSession && (
+                  <button
+                    type="button"
+                    onClick={onOpenCloudLogin}
+                    className="h-12 px-4 rounded-lg border border-[#B88635] bg-white text-[#2B1B12] font-sans font-semibold text-[15px] hover:bg-[#FDF4E7] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
+                  >
+                    <Lock className="w-[18px] h-[18px] text-[#6E1414]" />
+                    <span>Sign in with Staff PIN</span>
+                  </button>
+                )}
               </div>
 
             </div>
@@ -584,7 +668,7 @@ export function Landing({
         </section>
 
         {/* 5.4 Service flow rail */}
-        <section className={`${sectionPad} border-t border-[#DEDFD8]`}>
+        <section className={`${sectionPad} border-t border-[#E3D5BE]`}>
           <motion.div
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -604,15 +688,15 @@ export function Landing({
                   copy: 'Book tables, quote waits, and seat a party straight onto a new check.',
                   span: 'md:col-span-2 lg:col-span-1',
                   fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#DEDFD8] bg-white text-[12px] space-y-1">
+                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[13px] text-[#282824] tabular-nums">7:30 PM</span>
+                        <span className="font-semibold text-[13px] text-[#2B1B12] tabular-nums">7:30 PM</span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FFF2D1] text-[#825400] text-[11px] font-semibold">
                           Arrived
                         </span>
                       </div>
-                      <div className="font-semibold text-[14px] text-[#282824]">Ada Okafor</div>
-                      <div className="flex items-center gap-2 text-[#63635D]">
+                      <div className="font-semibold text-[14px] text-[#2B1B12]">Ada Okafor</div>
+                      <div className="flex items-center gap-2 text-[#6B584C]">
                         <span className="inline-flex items-center gap-1">
                           <Users className="w-3 h-3" /> 4
                         </span>
@@ -627,12 +711,12 @@ export function Landing({
                   copy: 'Photo tiles, modifiers, item notes, and happy-hour pricing that applies itself.',
                   span: 'md:col-span-2 lg:col-span-1',
                   fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#DEDFD8] bg-white text-[12px] space-y-1 tabular-nums">
-                      <div className="flex justify-between gap-2 font-medium text-[#282824]">
+                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1 tabular-nums">
+                      <div className="flex justify-between gap-2 font-medium text-[#2B1B12]">
                         <span className="truncate">1 × Local Hazy IPA (Draft)</span>
                         <span>$8.00</span>
                       </div>
-                      <div className="flex justify-between gap-2 text-[#3D580B] font-semibold text-[11px]">
+                      <div className="flex justify-between gap-2 text-[#6E1414] font-semibold text-[11px]">
                         <span>Happy hour 25%</span>
                         <span>−$2.00</span>
                       </div>
@@ -645,9 +729,9 @@ export function Landing({
                   copy: 'Tickets go to grill, fry, cold, bar and pastry, with timers that turn amber, then red.',
                   span: 'md:col-span-2 lg:col-span-1',
                   fragment: (
-                    <div className="rounded-lg border border-[#DEDFD8] bg-[#FFF2D1] overflow-hidden relative px-3 py-2.5 pl-4 flex items-center justify-between">
+                    <div className="rounded-lg border border-[#E3D5BE] bg-[#FFF2D1] overflow-hidden relative px-3 py-2.5 pl-4 flex items-center justify-between">
                       <span className="absolute left-0 top-0 bottom-0 w-1 bg-[#825400]" />
-                      <span className="font-semibold text-[13px] text-[#282824]">Grill · T12</span>
+                      <span className="font-semibold text-[13px] text-[#2B1B12]">Grill · T12</span>
                       <span className="font-bold text-[15px] text-[#825400] tabular-nums">09:41</span>
                     </div>
                   ),
@@ -658,16 +742,16 @@ export function Landing({
                   copy: 'Split tenders, cash change, coupons, and comps a manager signs off with a PIN.',
                   span: 'md:col-span-3 lg:col-span-1',
                   fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#DEDFD8] bg-white text-[12px] space-y-1 tabular-nums">
-                      <div className="flex justify-between text-[#282824]">
+                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1 tabular-nums">
+                      <div className="flex justify-between text-[#2B1B12]">
                         <span>Card (demo)</span>
                         <span>$44.41</span>
                       </div>
-                      <div className="flex justify-between text-[#282824]">
+                      <div className="flex justify-between text-[#2B1B12]">
                         <span>Cash</span>
                         <span>$20.00</span>
                       </div>
-                      <div className="flex justify-between pt-1 border-t border-[#DEDFD8] font-semibold text-[#63635D]">
+                      <div className="flex justify-between pt-1 border-t border-[#E3D5BE] font-semibold text-[#6B584C]">
                         <span>Change</span>
                         <span>$0.00</span>
                       </div>
@@ -680,20 +764,20 @@ export function Landing({
                   copy: 'Reports by hour, item and tender, and a printable Z-report when the drawer is counted.',
                   span: 'md:col-span-3 lg:col-span-1',
                   fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#DEDFD8] bg-white text-[12px] space-y-1 tabular-nums">
-                      <div className="text-[11px] font-bold tracking-[0.08em] uppercase pb-1 border-b border-dashed border-[#DEDFD8]">
+                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1 tabular-nums">
+                      <div className="text-[11px] font-bold tracking-[0.08em] uppercase pb-1 border-b border-dashed border-[#E3D5BE]">
                         Z-REPORT · {stats.yesterdayZ.dateLabel}
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#63635D]">Net sales</span>
+                        <span className="text-[#6B584C]">Net sales</span>
                         <span className="font-semibold">{formatCents(stats.yesterdayZ.netCents)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#63635D]">Checks</span>
+                        <span className="text-[#6B584C]">Checks</span>
                         <span>{stats.yesterdayZ.checks}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#63635D]">Covers</span>
+                        <span className="text-[#6B584C]">Covers</span>
                         <span>{stats.yesterdayZ.covers}</span>
                       </div>
                     </div>
@@ -703,16 +787,16 @@ export function Landing({
                 <div
                   key={step.num}
                   className={`${step.span} ${
-                    i > 0 ? 'lg:border-l lg:border-[#DEDFD8] lg:pl-4' : ''
+                    i > 0 ? 'lg:border-l lg:border-[#E3D5BE] lg:pl-4' : ''
                   } flex flex-col`}
                 >
-                  <div className="font-sans font-semibold text-[13px] text-[#3D580B] tabular-nums">
+                  <div className="font-sans font-semibold text-[13px] text-[#6E1414] tabular-nums">
                     {step.num}
                   </div>
-                  <h3 className="mt-1 font-serif font-semibold text-[22px] text-[#282824]">
+                  <h3 className="mt-1 font-serif font-semibold text-[22px] text-[#2B1B12]">
                     {step.label}
                   </h3>
-                  <p className="mt-1.5 text-[15px] leading-[22px] text-[#63635D] max-w-[34ch]">
+                  <p className="mt-1.5 text-[15px] leading-[22px] text-[#6B584C] max-w-[34ch]">
                     {step.copy}
                   </p>
                   <div className="mt-4">{step.fragment}</div>
@@ -723,14 +807,14 @@ export function Landing({
         </section>
 
         {/* 5.5 Menu wall */}
-        <section className={`${sectionPad} border-t border-[#DEDFD8]`}>
+        <section className={`${sectionPad} border-t border-[#E3D5BE]`}>
           <div className={containerCls}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
               <div className="lg:col-span-7">
                 <LandingPhoto
                   src="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-pass.jpg"
                   srcSet="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-pass-800.jpg 800w, https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-pass.jpg 1376w"
-                  alt="Five Counter Bistro dishes lined up on the pass: tagliatelle, smash burger, mushroom risotto, king salmon and burrata, seen from above."
+                  alt="Five Urban Crave dishes lined up on the pass: tagliatelle, smash burger, mushroom risotto, king salmon and burrata, seen from above."
                   aspectClass="aspect-[4/3] md:aspect-[16/9]"
                   sizes="(min-width: 1024px) 680px, 100vw"
                   width={1376}
@@ -742,7 +826,7 @@ export function Landing({
                 <h2 className={`mt-3 ${h2Cls} max-w-[14ch]`}>
                   Thirty dishes, each with its own photo
                 </h2>
-                <p className="mt-3 text-[16px] leading-[24px] text-[#63635D]">
+                <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C]">
                   Every item on the register has a photo tile, shot overhead on the same table so the grid reads at a glance. Add a dish of your own and it gets a typeset tile until you pick a photo from the library.
                 </p>
               </div>
@@ -753,7 +837,7 @@ export function Landing({
               {wallTiles.map((item, idx) => (
                 <div
                   key={item.id}
-                  className={`${idx >= 4 ? 'hidden sm:flex' : 'flex'} flex-col bg-white border border-[#DEDFD8] rounded-[10px] overflow-hidden relative`}
+                  className={`${idx >= 4 ? 'hidden sm:flex' : 'flex'} flex-col bg-white border border-[#E3D5BE] rounded-[10px] overflow-hidden relative`}
                 >
                   <div className="relative">
                     <StationChip station={item.station} />
@@ -765,7 +849,7 @@ export function Landing({
                     />
                   </div>
                   <div className="p-2.5">
-                    <div className="font-serif font-semibold text-[15px] leading-[19px] text-[#282824] line-clamp-2 min-h-[38px]">
+                    <div className="font-serif font-semibold text-[15px] leading-[19px] text-[#2B1B12] line-clamp-2 min-h-[38px]">
                       {item.name}
                     </div>
                     <div className="mt-1.5 font-bold text-[15px] tabular-nums">
@@ -779,13 +863,13 @@ export function Landing({
         </section>
 
         {/* 5.6 Kitchen band */}
-        <section id="kitchen-preview" className={`${sectionPad} bg-[#F7F6F3] border-y border-[#DEDFD8]`}>
+        <section id="kitchen-preview" className={`${sectionPad} bg-[#FAF6EE] border-y border-[#E3D5BE]`}>
           <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-start`}>
             <div className="lg:col-span-5">
               <h2 id="kitchen-h2" tabIndex={-1} className={`mt-3 ${h2Cls} max-w-[13ch] focus:outline-none`}>
                 A kitchen display that keeps time
               </h2>
-              <p className="mt-3 text-[16px] leading-[24px] text-[#63635D]">
+              <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C]">
                 Sent items go straight to the right station. Each ticket counts up from the moment it is fired and changes colour at 8 and 15 minutes, which you can change in Settings.
               </p>
 
@@ -799,11 +883,11 @@ export function Landing({
                   const Icon = f.icon;
                   return (
                     <div key={f.dt}>
-                      <dt className="font-sans font-semibold text-[15px] text-[#282824] flex items-center gap-2">
-                        <Icon className="w-[18px] h-[18px] text-[#3D580B]" />
+                      <dt className="font-sans font-semibold text-[15px] text-[#2B1B12] flex items-center gap-2">
+                        <Icon className="w-[18px] h-[18px] text-[#6E1414]" />
                         <span>{f.dt}</span>
                       </dt>
-                      <dd className="mt-1 text-[14px] leading-[21px] text-[#63635D]">{f.dd}</dd>
+                      <dd className="mt-1 text-[14px] leading-[21px] text-[#6B584C]">{f.dd}</dd>
                     </div>
                   );
                 })}
@@ -812,7 +896,7 @@ export function Landing({
               <button
                 type="button"
                 onClick={() => onNavigate('kitchen')}
-                className="mt-6 h-11 px-5 rounded-lg border border-[#282824] bg-white text-[14px] font-semibold text-[#282824] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+                className="mt-6 h-11 px-5 rounded-lg border border-[#2B1B12] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
               >
                 Open the kitchen display
               </button>
@@ -848,7 +932,7 @@ export function Landing({
             <h2 id="reports-h2" tabIndex={-1} className={`mt-3 ${h2Cls} max-w-[20ch] focus:outline-none`}>
               Close the night with numbers that add up
             </h2>
-            <p className="mt-3 text-[16px] leading-[24px] text-[#63635D] max-w-[60ch]">
+            <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C] max-w-[60ch]">
               Fourteen days of sample service are already recorded, so the charts are full on day one. Every figure comes from the same closed checks you can open in Orders.
             </p>
 
@@ -861,13 +945,13 @@ export function Landing({
                     tableContent={
                       <table className="w-full text-left border-collapse text-[13px] tabular-nums">
                         <caption className="sr-only">Average net sales by hour, last 7 days</caption>
-                        <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[12px] text-[#63635D]">
+                        <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] text-[#6B584C]">
                           <tr>
                             <th scope="col" className="py-2 px-3">Hour</th>
                             <th scope="col" className="py-2 px-3 text-right">Avg net / day</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#DEDFD8]">
+                        <tbody className="divide-y divide-[#E3D5BE]">
                           {stats.hourly7.slice(0, 12).map((h) => (
                             <tr key={h.hour}>
                               <td className="py-2 px-3 font-medium">{formatHourLabel(h.hour)}</td>
@@ -878,21 +962,21 @@ export function Landing({
                       </table>
                     }
                   >
-                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 pb-4 mb-4 border-b border-[#DEDFD8]">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 pb-4 mb-4 border-b border-[#E3D5BE]">
                       <div>
-                        <div className="text-[12px] text-[#63635D]">Net sales, 7 days</div>
+                        <div className="text-[12px] text-[#6B584C]">Net sales, 7 days</div>
                         <div className="font-bold text-[18px] tabular-nums">{formatCents(stats.last7NetCents)}</div>
                       </div>
                       <div>
-                        <div className="text-[12px] text-[#63635D]">Covers</div>
+                        <div className="text-[12px] text-[#6B584C]">Covers</div>
                         <div className="font-bold text-[18px] tabular-nums">{stats.last7Covers}</div>
                       </div>
                       <div>
-                        <div className="text-[12px] text-[#63635D]">Average check</div>
+                        <div className="text-[12px] text-[#6B584C]">Average check</div>
                         <div className="font-bold text-[18px] tabular-nums">{formatCents(stats.last7AvgCheckCents)}</div>
                       </div>
                       <div>
-                        <div className="text-[12px] text-[#63635D]">Busiest hour</div>
+                        <div className="text-[12px] text-[#6B584C]">Busiest hour</div>
                         <div className="font-bold text-[18px] tabular-nums">{stats.busiestHourLabel}</div>
                       </div>
                     </div>
@@ -914,7 +998,7 @@ export function Landing({
 
               <div className="lg:col-span-5 flex flex-col items-center lg:items-start">
                 <div
-                  className="w-full max-w-[360px] border border-[#DEDFD8] rounded-[8px] overflow-hidden bg-white [&>.print-root]:min-h-full"
+                  className="w-full max-w-[360px] border border-[#E3D5BE] rounded-[8px] overflow-hidden bg-white [&>.print-root]:min-h-full"
                   style={{
                     ...(salesCardHeight > 0 ? { height: `${salesCardHeight}px` } : {}),
                     maskImage: 'linear-gradient(to bottom, black 70%, transparent)',
@@ -925,7 +1009,7 @@ export function Landing({
                 </div>
                 <a
                   href="#/reports?z=today"
-                  className="mt-3 h-11 inline-flex items-center text-[14px] font-semibold text-[#3D580B] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] rounded"
+                  className="mt-3 h-11 inline-flex items-center text-[14px] font-semibold text-[#6E1414] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] rounded"
                 >
                   Open today's Z-report
                 </a>
@@ -935,13 +1019,13 @@ export function Landing({
         </section>
 
         {/* 5.8 Everything included */}
-        <section id="included" className={`${sectionPad} border-t border-[#DEDFD8]`}>
+        <section id="included" className={`${sectionPad} border-t border-[#E3D5BE]`}>
           <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-start`}>
             <div className="hidden lg:block lg:col-span-4">
               <LandingPhoto
                 src="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-end-of-night.jpg"
                 srcSet="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-end-of-night-480.jpg 480w, https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-end-of-night.jpg 840w"
-                alt="End of the night at Counter Bistro: chocolate cake, panna cotta, lemon tart, an espresso and a drip coffee, seen from above."
+                alt="End of the night at Urban Crave: chocolate cake, panna cotta, lemon tart, an espresso and a drip coffee, seen from above."
                 aspectClass="aspect-[3/4]"
                 sizes="380px"
                 width={840}
@@ -951,49 +1035,74 @@ export function Landing({
 
             <div className="lg:col-span-8">
               <h2 id="included-h2" tabIndex={-1} className={`mt-3 ${h2Cls} focus:outline-none`}>
-                Twelve screens, one restaurant
+                {cloudSession
+                  ? `${ROLE_LABELS[effectiveRole]} workspace`
+                  : 'Front-of-house service & role access'}
               </h2>
-              <p className="mt-3 text-[16px] leading-[24px] text-[#63635D]">
-                Every screen is wired to the same orders, tables, menu and stock, so a change in one shows up everywhere.
+              <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C]">
+                {cloudSession
+                  ? `Showing the ${visibleIndexItems.length} screen${visibleIndexItems.length === 1 ? '' : 's'} available to your signed-in role (${ROLE_LABELS[effectiveRole]}).`
+                  : 'Core service screens are open below. Management, financial reports, and admin tools require signing in with a staff PIN.'}
               </p>
 
-              <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 border-t border-[#DEDFD8]">
-                {INDEX_ITEMS.map((item) => {
+              <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 border-t border-[#E3D5BE]">
+                {visibleIndexItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <a
                       key={item.nav}
                       href={`#/${item.nav}`}
-                      className="min-h-[64px] py-3 px-3 border-b border-[#DEDFD8] flex items-center gap-3 hover:bg-[#F7F6F3] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3D580B]"
+                      className="min-h-[64px] py-3 px-3 border-b border-[#E3D5BE] flex items-center gap-3 hover:bg-[#FDFBF7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6E1414]"
                     >
-                      <span className="w-9 h-9 rounded-[8px] bg-[#EDF3E4] flex items-center justify-center shrink-0">
-                        <Icon className="w-[18px] h-[18px] text-[#3D580B]" />
+                      <span className="w-9 h-9 rounded-[8px] bg-[#FDF4E7] border border-[#B88635]/30 flex items-center justify-center shrink-0">
+                        <Icon className="w-[18px] h-[18px] text-[#6E1414]" />
                       </span>
                       <div className="flex-1 min-w-0">
-                        <div className="font-sans font-semibold text-[15px] text-[#282824]">
+                        <div className="font-sans font-semibold text-[15px] text-[#2B1B12]">
                           {item.label}
                         </div>
-                        <div className="text-[13px] text-[#63635D] lg:truncate">
+                        <div className="text-[13px] text-[#6B584C] lg:truncate">
                           {item.desc}
                         </div>
                       </div>
-                      <ChevronRight className="w-[18px] h-[18px] text-[#63635D] shrink-0" />
+                      <ChevronRight className="w-[18px] h-[18px] text-[#6B584C] shrink-0" />
                     </a>
                   );
                 })}
               </div>
+
+              {!cloudSession && (
+                <div className="mt-6 p-4 rounded-xl bg-[#FDFBF7] border border-[#B88635]/50 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="font-semibold text-[15px] text-[#2B1B12]">
+                      Owner, Cashier, Captain or Super Admin?
+                    </div>
+                    <div className="text-[13px] text-[#6B584C]">
+                      Sign in with your outlet username &amp; PIN to unlock role-specific dashboards, live cloud sync, and reports.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenCloudLogin}
+                    className="h-10 px-4 rounded-lg bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] inline-flex items-center gap-2 shrink-0"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>Sign in</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </section>
 
         {/* 5.9 Closing CTA */}
-        <section className={`${sectionPad} bg-[#F7F6F3] border-t border-[#DEDFD8]`}>
+        <section className={`${sectionPad} bg-[#FAF6EE] border-t border-[#E3D5BE]`}>
           <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center`}>
             <div className="lg:col-span-6">
               <LandingPhoto
                 src="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-table-spread.jpg"
                 srcSet="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-table-spread-700.jpg 700w, https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-table-spread.jpg 1200w"
-                alt="A shared table for four at Counter Bistro: focaccia, charcuterie, calamari, burrata, two glasses of pinot noir and sparkling water, seen from above."
+                alt="A shared table for four at Urban Crave: focaccia, charcuterie, calamari, burrata, two glasses of pinot noir and sparkling water, seen from above."
                 aspectClass="aspect-[3/2]"
                 sizes="(min-width: 1024px) 580px, 100vw"
                 width={1200}
@@ -1002,15 +1111,15 @@ export function Landing({
             </div>
             <div className="lg:col-span-6">
               <h2 className={`${h2Cls} max-w-[16ch]`}>
-                Counter Bistro is open. Take the first order.
+                Urban Crave is open. Take the first order.
               </h2>
-              <p className="mt-3 text-[16px] leading-[24px] text-[#63635D] max-w-[44ch]">
+              <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C] max-w-[44ch]">
                 Table 3 is already seated with focaccia on the way. Open the register and finish their order.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('register')}
-                className="mt-6 h-12 px-6 rounded-lg bg-[#3D580B] text-white font-sans font-semibold text-[15px] hover:bg-[#314609] active:bg-[#263707] inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+                className="mt-6 h-12 px-6 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
               >
                 <span>Open the register</span>
                 <ArrowRight className="w-[18px] h-[18px]" />
@@ -1021,13 +1130,21 @@ export function Landing({
       </main>
 
       {/* 5.10 Footer */}
-      <footer className="bg-white border-t border-[#DEDFD8] py-8 px-5 md:px-6 lg:px-8 xl:px-10">
-        <div className="max-w-[1200px] mx-auto text-[13px] text-[#63635D] space-y-1">
+      <footer className="bg-[#FDFBF7] border-t border-[#E3D5BE] py-8 px-5 md:px-6 lg:px-8 xl:px-10">
+        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#6B584C]">
+          <div className="flex items-center gap-3">
+            <img
+              src="/urban-crave-logo.jpg"
+              alt="Urban Crave"
+              className="w-9 h-9 rounded-full border border-[#B88635] object-cover shrink-0"
+            />
+            <div>
+              <p className="font-semibold text-[#2B1B12]">Urban Crave · The Kitchen</p>
+              <p>Continental · Italian · Chinese · Offline-first POS with Cloud Sync</p>
+            </div>
+          </div>
           <p>
-            Runs entirely in this browser. Orders, menu and settings are saved to localStorage on this device; nothing is sent anywhere.
-          </p>
-          <p>
-            Counter is a template. Counter Bistro, its guests and its numbers are fictional sample data.
+            Sample data is stored locally until you sign in to sync with the Urban Crave backend.
           </p>
         </div>
       </footer>

@@ -221,20 +221,20 @@ export function LandingDemo({
 
       <div
         aria-hidden="true"
-        className="relative bg-white border border-[#DEDFD8] rounded-[14px] overflow-hidden sm:aspect-[16/10.5] flex flex-col"
+        className="relative bg-white border border-[#E3D5BE] rounded-[14px] overflow-hidden sm:aspect-[16/10.5] flex flex-col"
         style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
       >
         {/* Fake app bar 36px */}
-        <div className="h-9 px-3 bg-white border-b border-[#DEDFD8] flex items-center justify-between shrink-0">
-          <span className="font-serif font-semibold text-[14px] text-[#282824]">
-            Counter Bistro
+        <div className="h-9 px-3 bg-white border-b border-[#E3D5BE] flex items-center justify-between shrink-0">
+          <span className="font-serif font-semibold text-[14px] text-[#2B1B12]">
+            Urban Crave
           </span>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F7F6F3] border border-[#DEDFD8] text-[11px] font-medium text-[#282824]">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FAF6EE] border border-[#E3D5BE] text-[11px] font-medium text-[#2B1B12]">
               <span className="w-2 h-2 rounded-full bg-[#256044]" />
               Shift open
             </span>
-            <span className="w-5 h-5 rounded-full bg-[#3D580B] text-white text-[10px] font-bold flex items-center justify-center">
+            <span className="w-5 h-5 rounded-full bg-[#6E1414] text-white text-[10px] font-bold flex items-center justify-center">
               ER
             </span>
           </div>
@@ -242,7 +242,7 @@ export function LandingDemo({
 
         {/* Body: 62% tiles, 38% ticket */}
         <div className="flex-1 flex flex-col sm:flex-row min-h-0">
-          <div className="sm:w-[62%] bg-[#F7F6F3] p-3 grid grid-cols-2 sm:grid-cols-3 sm:grid-rows-2 gap-2 min-h-0">
+          <div className="sm:w-[62%] bg-[#FAF6EE] p-3 grid grid-cols-2 sm:grid-cols-3 sm:grid-rows-2 gap-2 min-h-0">
             {tiles.map((item, idx) => {
               const pressed = activePressId === item.id;
               return (
@@ -250,8 +250,8 @@ export function LandingDemo({
                   key={item.id}
                   className={`${idx >= 4 ? 'hidden sm:flex' : 'flex'} flex-col min-h-0 bg-white border rounded-[8px] overflow-hidden transition-transform duration-150 ${
                     pressed
-                      ? 'scale-[0.97] ring-2 ring-[#3D580B] border-[#3D580B]'
-                      : 'border-[#DEDFD8]'
+                      ? 'scale-[0.97] ring-2 ring-[#6E1414] border-[#6E1414]'
+                      : 'border-[#E3D5BE]'
                   }`}
                 >
                   <DishImage
@@ -262,10 +262,10 @@ export function LandingDemo({
                     className="w-full aspect-[3/2] sm:aspect-auto sm:flex-1 sm:min-h-0"
                   />
                   <div className="p-1.5">
-                    <div className="font-sans font-semibold text-[11px] text-[#282824] truncate">
+                    <div className="font-sans font-semibold text-[11px] text-[#2B1B12] truncate">
                       {item.name}
                     </div>
-                    <div className="text-[11px] text-[#63635D] tabular-nums">
+                    <div className="text-[11px] text-[#6B584C] tabular-nums">
                       {formatCents(item.priceCents)}
                     </div>
                   </div>
@@ -275,36 +275,36 @@ export function LandingDemo({
           </div>
 
           {/* Ticket panel */}
-          <div className="sm:w-[38%] bg-white border-t sm:border-t-0 sm:border-l border-[#DEDFD8] p-3 flex flex-col justify-between min-w-0">
+          <div className="sm:w-[38%] bg-white border-t sm:border-t-0 sm:border-l border-[#E3D5BE] p-3 flex flex-col justify-between min-w-0">
             <div>
-              <div className="flex items-center justify-between pb-2 border-b border-[#DEDFD8]">
-                <span className="font-sans font-semibold text-[12px] text-[#282824]">
+              <div className="flex items-center justify-between pb-2 border-b border-[#E3D5BE]">
+                <span className="font-sans font-semibold text-[12px] text-[#2B1B12]">
                   T12 · 2 guests
                 </span>
-                <span className="text-[11px] text-[#63635D] tabular-nums">
+                <span className="text-[11px] text-[#6B584C] tabular-nums">
                   {nextOrderNumber}
                 </span>
               </div>
 
               <div className="py-2 space-y-2 min-h-[112px]">
                 {demoTotals.lines.length === 0 ? (
-                  <div className="h-[100px] flex items-center justify-center text-[11px] text-[#63635D]">
+                  <div className="h-[100px] flex items-center justify-center text-[11px] text-[#6B584C]">
                     Tap a dish to start
                   </div>
                 ) : (
                   demoTotals.lines.map((line) => (
                     <div key={line.id} className="text-[11px] leading-tight">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 font-medium text-[#282824] flex items-center gap-1">
+                        <span className="min-w-0 font-medium text-[#2B1B12] flex items-center gap-1">
                           {isSent && <Check className="w-2.5 h-2.5 text-[#256044] shrink-0" />}
                           <span className="min-w-0 truncate">1 {line.nameSnapshot}</span>
                         </span>
-                        <span className="font-semibold text-[#282824] tabular-nums shrink-0">
+                        <span className="font-semibold text-[#2B1B12] tabular-nums shrink-0">
                           {formatCents(line.lineTotalCents)}
                         </span>
                       </div>
                       {line.lineDiscountCents > 0 && (
-                        <div className="flex items-center justify-between text-[10px] text-[#3D580B] mt-0.5 pl-3">
+                        <div className="flex items-center justify-between text-[10px] text-[#6E1414] mt-0.5 pl-3">
                           <span>{line.lineDiscountLabel}</span>
                           <span className="tabular-nums">−{formatCents(line.lineDiscountCents)}</span>
                         </div>
@@ -315,30 +315,30 @@ export function LandingDemo({
               </div>
             </div>
 
-            <div data-demo-totals className="pt-2 border-t border-[#DEDFD8] space-y-1.5">
+            <div data-demo-totals className="pt-2 border-t border-[#E3D5BE] space-y-1.5">
               <div className="space-y-0.5 text-[11px] tabular-nums">
-                <div className="flex justify-between text-[#63635D]">
+                <div className="flex justify-between text-[#6B584C]">
                   <span>Subtotal</span>
                   <span>{formatCents(demoTotals.subtotalCents)}</span>
                 </div>
                 {demoTotals.happyHourCents > 0 && (
-                  <div className="flex justify-between text-[#3D580B]">
+                  <div className="flex justify-between text-[#6E1414]">
                     <span>Happy hour</span>
                     <span>−{formatCents(demoTotals.happyHourCents)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-[#63635D]">
+                <div className="flex justify-between text-[#6B584C]">
                   <span>Tax</span>
                   <span>{formatCents(demoTotals.taxCents)}</span>
                 </div>
-                <div className="flex justify-between text-[13px] font-semibold text-[#282824] pt-0.5">
+                <div className="flex justify-between text-[13px] font-semibold text-[#2B1B12] pt-0.5">
                   <span>Total</span>
                   <span>{formatCents(demoTotals.totalDueCents)}</span>
                 </div>
               </div>
 
               <div
-                className={`h-8 rounded-[6px] bg-[#282824] text-white text-[11px] font-semibold flex items-center justify-center transition-transform ${
+                className={`h-8 rounded-[6px] bg-[#2B1B12] text-white text-[11px] font-semibold flex items-center justify-center transition-transform ${
                   sec >= 4.6 && sec < 4.8 ? 'scale-[0.98]' : ''
                 }`}
               >
@@ -354,29 +354,29 @@ export function LandingDemo({
         <div
           data-demo-kds
           aria-hidden="true"
-          className={`hidden lg:flex flex-col w-[220px] bg-white border border-[#DEDFD8] rounded-[10px] overflow-hidden absolute right-0 bottom-0 z-20 transition-opacity duration-200 ${
+          className={`hidden lg:flex flex-col w-[220px] bg-white border border-[#E3D5BE] rounded-[10px] overflow-hidden absolute right-0 bottom-0 z-20 transition-opacity duration-200 ${
             isBumped ? 'opacity-70' : 'opacity-100'
           }`}
           style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
         >
-          <div className="relative h-9 px-3 pl-3.5 bg-[#F7F6F3] border-b border-[#DEDFD8] flex items-center justify-between">
+          <div className="relative h-9 px-3 pl-3.5 bg-[#FAF6EE] border-b border-[#E3D5BE] flex items-center justify-between">
             <span className={`absolute left-0 top-0 bottom-0 w-1 transition-colors duration-200 ${kdsStripe}`} />
-            <span className="font-semibold text-[12px] text-[#282824]">Grill · T12</span>
+            <span className="font-semibold text-[12px] text-[#2B1B12]">Grill · T12</span>
             <span className={`font-semibold text-[15px] tabular-nums ${kdsTimerColor}`}>
               {kdsTimerText}
             </span>
           </div>
           <div className="p-2.5 space-y-1.5 text-[12px]">
-            <div className={`flex items-center justify-between ${burgerDone ? 'line-through text-[#63635D]' : 'text-[#282824] font-medium'}`}>
+            <div className={`flex items-center justify-between ${burgerDone ? 'line-through text-[#6B584C]' : 'text-[#2B1B12] font-medium'}`}>
               <span>1 Counter Smash Burger</span>
               {burgerDone && <Check className="w-3.5 h-3.5 text-[#256044]" />}
             </div>
-            <div className={`flex items-center justify-between ${salmonDone ? 'line-through text-[#63635D]' : 'text-[#282824] font-medium'}`}>
+            <div className={`flex items-center justify-between ${salmonDone ? 'line-through text-[#6B584C]' : 'text-[#2B1B12] font-medium'}`}>
               <span>1 Pan-Seared King Salmon</span>
               {salmonDone && <Check className="w-3.5 h-3.5 text-[#256044]" />}
             </div>
             {isBumped && (
-              <div className="pt-1 text-[11px] font-semibold text-[#3D580B]">Bumped</div>
+              <div className="pt-1 text-[11px] font-semibold text-[#6E1414]">Bumped</div>
             )}
           </div>
         </div>

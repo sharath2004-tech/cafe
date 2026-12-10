@@ -101,7 +101,7 @@ export function Modal({
           initial={shouldReduceMotion ? false : { x: 24, opacity: 0.9 }}
           animate={{ x: 0, opacity: 1 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
-          className="relative z-10 w-full md:w-[400px] h-full bg-[#FFFFFF] border-l border-[#DEDFD8] flex flex-col overflow-hidden focus:outline-none"
+          className="relative z-10 w-full md:w-[400px] h-full bg-[#FFFFFF] border-l border-[#E3D5BE] flex flex-col overflow-hidden focus:outline-none"
           style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
         >
           {children}
@@ -120,7 +120,7 @@ export function Modal({
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className={`relative z-10 w-full ${maxWidthClass} max-h-[90vh] bg-[#FFFFFF] rounded-xl border border-[#DEDFD8] flex flex-col overflow-hidden focus:outline-none`}
+          className={`relative z-10 w-full ${maxWidthClass} max-h-[90vh] bg-[#FFFFFF] rounded-xl border border-[#E3D5BE] flex flex-col overflow-hidden focus:outline-none`}
           style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
         >
           {children}

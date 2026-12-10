@@ -186,22 +186,22 @@ export function PaymentDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
       <div
-        className="bg-[#FFFFFF] rounded-lg border border-[#DEDFD8] w-full max-w-[600px] flex flex-col overflow-hidden"
+        className="bg-[#FFFFFF] rounded-lg border border-[#E3D5BE] w-full max-w-[600px] flex flex-col overflow-hidden"
         style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#DEDFD8] flex items-center justify-between bg-[#F7F6F3]">
+        <div className="px-6 py-4 border-b border-[#E3D5BE] flex items-center justify-between bg-[#FAF6EE]">
           <div>
-            <h3 className="font-semibold text-[17px] text-[#282824]">
+            <h3 className="font-semibold text-[17px] text-[#2B1B12]">
               {isCompleted ? 'Payment Complete' : 'Take Payment'}
             </h3>
-            <p className="text-[13px] text-[#63635D]">
+            <p className="text-[13px] text-[#6B584C]">
               Order {order.orderNumber} • {order.type === 'dine_in' ? `Table ${order.tableNumber ?? 'N/A'}` : 'Takeaway'}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-[#63635D] hover:bg-[#DEDFD8]/50"
+            className="p-1.5 rounded-md text-[#6B584C] hover:bg-[#E3D5BE]/50"
             aria-label="Close payment dialog"
           >
             <X className="w-5 h-5" />
@@ -215,26 +215,26 @@ export function PaymentDialog({
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <div>
-              <h4 className="text-[20px] font-bold text-[#282824]">Payment Recorded</h4>
-              <p className="text-[14px] text-[#63635D] mt-1">
+              <h4 className="text-[20px] font-bold text-[#2B1B12]">Payment Recorded</h4>
+              <p className="text-[14px] text-[#6B584C] mt-1">
                 Total paid: {formatCents(remainingBalanceCents)}
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-[#F7F6F3] border border-[#DEDFD8] w-full max-w-sm text-left text-[13px] flex flex-col gap-1.5">
+            <div className="p-4 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE] w-full max-w-sm text-left text-[13px] flex flex-col gap-1.5">
               <div className="flex justify-between">
-                <span className="text-[#63635D]">Order:</span>
+                <span className="text-[#6B584C]">Order:</span>
                 <span className="font-semibold">{order.orderNumber}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#63635D]">Operator:</span>
+                <span className="text-[#6B584C]">Operator:</span>
                 <span>{activeOperator.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#63635D]">Service Status:</span>
+                <span className="text-[#6B584C]">Service Status:</span>
                 <span className="capitalize">{order.serviceStatus}</span>
               </div>
-              <div className="text-[11px] text-[#825400] mt-2 border-t border-[#DEDFD8] pt-2">
+              <div className="text-[11px] text-[#825400] mt-2 border-t border-[#E3D5BE] pt-2">
                 * Note: Meal service and table state remain independent until explicitly marked served or closed.
               </div>
             </div>
@@ -242,14 +242,14 @@ export function PaymentDialog({
             <div className="flex items-center gap-3 w-full max-w-sm">
               <button
                 onClick={() => onOpenReceipt(order)}
-                className="flex-1 h-[44px] rounded-md border border-[#DEDFD8] bg-[#FFFFFF] text-[14px] font-medium text-[#282824] flex items-center justify-center gap-2 hover:bg-[#F7F6F3] transition-colors"
+                className="flex-1 h-[44px] rounded-md border border-[#E3D5BE] bg-[#FFFFFF] text-[14px] font-medium text-[#2B1B12] flex items-center justify-center gap-2 hover:bg-[#FAF6EE] transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 Print receipt
               </button>
               <button
                 onClick={onClose}
-                className="flex-1 h-[44px] rounded-md bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609] transition-colors"
+                className="flex-1 h-[44px] rounded-md bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] transition-colors"
               >
                 Done
               </button>
@@ -259,17 +259,17 @@ export function PaymentDialog({
           /* Payment Selection Body */
           <div className="p-6 flex flex-col gap-5">
             {/* Balance Card */}
-            <div className="p-4 rounded-lg bg-[#F7F6F3] border border-[#DEDFD8] flex items-center justify-between">
+            <div className="p-4 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE] flex items-center justify-between">
               <div>
-                <span className="text-[12px] text-[#63635D] block uppercase tracking-wider font-semibold">
+                <span className="text-[12px] text-[#6B584C] block uppercase tracking-wider font-semibold">
                   Amount Due
                 </span>
-                <span className="text-[24px] font-bold text-[#282824] tabular-nums">
+                <span className="text-[24px] font-bold text-[#2B1B12] tabular-nums">
                   {formatCents(currentRemainingCents)}
                 </span>
               </div>
               {order.amountPaidCents > 0 && (
-                <div className="text-right text-[12px] text-[#63635D]">
+                <div className="text-right text-[12px] text-[#6B584C]">
                   <span>Prior payments: {formatCents(order.amountPaidCents)}</span>
                 </div>
               )}
@@ -284,13 +284,13 @@ export function PaymentDialog({
             )}
 
             {/* Payment Method Tabs */}
-            <div className="grid grid-cols-3 gap-2 border-b border-[#DEDFD8] pb-3">
+            <div className="grid grid-cols-3 gap-2 border-b border-[#E3D5BE] pb-3">
               <button
                 onClick={() => setActiveTab('card_demo')}
                 className={`h-[44px] rounded-md border flex items-center justify-center gap-2 text-[14px] font-semibold transition-colors ${
                   activeTab === 'card_demo'
-                    ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                    : 'bg-[#FFFFFF] border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                    ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]'
+                    : 'bg-[#FFFFFF] border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
                 }`}
               >
                 <CreditCard className="w-4 h-4" />
@@ -300,8 +300,8 @@ export function PaymentDialog({
                 onClick={() => setActiveTab('cash')}
                 className={`h-[44px] rounded-md border flex items-center justify-center gap-2 text-[14px] font-semibold transition-colors ${
                   activeTab === 'cash'
-                    ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                    : 'bg-[#FFFFFF] border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                    ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]'
+                    : 'bg-[#FFFFFF] border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
                 }`}
               >
                 <DollarSign className="w-4 h-4" />
@@ -311,8 +311,8 @@ export function PaymentDialog({
                 onClick={() => setActiveTab('split')}
                 className={`h-[44px] rounded-md border flex items-center justify-center gap-2 text-[14px] font-semibold transition-colors ${
                   activeTab === 'split'
-                    ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                    : 'bg-[#FFFFFF] border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                    ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]'
+                    : 'bg-[#FFFFFF] border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
                 }`}
               >
                 <Split className="w-4 h-4" />
@@ -326,15 +326,15 @@ export function PaymentDialog({
                 <UpiQr upiId={settings.upiId} name={settings.name} amountCents={currentRemainingCents} note={order.id} />
 
                 <div className="flex justify-between items-center py-2 text-[15px]">
-                  <span className="text-[#63635D]">Charge Amount{cardTipCents > 0 ? ' (incl. tip)' : ''}:</span>
-                  <span className="font-bold text-[#282824] tabular-nums text-[18px]">
+                  <span className="text-[#6B584C]">Charge Amount{cardTipCents > 0 ? ' (incl. tip)' : ''}:</span>
+                  <span className="font-bold text-[#2B1B12] tabular-nums text-[18px]">
                     {formatCents(currentRemainingCents + cardTipCents)}
                   </span>
                 </div>
 
                 <button
                   onClick={handleProcessCardDemo}
-                  className="h-[48px] rounded-md bg-[#3D580B] text-white text-[15px] font-semibold hover:bg-[#314609] transition-colors flex items-center justify-center gap-2"
+                  className="h-[48px] rounded-md bg-[#6E1414] text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center justify-center gap-2"
                 >
                   <CreditCard className="w-5 h-5" />
                   Confirm UPI payment ({formatCents(currentRemainingCents + cardTipCents)})
@@ -353,11 +353,11 @@ export function PaymentDialog({
                 )}
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-medium text-[#282824]">
+                  <label className="text-[13px] font-medium text-[#2B1B12]">
                     Tendered Cash Amount
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-3 text-[#63635D] text-[16px]">₹</span>
+                    <span className="absolute left-3 top-3 text-[#6B584C] text-[16px]">₹</span>
                     <input
                       type="number"
                       step="0.01"
@@ -367,7 +367,7 @@ export function PaymentDialog({
                         const val = Math.round(parseFloat(e.target.value || '0') * 100);
                         setTenderedCents(isNaN(val) ? 0 : val);
                       }}
-                      className="h-[44px] pl-7 pr-3 w-full rounded-md border border-[#DEDFD8] text-[16px] font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3D580B]"
+                      className="h-[44px] pl-7 pr-3 w-full rounded-md border border-[#E3D5BE] text-[16px] font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#6E1414]"
                     />
                   </div>
                 </div>
@@ -380,7 +380,7 @@ export function PaymentDialog({
                       type="button"
                       disabled={!isShiftOpen}
                       onClick={() => setTenderedCents(q.value)}
-                      className="h-[36px] px-3 rounded border border-[#DEDFD8] bg-[#F7F6F3] text-[13px] font-medium hover:bg-[#e8e7e1] transition-colors"
+                      className="h-[36px] px-3 rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[13px] font-medium hover:bg-[#e8e7e1] transition-colors"
                     >
                       {q.label}
                     </button>
@@ -388,8 +388,8 @@ export function PaymentDialog({
                 </div>
 
                 {/* Change Due Display */}
-                <div className="p-3 rounded-lg border border-[#DEDFD8] bg-[#F7F6F3] flex justify-between items-center">
-                  <span className="text-[14px] font-medium text-[#282824]">Change Due:</span>
+                <div className="p-3 rounded-lg border border-[#E3D5BE] bg-[#FAF6EE] flex justify-between items-center">
+                  <span className="text-[14px] font-medium text-[#2B1B12]">Change Due:</span>
                   <span className="text-[18px] font-bold text-[#256044] tabular-nums">
                     {formatCents(Math.max(0, tenderedCents - currentRemainingCents))}
                   </span>
@@ -398,7 +398,7 @@ export function PaymentDialog({
                 <button
                   onClick={handleProcessCash}
                   disabled={!isShiftOpen || tenderedCents < currentRemainingCents}
-                  className="h-[48px] rounded-md bg-[#3D580B] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#314609] transition-colors flex items-center justify-center gap-2"
+                  className="h-[48px] rounded-md bg-[#6E1414] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center justify-center gap-2"
                 >
                   <DollarSign className="w-5 h-5" />
                   Record Cash Payment
@@ -409,14 +409,14 @@ export function PaymentDialog({
             {/* Tab 3: Split Payment */}
             {activeTab === 'split' && (
               <div className="flex flex-col gap-4">
-                <div className="text-[13px] text-[#63635D]">
+                <div className="text-[13px] text-[#6B584C]">
                   Enter sequential payment slices until balance reaches zero.
                 </div>
 
                 {/* Allocated payments list */}
                 {pendingPayments.length > 0 && (
-                  <div className="flex flex-col gap-1.5 p-3 rounded-md border border-[#DEDFD8] bg-[#F7F6F3]">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#63635D]">
+                  <div className="flex flex-col gap-1.5 p-3 rounded-md border border-[#E3D5BE] bg-[#FAF6EE]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
                       Allocated Payments
                     </span>
                     {pendingPayments.map((p, i) => (
@@ -446,11 +446,11 @@ export function PaymentDialog({
                 {currentRemainingCents > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
-                      <label className="text-[12px] text-[#63635D] block mb-1">Method</label>
+                      <label className="text-[12px] text-[#6B584C] block mb-1">Method</label>
                       <select
                         value={splitMethod}
                         onChange={(e) => setSplitMethod(e.target.value as 'cash' | 'card_demo')}
-                        className="h-[44px] px-3 w-full rounded-md border border-[#DEDFD8] text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-[#3D580B]"
+                        className="h-[44px] px-3 w-full rounded-md border border-[#E3D5BE] text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-[#6E1414]"
                       >
                         <option value="card_demo">UPI</option>
                         <option value="cash">Cash</option>
@@ -458,20 +458,20 @@ export function PaymentDialog({
                     </div>
 
                     <div>
-                      <label className="text-[12px] text-[#63635D] block mb-1">Amount ($)</label>
+                      <label className="text-[12px] text-[#6B584C] block mb-1">Amount ($)</label>
                       <input
                         type="number"
                         step="0.01"
                         value={splitAmountInput}
                         onChange={(e) => setSplitAmountInput(e.target.value)}
-                        className="h-[44px] px-3 w-full rounded-md border border-[#DEDFD8] text-[14px] font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3D580B]"
+                        className="h-[44px] px-3 w-full rounded-md border border-[#E3D5BE] text-[14px] font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#6E1414]"
                       />
                     </div>
 
                     <div className="flex items-end">
                       <button
                         onClick={handleAddSplitPayment}
-                        className="h-[44px] w-full rounded-md border border-[#3D580B] text-[#3D580B] font-semibold text-[13px] hover:bg-[#EDF3E4]"
+                        className="h-[44px] w-full rounded-md border border-[#6E1414] text-[#6E1414] font-semibold text-[13px] hover:bg-[#FDF4E7]"
                       >
                         + Add slice
                       </button>
@@ -489,7 +489,7 @@ export function PaymentDialog({
                 <button
                   onClick={handleCommitSplitPayments}
                   disabled={currentRemainingCents > 0 || pendingPayments.length === 0}
-                  className="h-[48px] rounded-md bg-[#3D580B] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#314609] transition-colors"
+                  className="h-[48px] rounded-md bg-[#6E1414] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors"
                 >
                   Complete Split Payment
                 </button>
@@ -515,7 +515,7 @@ function UpiQr({ upiId, name, amountCents, note }: { upiId?: string; name: strin
   return (
     <div className="flex flex-col items-center gap-1">
       {src && <img src={src} alt="UPI QR code" width={220} height={220} />}
-      <span className="text-[12px] text-[#63635D]">Scan with any UPI app · {upiId}</span>
+      <span className="text-[12px] text-[#6B584C]">Scan with any UPI app · {upiId}</span>
     </div>
   );
 }

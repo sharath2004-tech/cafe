@@ -77,15 +77,15 @@ export function ZReportModal({
 
   return (
     <Modal open={open} onClose={onClose} titleId="zreport-modal-title" maxWidthClass="max-w-[440px]">
-      <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between gap-2 no-print">
-        <h2 id="zreport-modal-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+      <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between gap-2 no-print">
+        <h2 id="zreport-modal-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
           Z-report
         </h2>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => window.print()}
-            className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3] flex items-center gap-1.5"
+            className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center gap-1.5"
           >
             <Printer className="w-4 h-4" />
             <span>Print Z-report</span>
@@ -94,23 +94,23 @@ export function ZReportModal({
             type="button"
             onClick={onClose}
             aria-label="Close Z-report"
-            className="w-11 h-11 -mr-1 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3]"
+            className="w-11 h-11 -mr-1 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      <div className="p-4 border-b border-[#DEDFD8] bg-[#F7F6F3] space-y-2.5 no-print">
+      <div className="p-4 border-b border-[#E3D5BE] bg-[#FAF6EE] space-y-2.5 no-print">
         <div>
-          <label htmlFor="zreport-date-select" className="block text-[12px] font-semibold text-[#63635D] mb-1">
+          <label htmlFor="zreport-date-select" className="block text-[12px] font-semibold text-[#6B584C] mb-1">
             Business date
           </label>
           <select
             id="zreport-date-select"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px] font-medium"
+            className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px] font-medium"
           >
             {availableDates.map((dk) => (
               <option key={dk} value={dk}>
@@ -128,17 +128,17 @@ export function ZReportModal({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-[#F7F6F3] p-4">
-        <div className="border border-[#DEDFD8] rounded-lg overflow-hidden">
+      <div className="flex-1 overflow-y-auto bg-[#FAF6EE] p-4">
+        <div className="border border-[#E3D5BE] rounded-lg overflow-hidden">
           <ZReportBody data={zData} settings={settings} />
         </div>
       </div>
 
-      <div className="p-4 border-t border-[#DEDFD8] flex justify-end no-print">
+      <div className="p-4 border-t border-[#E3D5BE] flex justify-end no-print">
         <button
           type="button"
           onClick={onClose}
-          className="h-11 px-5 rounded-lg bg-[#282824] text-white text-[14px] font-semibold hover:bg-black"
+          className="h-11 px-5 rounded-lg bg-[#2B1B12] text-white text-[14px] font-semibold hover:bg-black"
         >
           Done
         </button>

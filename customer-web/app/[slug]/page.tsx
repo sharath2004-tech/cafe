@@ -61,64 +61,78 @@ export default function CafePage({ params }: { params: Promise<{ slug: string }>
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
 
-  if (err && !menu) return <p className="p-8 text-center">{err}</p>;
-  if (!menu) return <p className="p-8 text-center">Loading menu…</p>;
+  if (err && !menu) return <p className="p-8 text-center text-[#6B584C]">{err}</p>;
+  if (!menu) return <p className="p-8 text-center text-[#6B584C]">Loading menu…</p>;
   if (done) return (
-    <div className="p-8 text-center space-y-2"><div className="text-5xl">✅</div><h1 className="text-xl font-bold">Order placed!</h1>
-      <p>{menu.outlet.name} will confirm it shortly{table ? ` (Table ${table})` : ""}. You'll get a WhatsApp confirmation.</p></div>);
+    <div className="max-w-md mx-auto p-8 text-center space-y-3">
+      <img src="/urban-crave-logo.jpg" alt="Urban Crave" className="w-20 h-20 rounded-full mx-auto border-2 border-[#B88635] shadow-md object-cover" />
+      <h1 className="text-2xl font-bold text-[#6E1414]">Order Placed!</h1>
+      <p className="text-[#6B584C]">{menu.outlet.name} will confirm it shortly{table ? ` (Table ${table})` : ""}. You&apos;ll get a WhatsApp confirmation.</p>
+    </div>);
 
   return (
-    <div className="max-w-md mx-auto pb-28">
-      <header className="p-4 bg-white sticky top-0 z-10 shadow-sm"><h1 className="text-xl font-bold">{menu.outlet.name}</h1>{table && <p className="text-sm text-slate-500">Table {table}</p>}</header>
+    <div className="max-w-md mx-auto pb-28 min-h-screen bg-[#FAF6EE]">
+      <header className="p-4 bg-[#FDFBF7] sticky top-0 z-10 border-b border-[#E3D5BE] shadow-sm flex items-center gap-3">
+        <img src="/urban-crave-logo.jpg" alt={menu.outlet.name} className="w-11 h-11 rounded-full border-2 border-[#B88635] object-cover shrink-0" />
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold text-[#2B1B12] truncate">{menu.outlet.name}</h1>
+          <p className="text-xs text-[#B88635] font-semibold tracking-wide uppercase">
+            {table ? `Table ${table} · ` : ""}The Kitchen · Continental · Italian · Chinese
+          </p>
+        </div>
+      </header>
       {menu.categories.map((c: any) => (
         <section key={c.id} className="p-4">
-          <h2 className="font-bold mb-2" style={{ color: c.color }}>{c.name}</h2>
-          <div className="space-y-2">
+          <h2 className="font-bold mb-2.5 text-sm uppercase tracking-wider text-[#6E1414] border-b border-[#E3D5BE] pb-1">{c.name}</h2>
+          <div className="space-y-2.5">
             {menu.items.filter((i: Item) => i.category_id === c.id).map((i: Item) => (
-              <div key={i.id} className="bg-white rounded-xl p-3 flex items-center gap-3 shadow-sm">
-                <span className={`w-3 h-3 rounded-full ${i.is_veg ? "bg-green-600" : "bg-red-600"}`} />
-                <div className="flex-1"><div className="font-medium">{i.name}</div><div className="text-sm text-slate-500">₹{i.variants.length ? Math.min(...i.variants.map((v) => v.price)) : i.price}{i.variants.length ? " onwards" : ""}</div></div>
-                <button onClick={() => tap(i)} className="px-4 py-1.5 border-2 border-green-600 text-green-700 rounded-lg font-bold">ADD</button>
+              <div key={i.id} className="bg-white rounded-xl p-3.5 flex items-center gap-3 border border-[#E3D5BE] shadow-sm">
+                <span className={`w-3 h-3 rounded-full shrink-0 ${i.is_veg ? "bg-[#256044]" : "bg-[#6E1414]"}`} />
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[#2B1B12]">{i.name}</div>
+                  <div className="text-sm text-[#6B584C]">₹{i.variants.length ? Math.min(...i.variants.map((v) => v.price)) : i.price}{i.variants.length ? " onwards" : ""}</div>
+                </div>
+                <button onClick={() => tap(i)} className="px-4 py-1.5 border border-[#6E1414] bg-[#FDF4E7] text-[#6E1414] hover:bg-[#6E1414] hover:text-white transition-colors rounded-lg font-bold text-sm">ADD</button>
               </div>))}
           </div>
         </section>))}
 
       {cart.length > 0 && !checkout && (
-        <button onClick={() => setCheckout(true)} className="fixed bottom-4 inset-x-4 max-w-md mx-auto bg-green-600 text-white p-4 rounded-xl font-bold flex justify-between">
+        <button onClick={() => setCheckout(true)} className="fixed bottom-4 inset-x-4 max-w-md mx-auto bg-[#6E1414] hover:bg-[#550E0E] text-white p-4 rounded-xl font-bold flex justify-between shadow-lg border border-[#B88635]/50">
           <span>{cart.reduce((s, l) => s + l.qty, 0)} items</span><span>View cart · ₹{total} + GST</span></button>)}
 
       {sel && <Sheet onClose={() => setSel(null)}><Picker item={sel} onAdd={add} /></Sheet>}
       {checkout && (
         <Sheet onClose={() => setCheckout(false)}>
-          <h3 className="font-bold text-lg mb-2">Your order</h3>
+          <h3 className="font-bold text-lg mb-2 text-[#2B1B12]">Your order</h3>
           {cart.map((l) => (
-            <div key={lineKey(l)} className="flex items-center gap-2 py-1">
-              <div className="flex-1 text-sm">{l.item.name}{l.variant && ` (${l.variant})`}{l.addons.length > 0 && <div className="text-xs text-slate-500">+ {l.addons.join(", ")}</div>}</div>
-              <button onClick={() => setCart((c) => c.flatMap((x) => x === l ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x]))} className="w-7 h-7 bg-slate-100 rounded">−</button>
-              <span>{l.qty}</span>
-              <button onClick={() => setCart((c) => c.map((x) => (x === l ? { ...x, qty: x.qty + 1 } : x)))} className="w-7 h-7 bg-slate-100 rounded">+</button>
-              <span className="w-14 text-right">₹{unit(l) * l.qty}</span>
+            <div key={lineKey(l)} className="flex items-center gap-2 py-1.5 border-b border-[#E3D5BE]/60">
+              <div className="flex-1 text-sm text-[#2B1B12]">{l.item.name}{l.variant && ` (${l.variant})`}{l.addons.length > 0 && <div className="text-xs text-[#6B584C]">+ {l.addons.join(", ")}</div>}</div>
+              <button onClick={() => setCart((c) => c.flatMap((x) => x === l ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x]))} className="w-7 h-7 bg-[#F2E9D8] text-[#2B1B12] rounded font-bold">−</button>
+              <span className="w-5 text-center text-sm font-semibold">{l.qty}</span>
+              <button onClick={() => setCart((c) => c.map((x) => (x === l ? { ...x, qty: x.qty + 1 } : x)))} className="w-7 h-7 bg-[#F2E9D8] text-[#2B1B12] rounded font-bold">+</button>
+              <span className="w-14 text-right font-semibold">₹{unit(l) * l.qty}</span>
             </div>))}
-          <p className="text-xs text-slate-500 mt-1">GST added at checkout. Subtotal ₹{total}</p>
-          <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} className="w-full border rounded-lg p-3 mt-3" />
-          <input placeholder="WhatsApp number" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ""))} className="w-full border rounded-lg p-3 mt-2" />
-          {err && <p className="text-red-600 text-sm mt-1">{err}</p>}
-          <button disabled={busy || !name || phone.length < 10 || !cart.length} onClick={place} className="w-full mt-3 py-4 bg-green-600 text-white rounded-xl font-bold disabled:opacity-40">Pay with UPI</button>
+          <p className="text-xs text-[#6B584C] mt-2">GST added at checkout. Subtotal ₹{total}</p>
+          <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} className="w-full border border-[#E3D5BE] rounded-lg p-3 mt-3 bg-[#FAF6EE]" />
+          <input placeholder="WhatsApp number" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ""))} className="w-full border border-[#E3D5BE] rounded-lg p-3 mt-2 bg-[#FAF6EE]" />
+          {err && <p className="text-[#AD3030] text-sm mt-1">{err}</p>}
+          <button disabled={busy || !name || phone.length < 10 || !cart.length} onClick={place} className="w-full mt-3 py-4 bg-[#6E1414] hover:bg-[#550E0E] text-white rounded-xl font-bold disabled:opacity-40">Pay with UPI</button>
         </Sheet>)}
     </div>
   );
 }
 
 function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return <div className="fixed inset-0 bg-black/40 z-20 flex items-end" onClick={onClose}>
-    <div className="bg-white w-full max-w-md mx-auto rounded-t-2xl p-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>{children}</div></div>;
+  return <div className="fixed inset-0 bg-black/50 z-20 flex items-end" onClick={onClose}>
+    <div className="bg-[#FDFBF7] w-full max-w-md mx-auto rounded-t-2xl p-4 max-h-[85vh] overflow-y-auto border-t-2 border-[#B88635]" onClick={(e) => e.stopPropagation()}>{children}</div></div>;
 }
 
 function Picker({ item, onAdd }: { item: Item; onAdd: (i: Item, v: string, a: string[]) => void }) {
   const [v, setV] = useState(item.variants[0]?.name ?? "");
   const [a, setA] = useState<string[]>([]);
-  return <div className="space-y-3"><h3 className="font-bold text-lg">{item.name}</h3>
-    {item.variants.map((o) => <label key={o.name} className="flex gap-2"><input type="radio" checked={v === o.name} onChange={() => setV(o.name)} />{o.name} — ₹{o.price}</label>)}
-    {item.addons.map((o) => <label key={o.name} className="flex gap-2"><input type="checkbox" checked={a.includes(o.name)} onChange={() => setA(a.includes(o.name) ? a.filter((x) => x !== o.name) : [...a, o.name])} />+ {o.name} — ₹{o.price}</label>)}
-    <button onClick={() => onAdd(item, v, a)} className="w-full py-3 bg-green-600 text-white rounded-xl font-bold">Add to cart</button></div>;
+  return <div className="space-y-3"><h3 className="font-bold text-lg text-[#2B1B12]">{item.name}</h3>
+    {item.variants.map((o) => <label key={o.name} className="flex gap-2 items-center text-sm"><input type="radio" checked={v === o.name} onChange={() => setV(o.name)} className="accent-[#6E1414]" />{o.name} — ₹{o.price}</label>)}
+    {item.addons.map((o) => <label key={o.name} className="flex gap-2 items-center text-sm"><input type="checkbox" checked={a.includes(o.name)} onChange={() => setA(a.includes(o.name) ? a.filter((x) => x !== o.name) : [...a, o.name])} className="accent-[#6E1414]" />+ {o.name} — ₹{o.price}</label>)}
+    <button onClick={() => onAdd(item, v, a)} className="w-full py-3 bg-[#6E1414] hover:bg-[#550E0E] text-white rounded-xl font-bold">Add to cart</button></div>;
 }

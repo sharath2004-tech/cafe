@@ -62,15 +62,15 @@ const TOTAL_SLOTS = 24;
 function statusPill(status: ReservationStatus) {
   switch (status) {
     case 'booked':
-      return { label: 'Booked', cls: 'bg-white border border-[#282824] text-[#282824]' };
+      return { label: 'Booked', cls: 'bg-white border border-[#2B1B12] text-[#2B1B12]' };
     case 'arrived':
       return { label: 'Arrived', cls: 'bg-[#FFF2D1] border border-[#825400] text-[#825400]' };
     case 'seated':
-      return { label: 'Seated', cls: 'bg-[#EDF3E4] border border-[#3D580B] text-[#3D580B]' };
+      return { label: 'Seated', cls: 'bg-[#FDF4E7] border border-[#6E1414] text-[#6E1414]' };
     case 'no_show':
       return { label: 'No-show', cls: 'bg-[#FDECEC] border border-[#AD3030] text-[#AD3030]' };
     case 'cancelled':
-      return { label: 'Cancelled', cls: 'bg-[#F7F6F3] border border-[#DEDFD8] text-[#63635D]' };
+      return { label: 'Cancelled', cls: 'bg-[#FAF6EE] border border-[#E3D5BE] text-[#6B584C]' };
   }
 }
 
@@ -272,7 +272,7 @@ export function ReservationsView({
             e.stopPropagation();
             setSeatTarget({ kind: 'reservation', res: r });
           }}
-          className="h-12 px-4 rounded-lg bg-[#3D580B] text-white text-[13px] font-semibold hover:bg-[#314609] disabled:opacity-45 disabled:cursor-not-allowed"
+          className="h-12 px-4 rounded-lg bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] disabled:opacity-45 disabled:cursor-not-allowed"
         >
           Seat at table
         </button>
@@ -288,7 +288,7 @@ export function ReservationsView({
               e.stopPropagation();
               onOpenOrder(ord);
             }}
-            className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+            className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
           >
             Open check
           </button>
@@ -303,7 +303,7 @@ export function ReservationsView({
             e.stopPropagation();
             handleRestoreBooked(r);
           }}
-          className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+          className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
         >
           Restore to booked
         </button>
@@ -316,10 +316,10 @@ export function ReservationsView({
     if (items.length === 0) return null;
     return (
       <div>
-        <div className="sticky top-0 z-10 px-4 py-2 bg-[#F7F6F3] border-b border-[#DEDFD8] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#63635D]">
+        <div className="sticky top-0 z-10 px-4 py-2 bg-[#FAF6EE] border-b border-[#E3D5BE] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B584C]">
           {title} ({items.length})
         </div>
-        <div className="divide-y divide-[#DEDFD8]">
+        <div className="divide-y divide-[#E3D5BE]">
           {items.map((r) => {
             const tbl = r.tableId ? tables.find((t) => t.id === r.tableId) : null;
             const pill = statusPill(r.status);
@@ -339,33 +339,33 @@ export function ReservationsView({
                     setDrawerResId(r.id);
                   }
                 }}
-                className="p-4 min-h-[64px] hover:bg-[#F7F6F3]/60 cursor-pointer flex flex-col md:flex-row md:items-center gap-3 justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3D580B]"
+                className="p-4 min-h-[64px] hover:bg-[#FAF6EE]/60 cursor-pointer flex flex-col md:flex-row md:items-center gap-3 justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6E1414]"
               >
                 <div className="flex items-start md:items-center gap-4 min-w-0">
-                  <span className="w-20 font-semibold text-[15px] text-[#282824] tabular-nums shrink-0">
+                  <span className="w-20 font-semibold text-[15px] text-[#2B1B12] tabular-nums shrink-0">
                     {formatHHMM(r.time)}
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className={`font-semibold text-[15px] text-[#282824] ${r.status === 'no_show' ? 'line-through' : ''}`}>
+                      <span className={`font-semibold text-[15px] text-[#2B1B12] ${r.status === 'no_show' ? 'line-through' : ''}`}>
                         {r.guestName}
                       </span>
                       {r.notes && (
-                        <span title={r.notes} className="text-[#63635D]">
+                        <span title={r.notes} className="text-[#6B584C]">
                           <StickyNote className="w-3.5 h-3.5" />
                         </span>
                       )}
                     </div>
-                    <div className="text-[12px] text-[#63635D]">{r.phone || 'No phone'}</div>
+                    <div className="text-[12px] text-[#6B584C]">{r.phone || 'No phone'}</div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between md:justify-end gap-4 flex-wrap">
-                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#282824] tabular-nums">
-                    <Users className="w-3.5 h-3.5 text-[#63635D]" />
+                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2B1B12] tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-[#6B584C]" />
                     {r.partySize}
                   </span>
-                  <span className={`text-[13px] font-medium w-24 ${tbl ? 'text-[#282824]' : 'text-[#63635D]'}`}>
+                  <span className={`text-[13px] font-medium w-24 ${tbl ? 'text-[#2B1B12]' : 'text-[#6B584C]'}`}>
                     {tbl ? `T${tbl.number}` : 'Unassigned'}
                   </span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill.cls}`}>
@@ -386,33 +386,33 @@ export function ReservationsView({
   return (
     <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
       {/* Header */}
-      <div className="pb-4 border-b border-[#DEDFD8] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div className="pb-4 border-b border-[#E3D5BE] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
           <h1
             id="view-title"
             tabIndex={-1}
-            className="font-serif font-semibold text-[24px] leading-tight text-[#282824] focus:outline-none"
+            className="font-serif font-semibold text-[24px] leading-tight text-[#2B1B12] focus:outline-none"
           >
             Reservations
           </h1>
-          <p className="mt-1 text-[13px] text-[#63635D]">
+          <p className="mt-1 text-[13px] text-[#6B584C]">
             Bookings and the walk-in waitlist for the dining room and patio.
           </p>
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
           {/* Date control */}
-          <div className="inline-flex items-center rounded-lg border border-[#DEDFD8] bg-white">
+          <div className="inline-flex items-center rounded-lg border border-[#E3D5BE] bg-white">
             <button
               type="button"
               aria-label="Previous day"
               disabled={selectedDate <= minDateKey}
               onClick={() => setSelectedDate((d) => addDaysKey(d, -1))}
-              className="w-11 h-11 flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-40 rounded-l-lg"
+              className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40 rounded-l-lg"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-3 font-semibold text-[15px] text-[#282824] whitespace-nowrap">
+            <span className="px-3 font-semibold text-[15px] text-[#2B1B12] whitespace-nowrap">
               {dateLabel}
             </span>
             <button
@@ -420,7 +420,7 @@ export function ReservationsView({
               aria-label="Next day"
               disabled={selectedDate >= maxDateKey}
               onClick={() => setSelectedDate((d) => addDaysKey(d, 1))}
-              className="w-11 h-11 flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-40 rounded-r-lg"
+              className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40 rounded-r-lg"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -430,22 +430,22 @@ export function ReservationsView({
             <button
               type="button"
               onClick={() => setSelectedDate(todayKey)}
-              className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#3D580B] hover:bg-[#EDF3E4]"
+              className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#6E1414] hover:bg-[#FDF4E7]"
             >
               Today
             </button>
           )}
 
           {/* View toggle >= 768 */}
-          <div className="hidden md:inline-flex rounded-lg border border-[#DEDFD8] bg-white p-0.5">
+          <div className="hidden md:inline-flex rounded-lg border border-[#E3D5BE] bg-white p-0.5">
             <button
               type="button"
               aria-pressed={viewMode === 'timeline'}
               onClick={() => setViewMode('timeline')}
               className={`h-10 px-3 rounded-md text-[13px] font-semibold flex items-center gap-1.5 ${
                 viewMode === 'timeline'
-                  ? 'bg-[#282824] text-white'
-                  : 'text-[#282824] hover:bg-[#F7F6F3]'
+                  ? 'bg-[#2B1B12] text-white'
+                  : 'text-[#2B1B12] hover:bg-[#FAF6EE]'
               }`}
             >
               <CalendarRange className="w-4 h-4" />
@@ -457,8 +457,8 @@ export function ReservationsView({
               onClick={() => setViewMode('list')}
               className={`h-10 px-3 rounded-md text-[13px] font-semibold flex items-center gap-1.5 ${
                 viewMode === 'list'
-                  ? 'bg-[#282824] text-white'
-                  : 'text-[#282824] hover:bg-[#F7F6F3]'
+                  ? 'bg-[#2B1B12] text-white'
+                  : 'text-[#2B1B12] hover:bg-[#FAF6EE]'
               }`}
             >
               <List className="w-4 h-4" />
@@ -469,7 +469,7 @@ export function ReservationsView({
           <button
             type="button"
             onClick={() => openNewDialog()}
-            className="h-11 px-4 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+            className="h-11 px-4 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
             <Plus className="w-4 h-4" />
             <span>New reservation</span>
@@ -479,50 +479,50 @@ export function ReservationsView({
 
       {/* Summary strip */}
       <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Booked
           </div>
-          <div className="mt-1 font-sans font-bold text-[18px] text-[#282824] tabular-nums">
+          <div className="mt-1 font-sans font-bold text-[18px] text-[#2B1B12] tabular-nums">
             {summary.bookedParties} parties · {summary.bookedCovers} covers
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Arrived
           </div>
           <div className="mt-1 font-sans font-bold text-[22px] text-[#825400] tabular-nums">
             {summary.arrived}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Seated
           </div>
-          <div className="mt-1 font-sans font-bold text-[22px] text-[#3D580B] tabular-nums">
+          <div className="mt-1 font-sans font-bold text-[22px] text-[#6E1414] tabular-nums">
             {summary.seated}
           </div>
         </div>
-        <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             No-shows
           </div>
           <div className="mt-1 font-sans font-bold text-[22px] text-[#AD3030] tabular-nums">
             {summary.noShows}
           </div>
         </div>
-        <div className="col-span-2 sm:col-span-1 bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+        <div className="col-span-2 sm:col-span-1 bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
             Waitlist
           </div>
-          <div className="mt-1 font-sans font-bold text-[18px] text-[#282824] tabular-nums">
+          <div className="mt-1 font-sans font-bold text-[18px] text-[#2B1B12] tabular-nums">
             {summary.waitCount} waiting · avg {summary.avgQuote}m
           </div>
         </div>
       </div>
 
       {/* Tabs < 1280 */}
-      <div role="tablist" className="xl:hidden mt-4 flex items-center gap-2 border-b border-[#DEDFD8]">
+      <div role="tablist" className="xl:hidden mt-4 flex items-center gap-2 border-b border-[#E3D5BE]">
         <button
           type="button"
           role="tab"
@@ -530,8 +530,8 @@ export function ReservationsView({
           onClick={() => setMobileTab('bookings')}
           className={`h-11 px-4 text-[14px] font-semibold border-b-2 -mb-px ${
             mobileTab === 'bookings'
-              ? 'border-[#3D580B] text-[#3D580B]'
-              : 'border-transparent text-[#63635D]'
+              ? 'border-[#6E1414] text-[#6E1414]'
+              : 'border-transparent text-[#6B584C]'
           }`}
         >
           Bookings ({dayReservations.length})
@@ -543,8 +543,8 @@ export function ReservationsView({
           onClick={() => setMobileTab('waitlist')}
           className={`h-11 px-4 text-[14px] font-semibold border-b-2 -mb-px ${
             mobileTab === 'waitlist'
-              ? 'border-[#3D580B] text-[#3D580B]'
-              : 'border-transparent text-[#63635D]'
+              ? 'border-[#6E1414] text-[#6E1414]'
+              : 'border-transparent text-[#6B584C]'
           }`}
         >
           Waitlist ({activeWaitlist.length})
@@ -563,12 +563,12 @@ export function ReservationsView({
           <div className={viewMode === 'timeline' ? 'hidden md:block' : 'hidden'}>
             <div
               ref={timelineScrollRef}
-              className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] overflow-x-auto relative"
+              className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] overflow-x-auto relative"
             >
               <div style={{ width: `${132 + TOTAL_SLOTS * SLOT_WIDTH}px` }}>
                 {/* Header row */}
-                <div className="sticky top-0 z-20 flex h-9 bg-[#F7F6F3] border-b border-[#DEDFD8]">
-                  <div className="sticky left-0 z-30 w-[132px] shrink-0 bg-[#F7F6F3] border-r border-[#DEDFD8] px-3 flex items-center text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">
+                <div className="sticky top-0 z-20 flex h-9 bg-[#FAF6EE] border-b border-[#E3D5BE]">
+                  <div className="sticky left-0 z-30 w-[132px] shrink-0 bg-[#FAF6EE] border-r border-[#E3D5BE] px-3 flex items-center text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">
                     Table
                   </div>
                   <div className="relative flex-1 flex">
@@ -581,8 +581,8 @@ export function ReservationsView({
                         <div
                           key={i}
                           style={{ width: `${SLOT_WIDTH}px` }}
-                          className={`shrink-0 h-full px-1.5 flex items-center text-[11px] font-semibold text-[#63635D] border-l ${
-                            isHour ? 'border-[#DEDFD8]' : 'border-dashed border-[#DEDFD8]'
+                          className={`shrink-0 h-full px-1.5 flex items-center text-[11px] font-semibold text-[#6B584C] border-l ${
+                            isHour ? 'border-[#E3D5BE]' : 'border-dashed border-[#E3D5BE]'
                           }`}
                         >
                           {isHour ? label : ''}
@@ -594,7 +594,7 @@ export function ReservationsView({
                     {showNowLine && (
                       <div
                         style={{ left: `${nowLeftPx}px` }}
-                        className="absolute top-1 -translate-x-1/2 z-30 px-2 py-0.5 rounded-full bg-[#3D580B] text-white text-[11px] font-semibold whitespace-nowrap tabular-nums"
+                        className="absolute top-1 -translate-x-1/2 z-30 px-2 py-0.5 rounded-full bg-[#6E1414] text-white text-[11px] font-semibold whitespace-nowrap tabular-nums"
                       >
                         Now {formatClock(now)}
                       </div>
@@ -603,18 +603,18 @@ export function ReservationsView({
                 </div>
 
                 {/* Rows */}
-                <div className="relative divide-y divide-[#DEDFD8]">
+                <div className="relative divide-y divide-[#E3D5BE]">
                   {timelineRows.map((row) => {
                     const rowBlocks = dayReservations.filter(
                       (r) => r.status !== 'cancelled' && (r.tableId || null) === row.id
                     );
                     return (
                       <div key={row.id || 'unassigned'} className="flex h-[56px]">
-                        <div className="sticky left-0 z-10 w-[132px] shrink-0 bg-[#FFFFFF] border-r border-[#DEDFD8] px-3 flex flex-col justify-center">
-                          <span className="font-sans font-bold text-[14px] text-[#282824] leading-tight">
+                        <div className="sticky left-0 z-10 w-[132px] shrink-0 bg-[#FFFFFF] border-r border-[#E3D5BE] px-3 flex flex-col justify-center">
+                          <span className="font-sans font-bold text-[14px] text-[#2B1B12] leading-tight">
                             {row.title}
                           </span>
-                          <span className="text-[11px] text-[#63635D] truncate">
+                          <span className="text-[11px] text-[#6B584C] truncate">
                             {row.subtitle}
                           </span>
                         </div>
@@ -633,10 +633,10 @@ export function ReservationsView({
                                 aria-label={`New reservation at ${formatHHMM(slotTime)} on table ${row.title}`}
                                 onClick={() => openNewDialog(slotTime, row.id)}
                                 style={{ width: `${SLOT_WIDTH}px` }}
-                                className={`shrink-0 h-full hover:bg-[#EDF3E4]/40 border-l focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3D580B] ${
+                                className={`shrink-0 h-full hover:bg-[#FDF4E7]/40 border-l focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6E1414] ${
                                   idx % 2 === 0
-                                    ? 'border-[#DEDFD8]'
-                                    : 'border-dashed border-[#DEDFD8]'
+                                    ? 'border-[#E3D5BE]'
+                                    : 'border-dashed border-[#E3D5BE]'
                                 }`}
                               />
                             );
@@ -646,7 +646,7 @@ export function ReservationsView({
                           {showNowLine && (
                             <div
                               style={{ left: `${nowLeftPx}px` }}
-                              className="absolute top-0 bottom-0 w-0.5 bg-[#3D580B] pointer-events-none z-10"
+                              className="absolute top-0 bottom-0 w-0.5 bg-[#6E1414] pointer-events-none z-10"
                             />
                           )}
 
@@ -672,7 +672,7 @@ export function ReservationsView({
                                   setDrawerResId(r.id);
                                 }}
                                 style={{ left: `${left}px`, width: `${width}px` }}
-                                className={`absolute top-[6px] h-[44px] rounded-lg px-2.5 py-1 text-left flex flex-col justify-center overflow-hidden z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] ${pill.cls}`}
+                                className={`absolute top-[6px] h-[44px] rounded-lg px-2.5 py-1 text-left flex flex-col justify-center overflow-hidden z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${pill.cls}`}
                               >
                                 <div className="flex items-center justify-between gap-1">
                                   <span
@@ -730,8 +730,8 @@ export function ReservationsView({
                   onClick={() => setListFilter(chip.id)}
                   className={`h-11 px-3.5 rounded-lg border text-[13px] font-semibold shrink-0 ${
                     listFilter === chip.id
-                      ? 'bg-[#282824] border-[#282824] text-white'
-                      : 'bg-white border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                      ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                      : 'bg-white border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
                   }`}
                 >
                   {chip.label}
@@ -739,16 +739,16 @@ export function ReservationsView({
               ))}
             </div>
 
-            <div className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] overflow-hidden">
+            <div className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] overflow-hidden">
               {filteredList.length === 0 ? (
                 <div className="p-10 text-center space-y-3">
-                  <p className="text-[14px] text-[#63635D]">
+                  <p className="text-[14px] text-[#6B584C]">
                     No reservations for {dateLabel}.
                   </p>
                   <button
                     type="button"
                     onClick={() => openNewDialog()}
-                    className="h-11 px-4 rounded-lg bg-[#3D580B] text-white text-[13px] font-semibold hover:bg-[#314609]"
+                    className="h-11 px-4 rounded-lg bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E]"
                   >
                     New reservation
                   </button>
@@ -805,9 +805,9 @@ export function ReservationsView({
       >
         {drawerRes && (
           <>
-            <div className="p-4 border-b border-[#DEDFD8] flex items-start justify-between gap-3">
+            <div className="p-4 border-b border-[#E3D5BE] flex items-start justify-between gap-3">
               <div>
-                <h2 id="res-drawer-title" className="font-serif font-semibold text-[24px] text-[#282824]">
+                <h2 id="res-drawer-title" className="font-serif font-semibold text-[24px] text-[#2B1B12]">
                   {drawerRes.guestName}
                 </h2>
                 <span className={`mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusPill(drawerRes.status).cls}`}>
@@ -818,7 +818,7 @@ export function ReservationsView({
                 type="button"
                 onClick={() => setDrawerResId(null)}
                 aria-label="Close reservation details"
-                className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3]"
+                className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -827,22 +827,22 @@ export function ReservationsView({
             <div className="flex-1 p-5 overflow-y-auto space-y-5">
               <dl className="space-y-3 text-[14px]">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Party</dt>
-                  <dd className="font-semibold text-[#282824]">{drawerRes.partySize} guests</dd>
+                  <dt className="text-[#6B584C]">Party</dt>
+                  <dd className="font-semibold text-[#2B1B12]">{drawerRes.partySize} guests</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Date</dt>
-                  <dd className="font-semibold text-[#282824]">{formatDateShort(drawerRes.date)}</dd>
+                  <dt className="text-[#6B584C]">Date</dt>
+                  <dd className="font-semibold text-[#2B1B12]">{formatDateShort(drawerRes.date)}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Time</dt>
-                  <dd className="font-semibold text-[#282824]">
+                  <dt className="text-[#6B584C]">Time</dt>
+                  <dd className="font-semibold text-[#2B1B12]">
                     {formatHHMM(drawerRes.time)} ({drawerRes.durationMin}m)
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Table</dt>
-                  <dd className="font-semibold text-[#282824]">
+                  <dt className="text-[#6B584C]">Table</dt>
+                  <dd className="font-semibold text-[#2B1B12]">
                     {drawerRes.tableId
                       ? (() => {
                           const t = tables.find((tbl) => tbl.id === drawerRes.tableId);
@@ -852,20 +852,20 @@ export function ReservationsView({
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Phone</dt>
+                  <dt className="text-[#6B584C]">Phone</dt>
                   <dd>
                     {drawerRes.phone ? (
-                      <a href={`tel:${drawerRes.phone}`} className="font-semibold text-[#3D580B] hover:underline">
+                      <a href={`tel:${drawerRes.phone}`} className="font-semibold text-[#6E1414] hover:underline">
                         {drawerRes.phone}
                       </a>
                     ) : (
-                      <span className="text-[#63635D]">—</span>
+                      <span className="text-[#6B584C]">—</span>
                     )}
                   </dd>
                 </div>
                 {drawerRes.customerId && (
                   <div className="flex justify-between gap-4">
-                    <dt className="text-[#63635D]">Customer</dt>
+                    <dt className="text-[#6B584C]">Customer</dt>
                     <dd>
                       <button
                         type="button"
@@ -873,7 +873,7 @@ export function ReservationsView({
                           setDrawerResId(null);
                           onOpenCustomer(drawerRes.customerId!);
                         }}
-                        className="font-semibold text-[#3D580B] hover:underline"
+                        className="font-semibold text-[#6E1414] hover:underline"
                       >
                         View profile
                       </button>
@@ -881,23 +881,23 @@ export function ReservationsView({
                   </div>
                 )}
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Notes</dt>
-                  <dd className="text-right text-[#282824]">{drawerRes.notes || '—'}</dd>
+                  <dt className="text-[#6B584C]">Notes</dt>
+                  <dd className="text-right text-[#2B1B12]">{drawerRes.notes || '—'}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#63635D]">Created</dt>
-                  <dd className="text-[#63635D]">{formatClock(drawerRes.createdAt)}</dd>
+                  <dt className="text-[#6B584C]">Created</dt>
+                  <dd className="text-[#6B584C]">{formatClock(drawerRes.createdAt)}</dd>
                 </div>
                 {drawerRes.arrivedAt && (
                   <div className="flex justify-between gap-4">
-                    <dt className="text-[#63635D]">Arrived</dt>
-                    <dd className="text-[#282824]">{formatClock(drawerRes.arrivedAt)}</dd>
+                    <dt className="text-[#6B584C]">Arrived</dt>
+                    <dd className="text-[#2B1B12]">{formatClock(drawerRes.arrivedAt)}</dd>
                   </div>
                 )}
                 {drawerRes.seatedAt && (
                   <div className="flex justify-between gap-4">
-                    <dt className="text-[#63635D]">Seated</dt>
-                    <dd className="text-[#282824]">{formatClock(drawerRes.seatedAt)}</dd>
+                    <dt className="text-[#6B584C]">Seated</dt>
+                    <dd className="text-[#2B1B12]">{formatClock(drawerRes.seatedAt)}</dd>
                   </div>
                 )}
               </dl>
@@ -920,7 +920,7 @@ export function ReservationsView({
                     <button
                       type="button"
                       onClick={() => setConfirmAction(null)}
-                      className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824]"
+                      className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12]"
                     >
                       Keep booking
                     </button>
@@ -929,7 +929,7 @@ export function ReservationsView({
               )}
             </div>
 
-            <div className="p-4 border-t border-[#DEDFD8] space-y-2">
+            <div className="p-4 border-t border-[#E3D5BE] space-y-2">
               {(drawerRes.status === 'booked' || drawerRes.status === 'arrived') && (
                 <button
                   type="button"
@@ -939,7 +939,7 @@ export function ReservationsView({
                     setDrawerResId(null);
                     setSeatTarget({ kind: 'reservation', res: drawerRes });
                   }}
-                  className="w-full h-12 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609] disabled:opacity-45"
+                  className="w-full h-12 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] disabled:opacity-45"
                 >
                   {drawerRes.status === 'arrived' ? 'Seat at table' : 'Seat now'}
                 </button>
@@ -966,7 +966,7 @@ export function ReservationsView({
                         setEditingRes(drawerRes);
                         setDialogOpen(true);
                       }}
-                      className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+                      className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
                     >
                       Edit
                     </button>
@@ -975,14 +975,14 @@ export function ReservationsView({
                       disabled={!isToday}
                       title={!isToday ? 'Available on the day' : undefined}
                       onClick={() => setConfirmAction('no_show')}
-                      className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC] disabled:opacity-45"
+                      className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC] disabled:opacity-45"
                     >
                       No-show
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmAction('cancelled')}
-                      className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#63635D] hover:bg-[#F7F6F3]"
+                      className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#6B584C] hover:bg-[#FAF6EE]"
                     >
                       Cancel
                     </button>
@@ -993,7 +993,7 @@ export function ReservationsView({
                   <button
                     type="button"
                     onClick={() => handleRestoreBooked(drawerRes)}
-                    className="w-full h-11 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+                    className="w-full h-11 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
                   >
                     Restore to booked
                   </button>

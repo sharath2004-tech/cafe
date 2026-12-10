@@ -64,24 +64,24 @@ export function KdsTicketCard({
     <div
       role="group"
       aria-label={`Ticket ${ticket.orderNumber}, ${sMeta.label}, ${elapsedStr} elapsed, ${style.label}`}
-      className="bg-[#FFFFFF] border border-[#DEDFD8] rounded-[10px] overflow-hidden flex flex-col"
+      className="bg-[#FFFFFF] border border-[#E3D5BE] rounded-[10px] overflow-hidden flex flex-col"
     >
       {/* Header band 56px */}
       <div className={`relative min-h-[56px] px-3.5 py-2 pl-4 flex items-center justify-between gap-2 ${style.bg}`}>
         <span className={`absolute left-0 top-0 bottom-0 w-1.5 ${style.stripe}`} aria-hidden="true" />
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-sans font-bold text-[15px] text-[#282824] leading-tight">
+            <span className="font-sans font-bold text-[15px] text-[#2B1B12] leading-tight">
               {ticket.orderNumber} · {targetLabel}
             </span>
             {showStationChip && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 border border-[#DEDFD8] text-[11px] font-semibold text-[#282824]">
-                <StationIcon className="w-3 h-3 text-[#3D580B]" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/90 border border-[#E3D5BE] text-[11px] font-semibold text-[#2B1B12]">
+                <StationIcon className="w-3 h-3 text-[#6E1414]" />
                 {sMeta.label}
               </span>
             )}
           </div>
-          <div className="text-[12px] text-[#63635D] mt-0.5">
+          <div className="text-[12px] text-[#6B584C] mt-0.5">
             {ticket.guestCount} {ticket.guestCount === 1 ? 'guest' : 'guests'} · {ticket.operatorInitials} · Fired {formatClock(ticket.sentAt)}
           </div>
         </div>
@@ -99,7 +99,7 @@ export function KdsTicketCard({
 
       {/* Prep Note */}
       {ticket.prepNote && (
-        <div className="px-3.5 py-2 bg-[#FFF2D1] border-t border-[#DEDFD8] flex items-start gap-2 text-[13px] italic text-[#825400]">
+        <div className="px-3.5 py-2 bg-[#FFF2D1] border-t border-[#E3D5BE] flex items-start gap-2 text-[13px] italic text-[#825400]">
           <StickyNote className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{ticket.prepNote}</span>
         </div>
@@ -112,7 +112,7 @@ export function KdsTicketCard({
             return (
               <div
                 key={line.id}
-                className="min-h-[48px] px-3.5 py-2.5 border-t border-[#DEDFD8] flex items-center justify-between gap-2 text-[#63635D]"
+                className="min-h-[48px] px-3.5 py-2.5 border-t border-[#E3D5BE] flex items-center justify-between gap-2 text-[#6B584C]"
               >
                 <div className="flex items-baseline gap-2 min-w-0">
                   <span className="w-8 font-bold text-[18px] tabular-nums shrink-0 line-through">
@@ -135,23 +135,23 @@ export function KdsTicketCard({
             return (
               <div
                 key={line.id}
-                className="min-h-[48px] px-3.5 py-2.5 border-t border-[#DEDFD8] flex items-start justify-between gap-2"
+                className="min-h-[48px] px-3.5 py-2.5 border-t border-[#E3D5BE] flex items-start justify-between gap-2"
               >
                 <div className="flex items-start gap-1 min-w-0">
-                  <span className={`w-9 font-bold text-[18px] tabular-nums shrink-0 ${isBumped ? 'text-[#63635D] line-through' : 'text-[#282824]'}`}>
+                  <span className={`w-9 font-bold text-[18px] tabular-nums shrink-0 ${isBumped ? 'text-[#6B584C] line-through' : 'text-[#2B1B12]'}`}>
                     {line.quantity}
                   </span>
                   <div className="min-w-0">
-                    <div className={`font-semibold text-[16px] leading-snug ${isBumped ? 'text-[#63635D] line-through' : 'text-[#282824]'}`}>
+                    <div className={`font-semibold text-[16px] leading-snug ${isBumped ? 'text-[#6B584C] line-through' : 'text-[#2B1B12]'}`}>
                       {line.nameSnapshot}
                     </div>
                     {line.selectedModifiers.map((m, idx) => (
-                      <div key={idx} className="text-[14px] text-[#63635D]">
+                      <div key={idx} className="text-[14px] text-[#6B584C]">
                         + {m.optionName}
                       </div>
                     ))}
                     {line.lineNote && (
-                      <div className="text-[14px] italic text-[#3D580B]">
+                      <div className="text-[14px] italic text-[#6E1414]">
                         "{line.lineNote}"
                       </div>
                     )}
@@ -168,23 +168,23 @@ export function KdsTicketCard({
               type="button"
               aria-pressed={isBumped}
               onClick={() => onToggleLine?.(ticket.orderId, line.id, isBumped)}
-              className="w-full min-h-[48px] px-3.5 py-2.5 border-t border-[#DEDFD8] flex items-start justify-between gap-2 text-left hover:bg-[#F7F6F3] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3D580B]"
+              className="w-full min-h-[48px] px-3.5 py-2.5 border-t border-[#E3D5BE] flex items-start justify-between gap-2 text-left hover:bg-[#FAF6EE] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6E1414]"
             >
               <div className="flex items-start gap-1 min-w-0">
-                <span className={`w-9 font-bold text-[18px] tabular-nums shrink-0 ${isBumped ? 'text-[#63635D] line-through' : 'text-[#282824]'}`}>
+                <span className={`w-9 font-bold text-[18px] tabular-nums shrink-0 ${isBumped ? 'text-[#6B584C] line-through' : 'text-[#2B1B12]'}`}>
                   {line.quantity}
                 </span>
                 <div className="min-w-0">
-                  <div className={`font-semibold text-[16px] leading-snug ${isBumped ? 'text-[#63635D] line-through' : 'text-[#282824]'}`}>
+                  <div className={`font-semibold text-[16px] leading-snug ${isBumped ? 'text-[#6B584C] line-through' : 'text-[#2B1B12]'}`}>
                     {line.nameSnapshot}
                   </div>
                   {line.selectedModifiers.map((m, idx) => (
-                    <div key={idx} className="text-[14px] text-[#63635D]">
+                    <div key={idx} className="text-[14px] text-[#6B584C]">
                       + {m.optionName}
                     </div>
                   ))}
                   {line.lineNote && (
-                    <div className="text-[14px] italic text-[#3D580B]">
+                    <div className="text-[14px] italic text-[#6E1414]">
                       "{line.lineNote}"
                     </div>
                   )}
@@ -198,11 +198,11 @@ export function KdsTicketCard({
 
       {/* Footer */}
       {interactive && (
-        <div className="p-2.5 border-t border-[#DEDFD8] bg-[#FFFFFF]">
+        <div className="p-2.5 border-t border-[#E3D5BE] bg-[#FFFFFF]">
           <button
             type="button"
             onClick={() => onBumpTicket?.(ticket)}
-            className="w-full h-12 rounded-lg bg-[#282824] text-white font-sans font-semibold text-[15px] hover:bg-black transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+            className="w-full h-12 rounded-lg bg-[#2B1B12] text-white font-sans font-semibold text-[15px] hover:bg-black transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
             <CheckCheck className="w-[18px] h-[18px]" />
             <span>Bump ticket</span>

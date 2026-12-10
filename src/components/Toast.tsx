@@ -17,8 +17,8 @@ export function ToastContainer({ toasts, onDismiss }: ToastProps) {
   return (
     <div className="fixed bottom-4 left-4 md:left-[88px] lg:left-[216px] z-[60] flex flex-col gap-2 pointer-events-none max-w-sm">
       {toasts.map((toast) => {
-        let style = 'bg-[#FFFFFF] text-[#282824] border-[#DEDFD8]';
-        let badgeStyle = 'bg-[#EDF3E4] text-[#3D580B]';
+        let style = 'bg-[#FFFFFF] text-[#2B1B12] border-[#E3D5BE]';
+        let badgeStyle = 'bg-[#FDF4E7] text-[#6E1414]';
 
         if (toast.type === 'success') {
           style = 'bg-[#EAF5EE] text-[#256044] border-[#256044]/20';

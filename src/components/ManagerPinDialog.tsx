@@ -96,16 +96,16 @@ export function ManagerPinDialog({
       <div className="p-5 flex flex-col">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="manager-pin-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+            <h2 id="manager-pin-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
               Manager approval
             </h2>
-            <p className="mt-1 text-[13px] text-[#63635D]">{actionSummary}</p>
+            <p className="mt-1 text-[13px] text-[#6B584C]">{actionSummary}</p>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close manager approval"
-            className="w-11 h-11 -mr-2 -mt-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+            className="w-11 h-11 -mr-2 -mt-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -127,8 +127,8 @@ export function ManagerPinDialog({
               key={idx}
               className={`w-4 h-4 rounded-full border transition-colors ${
                 idx < pin.length
-                  ? 'bg-[#282824] border-[#282824]'
-                  : 'bg-white border-[#DEDFD8]'
+                  ? 'bg-[#2B1B12] border-[#2B1B12]'
+                  : 'bg-white border-[#E3D5BE]'
               }`}
             />
           ))}
@@ -151,7 +151,7 @@ export function ManagerPinDialog({
                   key={k}
                   type="button"
                   onClick={clear}
-                  className="w-16 h-16 rounded-[10px] border border-[#DEDFD8] bg-[#F7F6F3] text-[13px] font-semibold text-[#282824] hover:bg-[#ecebe6] active:bg-[#DEDFD8] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+                  className="w-16 h-16 rounded-[10px] border border-[#E3D5BE] bg-[#FAF6EE] text-[13px] font-semibold text-[#2B1B12] hover:bg-[#ecebe6] active:bg-[#E3D5BE] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
                 >
                   Clear
                 </button>
@@ -164,7 +164,7 @@ export function ManagerPinDialog({
                   type="button"
                   onClick={backspace}
                   aria-label="Backspace"
-                  className="w-16 h-16 rounded-[10px] border border-[#DEDFD8] bg-[#F7F6F3] text-[#282824] hover:bg-[#ecebe6] active:bg-[#DEDFD8] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+                  className="w-16 h-16 rounded-[10px] border border-[#E3D5BE] bg-[#FAF6EE] text-[#2B1B12] hover:bg-[#ecebe6] active:bg-[#E3D5BE] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
                 >
                   <Delete className="w-5 h-5" />
                 </button>
@@ -175,7 +175,7 @@ export function ManagerPinDialog({
                 key={k}
                 type="button"
                 onClick={() => appendDigit(k)}
-                className="w-16 h-16 rounded-[10px] border border-[#DEDFD8] bg-[#FFFFFF] font-sans font-semibold text-[22px] text-[#282824] hover:bg-[#F7F6F3] active:bg-[#EDF3E4] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+                className="w-16 h-16 rounded-[10px] border border-[#E3D5BE] bg-[#FFFFFF] font-sans font-semibold text-[22px] text-[#2B1B12] hover:bg-[#FAF6EE] active:bg-[#FDF4E7] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
               >
                 {k}
               </button>
@@ -183,7 +183,7 @@ export function ManagerPinDialog({
           })}
         </div>
 
-        <p className="mt-4 text-center text-[12px] text-[#63635D]">
+        <p className="mt-4 text-center text-[12px] text-[#6B584C]">
           Demo PINs: Elena 1234, Marcus 5678
         </p>
       </div>

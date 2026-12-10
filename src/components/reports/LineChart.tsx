@@ -68,16 +68,16 @@ export function LineChart({ data, height = 220, title, desc }: LineChartProps) {
           const y = padTop + plotH - frac * plotH;
           return (
             <g key={idx}>
-              <line x1={padLeft} x2={width - padRight} y1={y} y2={y} stroke="#DEDFD8" strokeWidth={1} />
-              <text x={padLeft - 8} y={y + 4} textAnchor="end" fill="#63635D" fontSize={12}>
+              <line x1={padLeft} x2={width - padRight} y1={y} y2={y} stroke="#E3D5BE" strokeWidth={1} />
+              <text x={padLeft - 8} y={y + 4} textAnchor="end" fill="#6B584C" fontSize={12}>
                 ${Math.round(val / 100).toLocaleString('en-US')}
               </text>
             </g>
           );
         })}
 
-        {areaPath && <path d={areaPath} fill="#3D580B" fillOpacity={0.08} />}
-        {linePath && <path d={linePath} fill="none" stroke="#3D580B" strokeWidth={2} />}
+        {areaPath && <path d={areaPath} fill="#6E1414" fillOpacity={0.08} />}
+        {linePath && <path d={linePath} fill="none" stroke="#6E1414" strokeWidth={2} />}
 
         {points.map((p, i) => (
           <g
@@ -89,12 +89,12 @@ export function LineChart({ data, height = 220, title, desc }: LineChartProps) {
               cx={p.x}
               cy={p.y}
               r={hoveredIdx === i ? 6 : 4}
-              fill="#3D580B"
+              fill="#6E1414"
               stroke="#FFFFFF"
               strokeWidth={1.5}
             />
             {i % skipStep === 0 && (
-              <text x={p.x} y={height - 6} textAnchor="middle" fill="#63635D" fontSize={12}>
+              <text x={p.x} y={height - 6} textAnchor="middle" fill="#6B584C" fontSize={12}>
                 {p.label}
               </text>
             )}
@@ -104,7 +104,7 @@ export function LineChart({ data, height = 220, title, desc }: LineChartProps) {
 
       {hoveredIdx !== null && points[hoveredIdx] && (
         <div
-          className="pointer-events-none absolute top-2 right-2 px-3 py-1.5 rounded-lg bg-white border border-[#DEDFD8] text-[12px] font-medium text-[#282824] tabular-nums"
+          className="pointer-events-none absolute top-2 right-2 px-3 py-1.5 rounded-lg bg-white border border-[#E3D5BE] text-[12px] font-medium text-[#2B1B12] tabular-nums"
           style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
         >
           {points[hoveredIdx].label} · {formatCents(points[hoveredIdx].valueCents)} · {points[hoveredIdx].checks} checks

@@ -129,16 +129,16 @@ export function InventoryView({
   return (
     <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
       {/* Header */}
-      <div className="pb-4 border-b border-[#DEDFD8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="pb-4 border-b border-[#E3D5BE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1
             id="view-title"
             tabIndex={-1}
-            className="font-serif font-semibold text-[24px] leading-tight text-[#282824] focus:outline-none"
+            className="font-serif font-semibold text-[24px] leading-tight text-[#2B1B12] focus:outline-none"
           >
             Inventory
           </h1>
-          <p className="mt-1 text-[13px] text-[#63635D]">
+          <p className="mt-1 text-[13px] text-[#6B584C]">
             Portions on hand for tracked items. Sending an order deducts stock; an item 86s itself at zero.
           </p>
         </div>
@@ -147,7 +147,7 @@ export function InventoryView({
           <button
             type="button"
             onClick={() => setDialogState({ open: true, mode: 'bulk_count', item: null })}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
           >
             Count stock
           </button>
@@ -155,7 +155,7 @@ export function InventoryView({
             type="button"
             disabled={itemsToFill.length === 0}
             onClick={() => setFillParOpen(true)}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-45"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-45"
           >
             Fill all to par
           </button>
@@ -164,25 +164,25 @@ export function InventoryView({
 
       {/* Summary strip */}
       <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-white border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">Tracked items</div>
-          <div className="mt-1 font-bold text-[22px] text-[#282824] tabular-nums">{summary.tracked}</div>
+        <div className="bg-white border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">Tracked items</div>
+          <div className="mt-1 font-bold text-[22px] text-[#2B1B12] tabular-nums">{summary.tracked}</div>
         </div>
-        <div className="bg-white border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">Low</div>
+        <div className="bg-white border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">Low</div>
           <div className="mt-1 font-bold text-[22px] text-[#825400] tabular-nums">{summary.low}</div>
         </div>
-        <div className="bg-white border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">86'd</div>
+        <div className="bg-white border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">86'd</div>
           <div className="mt-1 font-bold text-[22px] text-[#AD3030] tabular-nums">{summary.out}</div>
         </div>
-        <div className="bg-white border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">Units sold today</div>
-          <div className="mt-1 font-bold text-[22px] text-[#282824] tabular-nums">{summary.unitsSoldToday}</div>
+        <div className="bg-white border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">Units sold today</div>
+          <div className="mt-1 font-bold text-[22px] text-[#2B1B12] tabular-nums">{summary.unitsSoldToday}</div>
         </div>
-        <div className="col-span-2 sm:col-span-1 bg-white border border-[#DEDFD8] rounded-[10px] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D]">Below par</div>
-          <div className="mt-1 font-bold text-[22px] text-[#282824] tabular-nums">{summary.belowPar}</div>
+        <div className="col-span-2 sm:col-span-1 bg-white border border-[#E3D5BE] rounded-[10px] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C]">Below par</div>
+          <div className="mt-1 font-bold text-[22px] text-[#2B1B12] tabular-nums">{summary.belowPar}</div>
         </div>
       </div>
 
@@ -205,8 +205,8 @@ export function InventoryView({
               onClick={() => setFilter(chip.id)}
               className={`h-11 px-3.5 rounded-lg border text-[13px] font-semibold shrink-0 ${
                 filter === chip.id
-                  ? 'bg-[#282824] border-[#282824] text-white'
-                  : 'bg-white border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                  ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                  : 'bg-white border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
               }`}
             >
               {chip.label}
@@ -215,29 +215,29 @@ export function InventoryView({
         </div>
 
         <div className="relative w-full md:w-64">
-          <Search className="w-4 h-4 text-[#63635D] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#6B584C] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             aria-label="Search inventory items"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search items..."
-            className="w-full h-11 pl-9 pr-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px]"
+            className="w-full h-11 pl-9 pr-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px]"
           />
         </div>
       </div>
 
       {/* Items table */}
-      <div className="mt-3 bg-white border border-[#DEDFD8] rounded-[10px] overflow-x-auto shrink-0">
+      <div className="mt-3 bg-white border border-[#E3D5BE] rounded-[10px] overflow-x-auto shrink-0">
         {filteredItems.length === 0 ? (
-          <p className="p-8 text-center text-[14px] text-[#63635D]">
+          <p className="p-8 text-center text-[14px] text-[#6B584C]">
             No items match this filter.
           </p>
         ) : (
           <table className="w-full text-left border-collapse min-w-[760px]">
-            <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[12px] font-semibold text-[#63635D]">
+            <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] font-semibold text-[#6B584C]">
               <tr>
-                <th className="sticky left-0 z-10 bg-[#F7F6F3] py-3 px-4">Item</th>
+                <th className="sticky left-0 z-10 bg-[#FAF6EE] py-3 px-4">Item</th>
                 <th className="py-3 px-3">Station</th>
                 <th className="py-3 px-3 text-right">On hand</th>
                 <th className="py-3 px-3 text-right">Par</th>
@@ -246,7 +246,7 @@ export function InventoryView({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DEDFD8] text-[14px]">
+            <tbody className="divide-y divide-[#E3D5BE] text-[14px]">
               {filteredItems.map((it) => {
                 const st = stockStatus(it);
                 const sMeta = stationMeta(it.station);
@@ -257,10 +257,10 @@ export function InventoryView({
                     ? 'bg-[#AD3030]'
                     : st === 'low'
                     ? 'bg-[#825400]'
-                    : 'bg-[#3D580B]';
+                    : 'bg-[#6E1414]';
 
                 return (
-                  <tr key={it.id} className="hover:bg-[#F7F6F3]/70">
+                  <tr key={it.id} className="hover:bg-[#FAF6EE]/70">
                     <td className="sticky left-0 bg-white py-3 px-4">
                       <div className="flex items-center gap-3">
                         <DishImage
@@ -271,17 +271,17 @@ export function InventoryView({
                           className="w-[60px] h-[40px] shrink-0"
                         />
                         <div className="min-w-0">
-                          <div className="font-serif font-semibold text-[15px] text-[#282824]">
+                          <div className="font-serif font-semibold text-[15px] text-[#2B1B12]">
                             {it.name}
                           </div>
-                          <div className="text-[11px] text-[#63635D]">{it.code}</div>
+                          <div className="text-[11px] text-[#6B584C]">{it.code}</div>
                         </div>
                       </div>
                     </td>
 
                     <td className="py-3 px-3">
-                      <span className="inline-flex items-center gap-1.5 text-[13px] text-[#282824]">
-                        <SIcon className="w-3.5 h-3.5 text-[#63635D]" />
+                      <span className="inline-flex items-center gap-1.5 text-[13px] text-[#2B1B12]">
+                        <SIcon className="w-3.5 h-3.5 text-[#6B584C]" />
                         {sMeta.label}
                       </span>
                     </td>
@@ -292,19 +292,19 @@ export function InventoryView({
                           ? 'text-[#AD3030]'
                           : st === 'low'
                           ? 'text-[#825400]'
-                          : 'text-[#282824]'
+                          : 'text-[#2B1B12]'
                       }`}
                     >
                       {it.trackStock ? it.stockOnHand : '—'}
                     </td>
 
-                    <td className="py-3 px-3 text-right text-[15px] text-[#63635D] tabular-nums">
+                    <td className="py-3 px-3 text-right text-[15px] text-[#6B584C] tabular-nums">
                       {it.trackStock ? it.parLevel : '—'}
                     </td>
 
                     <td className="py-3 px-3">
                       {it.trackStock ? (
-                        <div className="w-[120px] h-2 rounded-[4px] bg-[#DEDFD8] overflow-hidden">
+                        <div className="w-[120px] h-2 rounded-[4px] bg-[#E3D5BE] overflow-hidden">
                           <div
                             className={`h-full rounded-[4px] ${barColor}`}
                             style={{ width: `${Math.round(ratio * 100)}%` }}
@@ -314,13 +314,13 @@ export function InventoryView({
                           </span>
                         </div>
                       ) : (
-                        <span className="text-[12px] text-[#63635D]">Untracked</span>
+                        <span className="text-[12px] text-[#6B584C]">Untracked</span>
                       )}
                     </td>
 
                     <td className="py-3 px-3">
                       {!it.trackStock ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#F7F6F3] text-[#63635D] text-[11px] font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#FAF6EE] text-[#6B584C] text-[11px] font-semibold">
                           Not tracked
                         </span>
                       ) : st === 'out' ? (
@@ -357,7 +357,7 @@ export function InventoryView({
                             });
                             onShowToast(`Started tracking ${it.name}.`, 'info');
                           }}
-                          className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+                          className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
                         >
                           Start tracking
                         </button>
@@ -368,7 +368,7 @@ export function InventoryView({
                             onClick={() =>
                               setDialogState({ open: true, mode: 'restock', item: it })
                             }
-                            className="h-11 px-3.5 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+                            className="h-11 px-3.5 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
                           >
                             Restock
                           </button>
@@ -379,7 +379,7 @@ export function InventoryView({
                             onClick={() =>
                               setOpenMenuId(openMenuId === it.id ? null : it.id)
                             }
-                            className="w-11 h-11 rounded-lg border border-[#DEDFD8] bg-white flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3]"
+                            className="w-11 h-11 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE]"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
@@ -387,7 +387,7 @@ export function InventoryView({
                           {openMenuId === it.id && (
                             <div
                               role="menu"
-                              className="absolute right-0 top-12 z-20 w-44 rounded-lg border border-[#DEDFD8] bg-white py-1 text-left"
+                              className="absolute right-0 top-12 z-20 w-44 rounded-lg border border-[#E3D5BE] bg-white py-1 text-left"
                               style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
                             >
                               <button
@@ -397,7 +397,7 @@ export function InventoryView({
                                   setOpenMenuId(null);
                                   setDialogState({ open: true, mode: 'count', item: it });
                                 }}
-                                className="w-full h-11 px-3 text-[13px] font-medium text-[#282824] hover:bg-[#F7F6F3] text-left"
+                                className="w-full h-11 px-3 text-[13px] font-medium text-[#2B1B12] hover:bg-[#FAF6EE] text-left"
                               >
                                 Set count
                               </button>
@@ -424,7 +424,7 @@ export function InventoryView({
                                   });
                                   onShowToast(`Stopped tracking ${it.name}.`, 'info');
                                 }}
-                                className="w-full h-11 px-3 text-[13px] font-medium text-[#63635D] hover:bg-[#F7F6F3] text-left"
+                                className="w-full h-11 px-3 text-[13px] font-medium text-[#6B584C] hover:bg-[#FAF6EE] text-left"
                               >
                                 Stop tracking
                               </button>
@@ -442,17 +442,17 @@ export function InventoryView({
       </div>
 
       {/* Stock log (full width below table) */}
-      <div className="mt-6 bg-white border border-[#DEDFD8] rounded-[10px] overflow-hidden">
-        <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-          <h2 className="font-sans font-semibold text-[16px] text-[#282824]">Stock log</h2>
-          <span className="text-[12px] text-[#63635D] tabular-nums">
+      <div className="mt-6 bg-white border border-[#E3D5BE] rounded-[10px] overflow-hidden">
+        <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+          <h2 className="font-sans font-semibold text-[16px] text-[#2B1B12]">Stock log</h2>
+          <span className="text-[12px] text-[#6B584C] tabular-nums">
             Showing {Math.min(logLimit, stockLog.length)} of {stockLog.length}
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[680px]">
-            <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[12px] font-semibold text-[#63635D]">
+            <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] font-semibold text-[#6B584C]">
               <tr>
                 <th className="py-2.5 px-4">Time</th>
                 <th className="py-2.5 px-3">Item</th>
@@ -463,20 +463,20 @@ export function InventoryView({
                 <th className="py-2.5 px-4">Operator</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DEDFD8] text-[13px]">
+            <tbody className="divide-y divide-[#E3D5BE] text-[13px]">
               {stockLog.slice(0, logLimit).map((entry) => (
                 <tr key={entry.id}>
-                  <td className="py-2.5 px-4 text-[#63635D] tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-4 text-[#6B584C] tabular-nums whitespace-nowrap">
                     {formatLogTime(entry.timestamp)}
                   </td>
-                  <td className="py-2.5 px-3 font-medium text-[#282824]">{entry.itemName}</td>
+                  <td className="py-2.5 px-3 font-medium text-[#2B1B12]">{entry.itemName}</td>
                   <td
                     className={`py-2.5 px-3 text-right font-semibold tabular-nums ${
                       entry.change > 0
                         ? 'text-[#256044]'
                         : entry.change < 0
-                        ? 'text-[#282824]'
-                        : 'text-[#63635D]'
+                        ? 'text-[#2B1B12]'
+                        : 'text-[#6B584C]'
                     }`}
                   >
                     {entry.change > 0
@@ -485,12 +485,12 @@ export function InventoryView({
                       ? `−${Math.abs(entry.change)}`
                       : '—'}
                   </td>
-                  <td className="py-2.5 px-3 text-[#282824]">{REASON_LABELS[entry.reason]}</td>
-                  <td className="py-2.5 px-3 text-right font-semibold tabular-nums text-[#282824]">
+                  <td className="py-2.5 px-3 text-[#2B1B12]">{REASON_LABELS[entry.reason]}</td>
+                  <td className="py-2.5 px-3 text-right font-semibold tabular-nums text-[#2B1B12]">
                     {entry.balanceAfter}
                   </td>
-                  <td className="py-2.5 px-3 text-[#63635D]">{entry.note}</td>
-                  <td className="py-2.5 px-4 text-[#63635D]">{entry.operatorName}</td>
+                  <td className="py-2.5 px-3 text-[#6B584C]">{entry.note}</td>
+                  <td className="py-2.5 px-4 text-[#6B584C]">{entry.operatorName}</td>
                 </tr>
               ))}
             </tbody>
@@ -498,11 +498,11 @@ export function InventoryView({
         </div>
 
         {stockLog.length > logLimit && (
-          <div className="p-3 border-t border-[#DEDFD8] text-center">
+          <div className="p-3 border-t border-[#E3D5BE] text-center">
             <button
               type="button"
               onClick={() => setLogLimit((l) => l + 50)}
-              className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+              className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
             >
               Show 50 more
             </button>
@@ -531,44 +531,44 @@ export function InventoryView({
         titleId="fill-par-title"
         maxWidthClass="max-w-[460px]"
       >
-        <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-          <h2 id="fill-par-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+        <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+          <h2 id="fill-par-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
             Fill all to par
           </h2>
           <button
             type="button"
             onClick={() => setFillParOpen(false)}
             aria-label="Close fill to par"
-            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3]"
+            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
         <div className="p-5 overflow-y-auto space-y-3">
-          <p className="text-[13px] text-[#63635D]">
+          <p className="text-[13px] text-[#6B584C]">
             This will restock {itemsToFill.length} items back to their par levels:
           </p>
-          <ul className="divide-y divide-[#DEDFD8] border border-[#DEDFD8] rounded-lg">
+          <ul className="divide-y divide-[#E3D5BE] border border-[#E3D5BE] rounded-lg">
             {itemsToFill.map(({ item, add }) => (
               <li key={item.id} className="px-3 py-2 flex items-center justify-between text-[13px]">
-                <span className="font-medium text-[#282824]">{item.name}</span>
+                <span className="font-medium text-[#2B1B12]">{item.name}</span>
                 <span className="font-semibold text-[#256044] tabular-nums">+{add} (to {item.parLevel})</span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="p-4 border-t border-[#DEDFD8] flex justify-end gap-2">
+        <div className="p-4 border-t border-[#E3D5BE] flex justify-end gap-2">
           <button
             type="button"
             onClick={() => setFillParOpen(false)}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[14px] font-semibold"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleFillToPar}
-            className="h-11 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609]"
+            className="h-11 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E]"
           >
             Fill to par
           </button>

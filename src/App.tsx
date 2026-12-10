@@ -32,7 +32,22 @@ import { IncomingOrdersBanner } from './components/IncomingOrdersBanner';
 import { ExpensesView } from './components/ExpensesView';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { SuperAdminView } from './components/SuperAdminView';
-import { BackendSession, getSession, markOrderDirty, setSession, startAutoSync } from './lib/backend';
+import {
+  BackendSession,
+  fetchBackendMenu,
+  fetchBackendTables,
+  getSession,
+  markOrderDirty,
+  setSession,
+  startAutoSync,
+  syncDirtyOrders,
+} from './lib/backend';
+import {
+  ALLOWED_NAVS_BY_ROLE,
+  DEFAULT_NAV_BY_ROLE,
+  getEffectiveRole,
+  isNavAllowed,
+} from './lib/roles';
 import { buildKot } from './lib/escpos';
 import { isPrinterReady, printBytes } from './lib/printer';
 
@@ -129,6 +144,7 @@ export function App() {
     unbumpLines,
     exportCSV,
     resetAllData,
+    hydrateFromCloud,
   } = useStorage();
 
   const [route, setRoute] = useState<Route>(() => parseHashRoute());
@@ -151,7 +167,98 @@ export function App() {
   const [cloudSession, setCloudSession] = useState<BackendSession | null>(() => getSession());
   const [isCloudLoginOpen, setIsCloudLoginOpen] = useState(false);
 
+  const effectiveRole = useMemo(
+    () => getEffectiveRole(cloudSession, activeOperator),
+    [cloudSession, activeOperator]
+  );
+  const allowedNavs = useMemo(
+    () => ALLOWED_NAVS_BY_ROLE[effectiveRole],
+    [effectiveRole]
+  );
+
   useEffect(() => startAutoSync(() => settings, 10_000), [settings]);
+  useEffect(() => {
+    if (cloudSession?.outlet) hydrateFromCloud().catch(() => undefined);
+  }, [cloudSession?.outlet?.id]);
+
+  const syncFromBackend = async (session: BackendSession | null) => {
+    if (!session?.outlet) return;
+    try {
+      await syncDirtyOrders(settings);
+      const [menuRes, tablesRes] = await Promise.all([
+        fetchBackendMenu(),
+        fetchBackendTables(),
+      ]);
+      if (menuRes.categories?.length) {
+        const existingCatIds = new Set(categories.map((c) => c.id));
+        const newCats = menuRes.categories
+          .filter((c) => !existingCatIds.has(c.id))
+          .map((c, idx) => ({
+            id: c.id,
+            name: c.name,
+            sortOrder: c.sort ?? idx,
+            visible: true,
+          }));
+        if (newCats.length > 0) {
+          saveCategoriesBatch([...categories, ...newCats]);
+        }
+      }
+      if (menuRes.items?.length) {
+        const existingItemIds = new Set(menuItems.map((m) => m.id));
+        for (const item of menuRes.items) {
+          if (!existingItemIds.has(item.id)) {
+            saveMenuItem({
+              id: item.id,
+              code: item.shortcode || item.name.slice(0, 3).toUpperCase(),
+              name: item.name,
+              category: item.category_id,
+              description: '',
+              priceCents: Math.round(item.price * 100),
+              taxCategory: 'standard',
+              taxRatePercent: item.tax_rate ?? settings.taxRatePercent,
+              isVeg: item.is_veg,
+              station: 'grill',
+              available: item.available,
+              archived: false,
+              ingredientsAllergens: '',
+              modifierGroupIds: [],
+              trackStock: false,
+              stockOnHand: 50,
+              lowStockAt: 5,
+              imageUrl: null,
+            });
+          }
+        }
+      }
+      if (tablesRes?.length) {
+        const existingTableNums = new Set(tables.map((t) => String(t.number)));
+        const newTables = tablesRes
+          .filter((t) => !existingTableNums.has(t.label))
+          .map((t, idx) => ({
+            id: t.id,
+            number: Number(t.label) || tables.length + idx + 1,
+            name: `Table ${t.label}`,
+            seats: t.seats || 4,
+            area: (t.section === 'Patio' ? 'Patio' : 'Dining room') as 'Patio' | 'Dining room',
+            status: 'available' as const,
+            currentOrderId: null,
+            currentGuestCount: null,
+            seatedAt: null,
+          }));
+        if (newTables.length > 0) {
+          saveTablesBatch([...tables, ...newTables]);
+        }
+      }
+    } catch {
+      // Offline-first: keep local data if backend unreachable
+    }
+  };
+
+  useEffect(() => {
+    if (cloudSession?.outlet) {
+      syncFromBackend(cloudSession);
+    }
+  }, [cloudSession?.outlet?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (
     message: string,
@@ -188,16 +295,21 @@ export function App() {
 
   useEffect(() => {
     if (route.kind === 'landing') {
-      document.title = 'Counter POS';
+      document.title = 'Urban Crave · The Kitchen';
     } else {
-      document.title = `${NAV_TITLES[route.nav]} · Counter POS`;
+      if (!isNavAllowed(effectiveRole, route.nav)) {
+        const fallback = DEFAULT_NAV_BY_ROLE[effectiveRole];
+        window.location.hash = `#/${fallback}`;
+        return;
+      }
+      document.title = `${NAV_TITLES[route.nav]} · Urban Crave`;
     }
     window.scrollTo(0, 0);
     const timer = window.setTimeout(() => {
       document.getElementById('view-title')?.focus({ preventScroll: true });
     }, 20);
     return () => window.clearTimeout(timer);
-  }, [route]);
+  }, [route, effectiveRole]);
 
   const navigateTo = (nav: ActiveNav) => {
     window.location.hash = `#/${nav}`;
@@ -468,27 +580,59 @@ export function App() {
     [discountRules, now]
   );
 
+  const handleLogoutCloud = () => {
+    setSession(null);
+    setCloudSession(null);
+    showToast('Signed out of Cloud POS', 'info');
+  };
+
+  const loginModalNode = (
+    <BackendLoginModal
+      isOpen={isCloudLoginOpen}
+      onClose={() => setIsCloudLoginOpen(false)}
+      onSuccess={(s) => {
+        setCloudSession(s);
+        if (s.outlet) {
+          hydrateFromCloud().catch(() => undefined);
+        }
+        showToast(`Signed in to ${s.outlet?.name || 'Platform Admin'} (${s.role})`, 'success');
+        if (route.kind === 'landing') {
+          navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
+        }
+      }}
+    />
+  );
+
   if (route.kind === 'landing') {
     return (
-      <Suspense fallback={null}>
-        <Landing
-          orderHistory={orderHistory}
-          orders={orders}
-          menuItems={menuItems}
-          categories={categories}
-          shifts={shifts}
-          settings={settings}
-          onNavigate={navigateTo}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={null}>
+          <Landing
+            orderHistory={orderHistory}
+            orders={orders}
+            menuItems={menuItems}
+            categories={categories}
+            shifts={shifts}
+            settings={settings}
+            cloudSession={cloudSession}
+            effectiveRole={effectiveRole}
+            onOpenCloudLogin={() => setIsCloudLoginOpen(true)}
+            onLogoutCloud={handleLogoutCloud}
+            onNavigate={navigateTo}
+          />
+        </Suspense>
+        {loginModalNode}
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F7F6F3] text-[#282824] font-sans antialiased selection:bg-[#EDF3E4] selection:text-[#3D580B]">
+    <div className="min-h-screen flex bg-[#FAF6EE] text-[#2B1B12] font-sans antialiased selection:bg-[#FDF4E7] selection:text-[#6E1414]">
       <Navigation
         activeNav={route.nav}
         onSelectNav={navigateTo}
+        allowedNavs={allowedNavs}
         restaurantName={settings.name}
         operators={operators}
         activeOperator={activeOperator}
@@ -708,27 +852,7 @@ export function App() {
         onAcceptOrder={(o) => saveOrder(o)}
         onShowToast={showToast}
       />
-      <BackendLoginModal
-        isOpen={isCloudLoginOpen}
-        onClose={() => setIsCloudLoginOpen(false)}
-        onSuccess={(s) => {
-          setCloudSession(s);
-          if (s.outlet) {
-            saveSettings({
-              ...settings,
-              name: s.outlet.name,
-              restaurantName: s.outlet.name,
-              address: s.outlet.address || settings.address,
-              phone: s.outlet.phone || settings.phone,
-              receiptTaxId: s.outlet.gstin || settings.receiptTaxId,
-              upiId: s.outlet.upi_id || settings.upiId,
-              paperWidth: s.outlet.paper_width,
-              taxRatePercent: s.outlet.default_gst_rate,
-            });
-          }
-          showToast(`Signed in to ${s.outlet?.name || 'Platform Admin'}`, 'success');
-        }}
-      />
+      {loginModalNode}
       <Toast toasts={toasts} onDismiss={removeToast} />
     </div>
   );

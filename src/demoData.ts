@@ -78,12 +78,15 @@ export const PHOTO_LIBRARY: PhotoLibraryEntry[] = [
 const PHOTO_BY_ITEM_ID = new Map(PHOTO_LIBRARY.map((p) => [p.sourceItemId, p]));
 
 export const initialSettings: RestaurantSettings = {
-  name: 'Counter Bistro',
-  address: '142 Elm Street, Maplewood',
-  phone: '(555) 234-8901',
-  receiptFooter: 'Thank you for dining with us! Please visit again soon.',
-  timezone: 'America/New_York (EST)',
+  name: 'Urban Crave',
+  restaurantName: 'Urban Crave',
+  address: 'The Kitchen · Continental · Italian · Chinese',
+  phone: '+91 98765 43210',
+  receiptHeader: 'URBAN CRAVE — THE KITCHEN',
+  receiptFooter: 'Thank you for dining at Urban Crave! Continental · Italian · Chinese.',
+  timezone: 'Asia/Kolkata (IST)',
   currency: '₹',
+  upiId: 'urbancrave@upi',
   taxRatePercent: 5,
   serviceChargeEnabled: false,
   serviceChargePercent: 10,

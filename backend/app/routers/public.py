@@ -55,7 +55,7 @@ def menu(slug: str, db: Session = Depends(get_db)):
     items = db.scalars(select(MenuItem).where(MenuItem.outlet_id == o.id, MenuItem.available))
     return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone},
             "categories": [row(c, "id", "name", "color") for c in cats],
-            "items": [row(i, "id", "category_id", "name", "is_veg", "variants", "addons") | {"price": float(i.price)}
+            "items": [row(i, "id", "category_id", "name", "is_veg", "variants", "addons", "image_url") | {"price": float(i.price)}
                       for i in items]}
 
 

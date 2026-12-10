@@ -17,6 +17,7 @@ import {
 } from './types';
 import { buildSeed, normalizeDishImageUrl } from './demoData';
 import { formatCents, recalculateOrderTotals } from './lib/totals';
+import { fetchCloudSnapshot, pushCatalog, pushSettings, pushState, pushTables } from './lib/backend';
 
 export { formatCents, recalculateOrderTotals };
 
@@ -310,9 +311,23 @@ export function computeStorageBytesUsed(): number {
 export function useStorage() {
   const initialSeed = useMemo(() => ensureSeeded(), []);
 
-  const [settings, setSettingsState] = useState<RestaurantSettings>(() =>
-    initialSeed ? initialSeed.settings : readJson(STORAGE_KEYS.SETTINGS, buildSeed(new Date()).settings)
-  );
+  const [settings, setSettingsState] = useState<RestaurantSettings>(() => {
+    if (initialSeed) return initialSeed.settings;
+    const loaded = readJson(STORAGE_KEYS.SETTINGS, buildSeed(new Date()).settings);
+    if (loaded.name === 'Counter Bistro' || loaded.name === 'Urban Crave' && !loaded.receiptHeader) {
+      const migrated: RestaurantSettings = {
+        ...loaded,
+        name: loaded.name === 'Counter Bistro' ? 'Urban Crave' : loaded.name,
+        restaurantName: loaded.restaurantName === 'Counter Bistro' || !loaded.restaurantName ? 'Urban Crave' : loaded.restaurantName,
+        address: loaded.address === '142 Elm Street, Maplewood' ? 'The Kitchen · Continental · Italian · Chinese' : loaded.address,
+        receiptHeader: loaded.receiptHeader || 'URBAN CRAVE — THE KITCHEN',
+        upiId: loaded.upiId || 'urbancrave@upi',
+      };
+      writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(migrated));
+      return migrated;
+    }
+    return loaded;
+  });
   const [operators, setOperatorsState] = useState<Operator[]>(() =>
     initialSeed ? initialSeed.operators : readJson(STORAGE_KEYS.OPERATORS, [])
   );
@@ -435,12 +450,14 @@ export function useStorage() {
   const saveSettingsFn = useCallback((newSettings: RestaurantSettings) => {
     setSettingsState(newSettings);
     writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(newSettings));
+    pushSettings(newSettings);
     refreshStorageBytes();
   }, [refreshStorageBytes]);
 
   const saveOperatorsFn = useCallback((newOperators: Operator[]) => {
     setOperatorsState(newOperators);
     writeKey(STORAGE_KEYS.OPERATORS, JSON.stringify(newOperators));
+    pushState('operators', newOperators);
     refreshStorageBytes();
   }, [refreshStorageBytes]);
 
@@ -459,42 +476,48 @@ export function useStorage() {
       const exists = prev.some((m) => m.id === item.id);
       const next = exists ? prev.map((m) => (m.id === item.id ? item : m)) : [...prev, item];
       writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(next));
+      pushCatalog(categories, next, modifierGroups);
       return next;
     });
     refreshStorageBytes();
-  }, [refreshStorageBytes]);
+  }, [categories, modifierGroups, refreshStorageBytes]);
 
   const saveCategoryFn = useCallback((cat: Category) => {
     setCategoriesState((prev) => {
       const exists = prev.some((c) => c.id === cat.id);
       const next = exists ? prev.map((c) => (c.id === cat.id ? cat : c)) : [...prev, cat];
       writeKey(STORAGE_KEYS.CATEGORIES, JSON.stringify(next));
+      pushCatalog(next, menuItems, modifierGroups);
       return next;
     });
     refreshStorageBytes();
-  }, [refreshStorageBytes]);
+  }, [menuItems, modifierGroups, refreshStorageBytes]);
 
   const saveCategoriesBatchFn = useCallback((newCategories: Category[]) => {
     setCategoriesState(newCategories);
     writeKey(STORAGE_KEYS.CATEGORIES, JSON.stringify(newCategories));
+    pushCatalog(newCategories, menuItems, modifierGroups);
     refreshStorageBytes();
-  }, [refreshStorageBytes]);
+  }, [menuItems, modifierGroups, refreshStorageBytes]);
 
   const saveModifierGroupFn = useCallback((group: ModifierGroup) => {
     setModifierGroupsState((prev) => {
       const exists = prev.some((g) => g.id === group.id);
       const next = exists ? prev.map((g) => (g.id === group.id ? group : g)) : [...prev, group];
       writeKey(STORAGE_KEYS.MODIFIER_GROUPS, JSON.stringify(next));
+      pushState('modifierGroups', next);
+      pushCatalog(categories, menuItems, next);
       return next;
     });
     refreshStorageBytes();
-  }, [refreshStorageBytes]);
+  }, [categories, menuItems, refreshStorageBytes]);
 
   const saveTableFn = useCallback((table: RestaurantTable) => {
     setTablesState((prev) => {
       const exists = prev.some((t) => t.id === table.id);
       const next = exists ? prev.map((t) => (t.id === table.id ? table : t)) : [...prev, table];
       writeKey(STORAGE_KEYS.TABLES, JSON.stringify(next));
+      pushTables(next);
       return next;
     });
     refreshStorageBytes();
@@ -503,6 +526,7 @@ export function useStorage() {
   const saveTablesBatchFn = useCallback((newTables: RestaurantTable[]) => {
     setTablesState(newTables);
     writeKey(STORAGE_KEYS.TABLES, JSON.stringify(newTables));
+    pushTables(newTables);
     refreshStorageBytes();
   }, [refreshStorageBytes]);
 
@@ -637,6 +661,7 @@ export function useStorage() {
       setShiftsState((prev) => {
         const next = prev.map((s) => (s.id === currentShift.id ? updatedShift : s));
         writeKey(STORAGE_KEYS.SHIFTS, JSON.stringify(next));
+        pushState('shifts', next);
         return next;
       });
       refreshStorageBytes();
@@ -678,6 +703,7 @@ export function useStorage() {
       setShiftsState((prev) => {
         const next = prev.map((s) => (s.id === currentShift.id ? updatedShift : s));
         writeKey(STORAGE_KEYS.SHIFTS, JSON.stringify(next));
+        pushState('shifts', next);
         return next;
       });
       refreshStorageBytes();
@@ -690,6 +716,7 @@ export function useStorage() {
       const exists = prev.some((c) => c.id === cust.id);
       const next = exists ? prev.map((c) => (c.id === cust.id ? cust : c)) : [...prev, cust];
       writeKey(STORAGE_KEYS.CUSTOMERS, JSON.stringify(next));
+      pushState('customers', next);
       return next;
     });
     refreshStorageBytes();
@@ -700,6 +727,7 @@ export function useStorage() {
       const exists = prev.some((x) => x.id === r.id);
       const next = exists ? prev.map((x) => (x.id === r.id ? r : x)) : [...prev, r];
       writeKey(STORAGE_KEYS.RESERVATIONS, JSON.stringify(next));
+      pushState('reservations', next);
       return next;
     });
     refreshStorageBytes();
@@ -710,6 +738,7 @@ export function useStorage() {
       const exists = prev.some((x) => x.id === w.id);
       const next = exists ? prev.map((x) => (x.id === w.id ? w : x)) : [...prev, w];
       writeKey(STORAGE_KEYS.WAITLIST, JSON.stringify(next));
+      pushState('waitlist', next);
       return next;
     });
     refreshStorageBytes();
@@ -720,6 +749,7 @@ export function useStorage() {
       const exists = prev.some((x) => x.id === rule.id);
       const next = exists ? prev.map((x) => (x.id === rule.id ? rule : x)) : [...prev, rule];
       writeKey(STORAGE_KEYS.DISCOUNT_RULES, JSON.stringify(next));
+      pushState('discountRules', next);
       return next;
     });
     refreshStorageBytes();
@@ -729,6 +759,7 @@ export function useStorage() {
     setDiscountRulesState((prev) => {
       const next = prev.filter((x) => x.id !== id);
       writeKey(STORAGE_KEYS.DISCOUNT_RULES, JSON.stringify(next));
+      pushState('discountRules', next);
       return next;
     });
     refreshStorageBytes();
@@ -807,6 +838,7 @@ export function useStorage() {
         });
 
         writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(nextItems));
+        pushCatalog(categories, nextItems, modifierGroups);
         return nextItems;
       });
 
@@ -814,6 +846,7 @@ export function useStorage() {
         setStockLogState((prevLog) => {
           const nextLog = [...newLogs.reverse(), ...prevLog];
           writeKey(STORAGE_KEYS.STOCK_LOG, JSON.stringify(nextLog));
+          pushState('stockLog', nextLog);
           return nextLog;
         });
       }
@@ -975,5 +1008,59 @@ export function useStorage() {
     unbumpLines: unbumpLinesFn,
     exportCSV: exportCSVFn,
     resetAllData: resetAllDataFn,
+    hydrateFromCloud: useCallback(async () => {
+      const snap = await fetchCloudSnapshot();
+      if (!snap) return;
+      const { settingsRes, stateRes } = snap;
+      if (settingsRes) {
+        const merged: RestaurantSettings = {
+          ...settings,
+          ...(settingsRes.ui_settings || {}),
+          name: settingsRes.name || settings.name,
+          restaurantName: settingsRes.name || settings.restaurantName,
+          address: settingsRes.address ?? settings.address,
+          phone: settingsRes.phone ?? settings.phone,
+          receiptTaxId: settingsRes.gstin ?? settings.receiptTaxId,
+          upiId: settingsRes.upi_id ?? settings.upiId,
+          paperWidth: settingsRes.paper_width ?? settings.paperWidth,
+          taxRatePercent: settingsRes.default_gst_rate ?? settings.taxRatePercent,
+        };
+        setSettingsState(merged);
+        writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+      }
+      if (Array.isArray(stateRes.operators)) {
+        setOperatorsState(stateRes.operators);
+        writeKey(STORAGE_KEYS.OPERATORS, JSON.stringify(stateRes.operators));
+      }
+      if (Array.isArray(stateRes.modifierGroups)) {
+        setModifierGroupsState(stateRes.modifierGroups);
+        writeKey(STORAGE_KEYS.MODIFIER_GROUPS, JSON.stringify(stateRes.modifierGroups));
+      }
+      if (Array.isArray(stateRes.customers)) {
+        setCustomersState(stateRes.customers);
+        writeKey(STORAGE_KEYS.CUSTOMERS, JSON.stringify(stateRes.customers));
+      }
+      if (Array.isArray(stateRes.shifts)) {
+        setShiftsState(stateRes.shifts);
+        writeKey(STORAGE_KEYS.SHIFTS, JSON.stringify(stateRes.shifts));
+      }
+      if (Array.isArray(stateRes.reservations)) {
+        setReservationsState(stateRes.reservations);
+        writeKey(STORAGE_KEYS.RESERVATIONS, JSON.stringify(stateRes.reservations));
+      }
+      if (Array.isArray(stateRes.waitlist)) {
+        setWaitlistState(stateRes.waitlist);
+        writeKey(STORAGE_KEYS.WAITLIST, JSON.stringify(stateRes.waitlist));
+      }
+      if (Array.isArray(stateRes.discountRules)) {
+        setDiscountRulesState(stateRes.discountRules);
+        writeKey(STORAGE_KEYS.DISCOUNT_RULES, JSON.stringify(stateRes.discountRules));
+      }
+      if (Array.isArray(stateRes.stockLog)) {
+        setStockLogState(stateRes.stockLog);
+        writeKey(STORAGE_KEYS.STOCK_LOG, JSON.stringify(stateRes.stockLog));
+      }
+      refreshStorageBytes();
+    }, [settings, refreshStorageBytes]),
   };
 }

@@ -32,17 +32,17 @@ export function VoidDialog({ isOpen, line, onClose, onConfirmVoid }: VoidDialogP
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
       <div 
-        className="bg-[#FFFFFF] rounded-lg border border-[#DEDFD8] w-full max-w-[480px] flex flex-col overflow-hidden"
+        className="bg-[#FFFFFF] rounded-lg border border-[#E3D5BE] w-full max-w-[480px] flex flex-col overflow-hidden"
         style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
       >
-        <div className="px-5 py-4 border-b border-[#DEDFD8] flex items-center justify-between bg-[#F7F6F3]">
+        <div className="px-5 py-4 border-b border-[#E3D5BE] flex items-center justify-between bg-[#FAF6EE]">
           <div className="flex items-center gap-2 text-[#AD3030]">
             <AlertTriangle className="w-5 h-5" />
-            <h3 className="font-semibold text-[16px] text-[#282824]">Void Sent Item</h3>
+            <h3 className="font-semibold text-[16px] text-[#2B1B12]">Void Sent Item</h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-[#63635D] hover:bg-[#DEDFD8]/50"
+            className="p-1.5 rounded-md text-[#6B584C] hover:bg-[#E3D5BE]/50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -58,31 +58,31 @@ export function VoidDialog({ isOpen, line, onClose, onConfirmVoid }: VoidDialogP
             </p>
           </div>
 
-          <div className="p-3 rounded-md border border-[#DEDFD8] bg-[#F7F6F3] flex justify-between items-center text-[14px]">
-            <span className="font-semibold text-[#282824]">
+          <div className="p-3 rounded-md border border-[#E3D5BE] bg-[#FAF6EE] flex justify-between items-center text-[14px]">
+            <span className="font-semibold text-[#2B1B12]">
               {line.quantity}x {line.nameSnapshot}
             </span>
-            <span className="tabular-nums font-bold text-[#63635D]">
+            <span className="tabular-nums font-bold text-[#6B584C]">
               {formatCents(line.lineTotalCents)}
             </span>
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-[13px] font-medium text-[#282824]">
+            <label className="text-[13px] font-medium text-[#2B1B12]">
               Reason for void:
             </label>
             <div className="flex flex-col gap-1.5">
               {commonReasons.map((reason) => (
                 <label
                   key={reason}
-                  className="flex items-center gap-2 p-2 rounded border border-[#DEDFD8] cursor-pointer hover:bg-[#F7F6F3] text-[13px]"
+                  className="flex items-center gap-2 p-2 rounded border border-[#E3D5BE] cursor-pointer hover:bg-[#FAF6EE] text-[13px]"
                 >
                   <input
                     type="radio"
                     name="void-reason"
                     checked={selectedReason === reason}
                     onChange={() => setSelectedReason(reason)}
-                    className="text-[#3D580B] focus:ring-[#3D580B]"
+                    className="text-[#6E1414] focus:ring-[#6E1414]"
                   />
                   <span>{reason}</span>
                 </label>
@@ -91,21 +91,21 @@ export function VoidDialog({ isOpen, line, onClose, onConfirmVoid }: VoidDialogP
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[12px] text-[#63635D]">Or custom reason:</label>
+            <label className="text-[12px] text-[#6B584C]">Or custom reason:</label>
             <input
               type="text"
               value={customReason}
               onChange={(e) => setCustomReason(e.target.value)}
               placeholder="Enter specific explanation..."
-              className="h-[40px] px-3 rounded-md border border-[#DEDFD8] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#3D580B]"
+              className="h-[40px] px-3 rounded-md border border-[#E3D5BE] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]"
             />
           </div>
         </div>
 
-        <div className="px-5 py-3 border-t border-[#DEDFD8] bg-[#F7F6F3] flex items-center justify-end gap-3">
+        <div className="px-5 py-3 border-t border-[#E3D5BE] bg-[#FAF6EE] flex items-center justify-end gap-3">
           <button
             onClick={onClose}
-            className="h-[40px] px-4 rounded-md border border-[#DEDFD8] bg-[#FFFFFF] text-[14px] font-medium text-[#282824] hover:bg-[#F7F6F3]"
+            className="h-[40px] px-4 rounded-md border border-[#E3D5BE] bg-[#FFFFFF] text-[14px] font-medium text-[#2B1B12] hover:bg-[#FAF6EE]"
           >
             Cancel
           </button>

@@ -28,11 +28,11 @@ export function ChartCard({
   const contentId = useId();
 
   return (
-    <section className={`bg-white border border-[#DEDFD8] rounded-[12px] p-5 flex flex-col ${className}`}>
+    <section className={`bg-white border border-[#E3D5BE] rounded-[12px] p-5 flex flex-col ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-sans font-semibold text-[17px] text-[#282824]">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-[#63635D]">{summary}</p>
+          <h2 className="font-sans font-semibold text-[17px] text-[#2B1B12]">{title}</h2>
+          <p className="mt-0.5 text-[13px] text-[#6B584C]">{summary}</p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -43,7 +43,7 @@ export function ChartCard({
               aria-pressed={showTable}
               aria-controls={contentId}
               onClick={() => setShowTable((v) => !v)}
-              className="h-11 px-3 rounded-lg border border-[#DEDFD8] bg-white text-[13px] font-semibold text-[#282824] hover:bg-[#F7F6F3] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+              className="h-11 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             >
               {showTable ? (
                 <>
@@ -63,7 +63,7 @@ export function ChartCard({
 
       <div id={contentId} className="mt-4 flex-1 flex flex-col">
         {isEmpty ? (
-          <div className={`${emptyHeightClass} flex items-center justify-center text-[13px] text-[#63635D]`}>
+          <div className={`${emptyHeightClass} flex items-center justify-center text-[13px] text-[#6B584C]`}>
             No closed checks in this range.
           </div>
         ) : showTable ? (

@@ -37,28 +37,35 @@ export function BackendLoginModal({ isOpen, onClose, onSuccess }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="bg-white rounded-xl border border-[#DEDFD8] w-full max-w-[360px] p-6 space-y-4 shadow-xl">
+      <div className="bg-[#FDFBF7] rounded-xl border border-[#B88635]/60 w-full max-w-[380px] p-6 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Lock className="w-5 h-5 text-[#3D580B]" />
-            <h3 className="text-[17px] font-bold text-[#282824]">Cloud POS Login</h3>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/urban-crave-logo.jpg"
+              alt="Urban Crave"
+              className="w-9 h-9 rounded-full border border-[#B88635] object-cover"
+            />
+            <div>
+              <h3 className="text-[17px] font-bold text-[#2B1B12] leading-tight">Urban Crave Sign In</h3>
+              <p className="text-[11px] text-[#B88635] font-semibold uppercase tracking-wider">The Kitchen POS</p>
+            </div>
           </div>
-          <button onClick={onClose} className="p-1 text-[#63635D] hover:bg-[#F7F6F3] rounded">
+          <button onClick={onClose} className="p-1 text-[#6B584C] hover:bg-[#FAF6EE] rounded">
             <X className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-[12px] text-[#63635D]">
-          Sign in with your outlet username &amp; PIN (e.g. <code>owner / 1234</code> or <code>admin / 123456</code>) to enable cloud sync, WhatsApp orders, and reports.
+        <p className="text-[12px] text-[#6B584C]">
+          Sign in with your outlet username &amp; PIN (e.g. <code>owner / 1234</code>, <code>cashier / 2222</code>, <code>captain / 3333</code>, or <code>admin / 123456</code>) to connect to the backend.
         </p>
         <input
-          className="w-full h-[42px] px-3 rounded border border-[#DEDFD8] text-[14px]"
+          className="w-full h-[42px] px-3 rounded border border-[#E3D5BE] text-[14px]"
           placeholder="Username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoCapitalize="none"
         />
         <input
-          className="w-full h-[42px] px-3 rounded border border-[#DEDFD8] text-[16px] tracking-[0.4em] text-center"
+          className="w-full h-[42px] px-3 rounded border border-[#E3D5BE] text-[16px] tracking-[0.4em] text-center"
           placeholder="PIN"
           type="password"
           inputMode="numeric"
@@ -71,7 +78,7 @@ export function BackendLoginModal({ isOpen, onClose, onSuccess }: Props) {
         <button
           disabled={busy || !username || pin.length < 4}
           onClick={submit}
-          className="w-full h-[44px] rounded-md bg-[#3D580B] text-white font-semibold disabled:opacity-40"
+          className="w-full h-[44px] rounded-md bg-[#6E1414] text-white font-semibold disabled:opacity-40"
         >
           {busy ? 'Signing in…' : 'Sign in'}
         </button>

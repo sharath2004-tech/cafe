@@ -1,0 +1,181 @@
+"""Full-state sync endpoints: settings, catalog (categories/menu), tables, image uploads, and extended POS state."""
+import uuid
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..db import get_db
+from ..models import Category, DiningTable, MenuItem, Outlet, OutletState, Role
+from ..security import Ctx, roles, tenant_ctx
+
+router = APIRouter(tags=["sync"])
+staff = roles(Role.OWNER, Role.CASHIER, Role.CAPTAIN)
+manager = roles(Role.OWNER, Role.CASHIER)
+
+ALLOWED_STATE_KEYS = {
+    "operators", "modifierGroups", "customers", "shifts",
+    "reservations", "waitlist", "discountRules", "stockLog",
+}
+
+
+class SettingsIn(BaseModel):
+    name: str
+    address: str = ""
+    phone: str = ""
+    gstin: str = ""
+    fssai: str = ""
+    upi_id: str = ""
+    paper_width: Literal[58, 80] = 80
+    default_gst_rate: float = Field(5, ge=0, le=28)
+    ui_settings: dict[str, Any] = {}
+
+
+@router.get("/settings")
+def get_settings(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
+    o = db.get(Outlet, ctx.outlet_id)
+    return {
+        "name": o.name, "slug": o.slug, "address": o.address, "phone": o.phone,
+        "gstin": o.gstin, "fssai": o.fssai, "upi_id": o.upi_id,
+        "paper_width": o.paper_width, "default_gst_rate": float(o.default_gst_rate),
+        "ui_settings": o.ui_settings or {},
+    }
+
+
+@router.put("/settings")
+def update_settings(p: SettingsIn, ctx: Ctx = Depends(roles(Role.OWNER)), db: Session = Depends(get_db)):
+    o = db.get(Outlet, ctx.outlet_id)
+    o.name, o.address, o.phone = p.name, p.address, p.phone
+    o.gstin, o.fssai, o.upi_id = p.gstin, p.fssai, p.upi_id
+    o.paper_width, o.default_gst_rate = p.paper_width, p.default_gst_rate
+    o.ui_settings = p.ui_settings
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/upload")
+async def upload_image(file: UploadFile = File(...), ctx: Ctx = Depends(manager)):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+        raise HTTPException(422, "Only .jpg, .png, or .webp images are supported")
+    data = await file.read()
+    if len(data) > 5_000_000:
+        raise HTTPException(413, "Image must be under 5 MB")
+    folder = Path(settings.upload_dir) / str(ctx.outlet_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4()}{ext}"
+    (folder / name).write_bytes(data)
+    return {"url": f"/api/uploads/{ctx.outlet_id}/{name}"}
+
+
+class CatSync(BaseModel):
+    name: str
+    color: str = "#6366f1"
+    sort: int = 0
+
+
+class ItemSync(BaseModel):
+    category_name: str
+    name: str
+    shortcode: str = Field(min_length=1, max_length=10)
+    is_veg: bool = True
+    price: float = Field(ge=0)
+    tax_rate: float | None = None
+    variants: list[dict] = []
+    addons: list[dict] = []
+    image_url: str = ""
+    available: bool = True
+
+
+class CatalogSyncIn(BaseModel):
+    categories: list[CatSync]
+    items: list[ItemSync]
+
+
+@router.put("/menu/sync")
+def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Session = Depends(get_db)):
+    oid = ctx.outlet_id
+    existing_cats = {c.name.lower(): c for c in db.scalars(select(Category).where(Category.outlet_id == oid))}
+    for idx, c in enumerate(p.categories):
+        row = existing_cats.get(c.name.lower())
+        if not row:
+            row = Category(outlet_id=oid, name=c.name, color=c.color, sort=c.sort or idx)
+            db.add(row)
+            db.flush()
+            existing_cats[c.name.lower()] = row
+        else:
+            row.color, row.sort = c.color, c.sort or idx
+
+    existing_items = {m.shortcode: m for m in db.scalars(select(MenuItem).where(MenuItem.outlet_id == oid))}
+    used_codes = set()
+    for idx, it in enumerate(p.items):
+        code = "".join(ch for ch in it.shortcode.upper() if ch.isalnum())[:3].ljust(3, "X")
+        while code in used_codes:
+            code = f"{code[:2]}{idx % 10}"
+        used_codes.add(code)
+        cat = existing_cats.get(it.category_name.lower())
+        if not cat:
+            cat = Category(outlet_id=oid, name=it.category_name or "General")
+            db.add(cat)
+            db.flush()
+            existing_cats[cat.name.lower()] = cat
+        row = existing_items.get(code)
+        if not row:
+            row = MenuItem(outlet_id=oid, category_id=cat.id, shortcode=code, name=it.name, price=it.price)
+            db.add(row)
+        row.category_id, row.name, row.is_veg = cat.id, it.name, it.is_veg
+        row.price, row.tax_rate = it.price, it.tax_rate
+        row.variants, row.addons = it.variants, it.addons
+        row.image_url, row.available = it.image_url, it.available
+    db.commit()
+    return {"ok": True, "items": len(p.items)}
+
+
+class TableSync(BaseModel):
+    label: str
+    section: str = "Main"
+    seats: int = 4
+    x: int = 0
+    y: int = 0
+
+
+@router.put("/tables/sync")
+def sync_tables(tables: list[TableSync], ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
+    oid = ctx.outlet_id
+    existing = {t.label: t for t in db.scalars(select(DiningTable).where(DiningTable.outlet_id == oid))}
+    for t in tables:
+        row = existing.get(t.label)
+        if not row:
+            row = DiningTable(outlet_id=oid, label=t.label)
+            db.add(row)
+        row.section, row.seats, row.x, row.y = t.section, t.seats, t.x, t.y
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/state")
+def get_all_state(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
+    rows = db.scalars(select(OutletState).where(OutletState.outlet_id == ctx.outlet_id))
+    return {r.key: r.data for r in rows}
+
+
+class StateIn(BaseModel):
+    data: Any
+
+
+@router.put("/state/{key}")
+def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
+    if key not in ALLOWED_STATE_KEYS:
+        raise HTTPException(422, f"Unsupported state key: {key}")
+    row = db.scalar(select(OutletState).where(OutletState.outlet_id == ctx.outlet_id, OutletState.key == key))
+    if not row:
+        row = OutletState(outlet_id=ctx.outlet_id, key=key, data=p.data)
+        db.add(row)
+    else:
+        row.data = p.data
+    db.commit()
+    return {"ok": True}

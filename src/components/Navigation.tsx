@@ -27,6 +27,7 @@ import {
 interface NavigationProps {
   activeNav: ActiveNav;
   onSelectNav: (nav: ActiveNav) => void;
+  allowedNavs?: ActiveNav[];
   restaurantName?: string;
   operators: Operator[];
   activeOperator: Operator;
@@ -84,7 +85,8 @@ const NAV_GROUPS: Array<{ title: string; items: NavItemDef[] }> = [
 export function Navigation({
   activeNav,
   onSelectNav,
-  restaurantName = 'Counter Bistro',
+  allowedNavs,
+  restaurantName = 'Urban Crave',
   operators,
   activeOperator,
   onSelectOperator,
@@ -119,24 +121,24 @@ export function Navigation({
       return {
         count: openOrdersCount,
         aria: `${openOrdersCount} open orders`,
-        cls: 'bg-[#3D580B] text-white',
-        dotCls: 'bg-[#3D580B]',
+        cls: 'bg-[#6E1414] text-white',
+        dotCls: 'bg-[#6E1414]',
       };
     }
     if (id === 'kitchen' && activeTicketsCount > 0) {
       return {
         count: activeTicketsCount,
         aria: `${activeTicketsCount} active tickets`,
-        cls: 'bg-[#3D580B] text-white',
-        dotCls: 'bg-[#3D580B]',
+        cls: 'bg-[#6E1414] text-white',
+        dotCls: 'bg-[#6E1414]',
       };
     }
     if (id === 'reservations' && waitlistCount > 0) {
       return {
         count: waitlistCount,
         aria: `${waitlistCount} parties on waitlist`,
-        cls: 'bg-[#3D580B] text-white',
-        dotCls: 'bg-[#3D580B]',
+        cls: 'bg-[#6E1414] text-white',
+        dotCls: 'bg-[#6E1414]',
       };
     }
     if (id === 'inventory' && inventoryAlertCount > 0) {
@@ -151,27 +153,32 @@ export function Navigation({
       return {
         count: null,
         aria: 'Happy hour live',
-        cls: 'bg-[#3D580B]',
-        dotCls: 'bg-[#3D580B]',
+        cls: 'bg-[#6E1414]',
+        dotCls: 'bg-[#6E1414]',
       };
     }
     return null;
   };
 
   const renderNavItems = (isDrawer: boolean) =>
-    NAV_GROUPS.map((group, gIdx) => (
+    NAV_GROUPS.map((group) => ({
+      ...group,
+      items: allowedNavs ? group.items.filter((i) => allowedNavs.includes(i.id)) : group.items,
+    }))
+      .filter((group) => group.items.length > 0)
+      .map((group, gIdx) => (
       <div key={group.title} className={gIdx > 0 ? 'mt-1' : ''}>
         {isDrawer ? (
-          <div className="px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#63635D]">
+          <div className="px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6B584C]">
             {group.title}
           </div>
         ) : (
           <>
-            <div className="hidden lg:block px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#63635D]">
+            <div className="hidden lg:block px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6B584C]">
               {group.title}
             </div>
             {gIdx > 0 && (
-              <div className="hidden md:block lg:hidden w-6 h-px bg-[#DEDFD8] mx-auto my-2" />
+              <div className="hidden md:block lg:hidden w-6 h-px bg-[#E3D5BE] mx-auto my-2" />
             )}
           </>
         )}
@@ -188,19 +195,19 @@ export function Navigation({
                 onClick={() => handleNavClick(item.id)}
                 title={!isDrawer ? item.label : undefined}
                 aria-current={isSelected ? 'page' : undefined}
-                className={`h-[44px] w-full rounded-md flex items-center px-3 gap-3 transition-colors relative text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] ${
+                className={`h-[44px] w-full rounded-md flex items-center px-3 gap-3 transition-colors relative text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${
                   isSelected
-                    ? 'bg-[#EDF3E4] text-[#3D580B] font-semibold'
-                    : 'text-[#282824] hover:bg-[#F7F6F3] font-normal'
+                    ? 'bg-[#FDF4E7] text-[#6E1414] font-semibold'
+                    : 'text-[#2B1B12] hover:bg-[#FAF6EE] font-normal'
                 }`}
               >
                 {isSelected && (
-                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#3D580B] rounded-r" />
+                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#6E1414] rounded-r" />
                 )}
                 <span className="relative shrink-0">
                   <Icon
                     className={`w-5 h-5 ${
-                      isSelected ? 'text-[#3D580B]' : 'text-[#63635D]'
+                      isSelected ? 'text-[#6E1414]' : 'text-[#6B584C]'
                     }`}
                   />
                   {!isDrawer && badge && (
@@ -237,7 +244,7 @@ export function Navigation({
                     aria-label={badge.aria}
                     className={`${
                       isDrawer ? 'inline-block' : 'hidden lg:inline-block'
-                    } ml-auto w-1.5 h-1.5 rounded-full bg-[#3D580B]`}
+                    } ml-auto w-1.5 h-1.5 rounded-full bg-[#6E1414]`}
                   />
                 )}
 
@@ -256,28 +263,35 @@ export function Navigation({
   return (
     <div className="flex-1 flex flex-col w-full h-screen overflow-hidden">
       {/* 56px Top Bar */}
-      <header className="h-[56px] bg-[#FFFFFF] border-b border-[#DEDFD8] px-4 flex items-center justify-between z-20 shrink-0 select-none no-print">
+      <header className="h-[56px] bg-[#FFFFFF] border-b border-[#E3D5BE] px-4 flex items-center justify-between z-20 shrink-0 select-none no-print">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="md:hidden w-11 h-11 -ml-2 rounded-lg text-[#282824] hover:bg-[#F7F6F3] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+            className="md:hidden w-11 h-11 -ml-2 rounded-lg text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             aria-label="Open navigation menu"
           >
-            <HamburgerIcon className="w-5 h-5 text-[#282824]" />
+            <HamburgerIcon className="w-5 h-5 text-[#2B1B12]" />
           </button>
 
           <a
             href="#/"
             aria-label={`${restaurantName}, back to the overview`}
-            className="flex flex-col rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+            className="flex items-center gap-2.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
-            <span className="font-semibold text-[17px] leading-tight text-[#282824] tracking-tight font-serif">
-              {restaurantName}
-            </span>
-            <span className="text-[11px] leading-none text-[#63635D]">
-              Neighborhood Table & Takeaway
-            </span>
+            <img
+              src="/urban-crave-logo.jpg"
+              alt={restaurantName}
+              className="w-9 h-9 rounded-full border-2 border-[#B88635] object-cover shrink-0 shadow-sm"
+            />
+            <div className="flex flex-col">
+              <span className="font-bold text-[17px] leading-tight text-[#2B1B12] tracking-tight font-serif">
+                {restaurantName}
+              </span>
+              <span className="text-[11px] leading-none text-[#B88635] font-semibold tracking-wide uppercase">
+                The Kitchen · Continental · Italian · Chinese
+              </span>
+            </div>
           </a>
         </div>
 
@@ -286,13 +300,13 @@ export function Navigation({
             <button
               type="button"
               onClick={onOpenCloudLogin}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F7F6F3] border border-[#DEDFD8] text-[12px] font-medium text-[#282824] hover:bg-[#EAE8E1]"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[12px] font-medium text-[#2B1B12] hover:bg-[#EAE8E1]"
             >
-              <Cloud className="w-3.5 h-3.5 text-[#3D580B]" />
+              <Cloud className="w-3.5 h-3.5 text-[#6E1414]" />
               <span>{cloudLabel || 'Cloud Login'}</span>
             </button>
           )}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F7F6F3] border border-[#DEDFD8] text-[12px]">
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[12px]">
             <span
               className={`w-2 h-2 rounded-full ${
                 currentShift && currentShift.status === 'open'
@@ -300,12 +314,12 @@ export function Navigation({
                   : 'bg-[#AD3030]'
               }`}
             />
-            <span className="font-medium text-[#282824]">
+            <span className="font-medium text-[#2B1B12]">
               {currentShift && currentShift.status === 'open' ? 'Shift Open' : 'Shift Closed'}
             </span>
           </div>
 
-          <div className="hidden lg:flex items-center gap-2 text-[12px] text-[#63635D] tabular-nums">
+          <div className="hidden lg:flex items-center gap-2 text-[12px] text-[#6B584C] tabular-nums">
             <span>{formatClock(now)}</span>
             <span>·</span>
             <span>{currentDateFormatted}</span>
@@ -316,15 +330,15 @@ export function Navigation({
             <button
               type="button"
               onClick={() => setOperatorDropdownOpen(!operatorDropdownOpen)}
-              className="h-[44px] px-2.5 rounded-md bg-[#F7F6F3] border border-[#DEDFD8] text-[#282824] text-[13px] font-medium flex items-center gap-2 hover:bg-[#ecebe6] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+              className="h-[44px] px-2.5 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[#2B1B12] text-[13px] font-medium flex items-center gap-2 hover:bg-[#ecebe6] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
               aria-expanded={operatorDropdownOpen}
               aria-haspopup="true"
             >
-              <span className="w-6 h-6 rounded-full bg-[#3D580B] text-white text-[11px] font-bold flex items-center justify-center">
+              <span className="w-6 h-6 rounded-full bg-[#6E1414] text-white text-[11px] font-bold flex items-center justify-center">
                 {activeOperator.initials}
               </span>
               <span className="hidden sm:inline">{activeOperator.name}</span>
-              <ChevronDown className="w-4 h-4 text-[#63635D]" />
+              <ChevronDown className="w-4 h-4 text-[#6B584C]" />
             </button>
 
             {operatorDropdownOpen && (
@@ -334,10 +348,10 @@ export function Navigation({
                   onClick={() => setOperatorDropdownOpen(false)}
                 />
                 <div
-                  className="absolute right-0 mt-1.5 w-52 bg-white rounded-lg border border-[#DEDFD8] py-1 z-40"
+                  className="absolute right-0 mt-1.5 w-52 bg-white rounded-lg border border-[#E3D5BE] py-1 z-40"
                   style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
                 >
-                  <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#63635D] border-b border-[#DEDFD8]">
+                  <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C] border-b border-[#E3D5BE]">
                     Switch Operator
                   </div>
                   {operators
@@ -350,18 +364,18 @@ export function Navigation({
                           onSelectOperator(op.id);
                           setOperatorDropdownOpen(false);
                         }}
-                        className={`w-full min-h-[44px] px-3 py-2 text-left text-[13px] flex items-center gap-2.5 hover:bg-[#F7F6F3] ${
+                        className={`w-full min-h-[44px] px-3 py-2 text-left text-[13px] flex items-center gap-2.5 hover:bg-[#FAF6EE] ${
                           op.id === activeOperator.id
-                            ? 'bg-[#EDF3E4]/60 text-[#3D580B] font-semibold'
-                            : 'text-[#282824]'
+                            ? 'bg-[#FDF4E7]/60 text-[#6E1414] font-semibold'
+                            : 'text-[#2B1B12]'
                         }`}
                       >
-                        <span className="w-6 h-6 rounded-full bg-[#282824] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                        <span className="w-6 h-6 rounded-full bg-[#2B1B12] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                           {op.initials}
                         </span>
                         <div className="min-w-0">
                           <div className="truncate">{op.name}</div>
-                          <div className="text-[11px] text-[#63635D] capitalize">{op.role}</div>
+                          <div className="text-[11px] text-[#6B584C] capitalize">{op.role}</div>
                         </div>
                       </button>
                     ))}
@@ -374,14 +388,14 @@ export function Navigation({
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Desktop & Tablet Sidebar */}
-        <aside className="hidden md:flex flex-col md:w-[72px] lg:w-[200px] bg-[#FFFFFF] border-r border-[#DEDFD8] py-2 px-2 shrink-0 overflow-y-auto no-print">
+        <aside className="hidden md:flex flex-col md:w-[72px] lg:w-[200px] bg-[#FFFFFF] border-r border-[#E3D5BE] py-2 px-2 shrink-0 overflow-y-auto no-print">
           <nav className="flex-1 flex flex-col" aria-label="Main navigation">
             {renderNavItems(false)}
           </nav>
         </aside>
 
         {/* Main View Container */}
-        <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#F7F6F3]">
+        <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#FAF6EE]">
           {children}
         </main>
       </div>
@@ -397,14 +411,21 @@ export function Navigation({
             className="relative w-[260px] bg-[#FFFFFF] h-full flex flex-col z-50 p-3 overflow-y-auto"
             style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
           >
-            <div className="flex items-center justify-between pb-3 mb-1 border-b border-[#DEDFD8]">
-              <span className="font-semibold text-[18px] text-[#282824] font-serif">
-                {restaurantName}
-              </span>
+            <div className="flex items-center justify-between pb-3 mb-1 border-b border-[#E3D5BE]">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/urban-crave-logo.jpg"
+                  alt={restaurantName}
+                  className="w-8 h-8 rounded-full border-2 border-[#B88635] object-cover shrink-0"
+                />
+                <span className="font-semibold text-[18px] text-[#2B1B12] font-serif">
+                  {restaurantName}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
-                className="w-11 h-11 rounded-lg text-[#63635D] hover:bg-[#F7F6F3] flex items-center justify-center"
+                className="w-11 h-11 rounded-lg text-[#6B584C] hover:bg-[#FAF6EE] flex items-center justify-center"
                 aria-label="Close navigation"
               >
                 <X className="w-5 h-5" />

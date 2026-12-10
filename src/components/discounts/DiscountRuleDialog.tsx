@@ -203,15 +203,15 @@ export function DiscountRuleDialog({
 
   return (
     <Modal open={open} onClose={onClose} titleId="rule-dialog-title" maxWidthClass="max-w-[540px]">
-      <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-        <h2 id="rule-dialog-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+      <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+        <h2 id="rule-dialog-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
           {editing ? 'Edit discount rule' : 'New discount rule'}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close rule dialog"
-          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3]"
+          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
         >
           <X className="w-5 h-5" />
         </button>
@@ -220,7 +220,7 @@ export function DiscountRuleDialog({
       <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
         {/* Type segmented */}
         <div>
-          <span className="block text-[13px] font-semibold text-[#282824] mb-1">Type</span>
+          <span className="block text-[13px] font-semibold text-[#2B1B12] mb-1">Type</span>
           <div className="grid grid-cols-3 gap-1.5">
             {(
               [
@@ -239,8 +239,8 @@ export function DiscountRuleDialog({
                 }}
                 className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                   trigger === t.id
-                    ? 'bg-[#282824] border-[#282824] text-white'
-                    : 'bg-white border-[#DEDFD8] text-[#282824] hover:bg-[#F7F6F3]'
+                    ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                    : 'bg-white border-[#E3D5BE] text-[#2B1B12] hover:bg-[#FAF6EE]'
                 }`}
               >
                 {t.label}
@@ -251,7 +251,7 @@ export function DiscountRuleDialog({
 
         {/* Name & Description */}
         <div>
-          <label htmlFor="rule-field-name" className="block text-[13px] font-semibold text-[#282824] mb-1">
+          <label htmlFor="rule-field-name" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
             Name
           </label>
           <input
@@ -264,7 +264,7 @@ export function DiscountRuleDialog({
               setErrors((er) => ({ ...er, name: '' }));
             }}
             aria-describedby={errors.name ? 'err-rule-name' : undefined}
-            className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px]"
+            className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px]"
           />
           {errors.name && (
             <p id="err-rule-name" className="mt-1 text-[12px] text-[#AD3030]">
@@ -274,7 +274,7 @@ export function DiscountRuleDialog({
         </div>
 
         <div>
-          <label htmlFor="rule-desc" className="block text-[13px] font-semibold text-[#282824] mb-1">
+          <label htmlFor="rule-desc" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
             Description (optional)
           </label>
           <input
@@ -283,14 +283,14 @@ export function DiscountRuleDialog({
             maxLength={120}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px]"
+            className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px]"
           />
         </div>
 
         {/* Amount */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <span className="block text-[13px] font-semibold text-[#282824] mb-1">Discount kind</span>
+            <span className="block text-[13px] font-semibold text-[#2B1B12] mb-1">Discount kind</span>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -298,8 +298,8 @@ export function DiscountRuleDialog({
                 onClick={() => setKind('percent')}
                 className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                   kind === 'percent'
-                    ? 'bg-[#282824] border-[#282824] text-white'
-                    : 'bg-white border-[#DEDFD8] text-[#282824]'
+                    ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                    : 'bg-white border-[#E3D5BE] text-[#2B1B12]'
                 }`}
               >
                 Percent
@@ -310,8 +310,8 @@ export function DiscountRuleDialog({
                 onClick={() => setKind('amount')}
                 className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                   kind === 'amount'
-                    ? 'bg-[#282824] border-[#282824] text-white'
-                    : 'bg-white border-[#DEDFD8] text-[#282824]'
+                    ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                    : 'bg-white border-[#E3D5BE] text-[#2B1B12]'
                 }`}
               >
                 Fixed $
@@ -320,7 +320,7 @@ export function DiscountRuleDialog({
           </div>
 
           <div>
-            <label htmlFor="rule-field-value" className="block text-[13px] font-semibold text-[#282824] mb-1">
+            <label htmlFor="rule-field-value" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
               {kind === 'percent' ? 'Percent (1–100)' : 'Dollars ($0.50–$500)'}
             </label>
             <input
@@ -333,7 +333,7 @@ export function DiscountRuleDialog({
                 setErrors((er) => ({ ...er, value: '' }));
               }}
               aria-describedby={errors.value ? 'err-rule-value' : undefined}
-              className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px] tabular-nums"
+              className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px] tabular-nums"
             />
             {errors.value && (
               <p id="err-rule-value" className="mt-1 text-[12px] text-[#AD3030]">
@@ -347,7 +347,7 @@ export function DiscountRuleDialog({
         {trigger === 'scheduled' && (
           <>
             <div>
-              <span className="block text-[13px] font-semibold text-[#282824] mb-1">Applies to</span>
+              <span className="block text-[13px] font-semibold text-[#2B1B12] mb-1">Applies to</span>
               <div className="grid grid-cols-2 gap-1.5 mb-2">
                 <button
                   type="button"
@@ -355,8 +355,8 @@ export function DiscountRuleDialog({
                   onClick={() => setScope('category')}
                   className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                     scope === 'category'
-                      ? 'bg-[#282824] border-[#282824] text-white'
-                      : 'bg-white border-[#DEDFD8] text-[#282824]'
+                      ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                      : 'bg-white border-[#E3D5BE] text-[#2B1B12]'
                   }`}
                 >
                   Categories
@@ -367,8 +367,8 @@ export function DiscountRuleDialog({
                   onClick={() => setScope('item')}
                   className={`h-11 rounded-[6px] border text-[13px] font-semibold ${
                     scope === 'item'
-                      ? 'bg-[#282824] border-[#282824] text-white'
-                      : 'bg-white border-[#DEDFD8] text-[#282824]'
+                      ? 'bg-[#2B1B12] border-[#2B1B12] text-white'
+                      : 'bg-white border-[#E3D5BE] text-[#2B1B12]'
                   }`}
                 >
                   Items
@@ -376,13 +376,13 @@ export function DiscountRuleDialog({
               </div>
 
               {scope === 'category' ? (
-                <div className="border border-[#DEDFD8] rounded-lg divide-y divide-[#DEDFD8]">
+                <div className="border border-[#E3D5BE] rounded-lg divide-y divide-[#E3D5BE]">
                   {categories.map((c) => {
                     const checked = categoryIds.includes(c.id);
                     return (
                       <label
                         key={c.id}
-                        className="min-h-[44px] px-3 flex items-center gap-2.5 text-[14px] cursor-pointer hover:bg-[#F7F6F3]"
+                        className="min-h-[44px] px-3 flex items-center gap-2.5 text-[14px] cursor-pointer hover:bg-[#FAF6EE]"
                       >
                         <input
                           type="checkbox"
@@ -392,7 +392,7 @@ export function DiscountRuleDialog({
                               checked ? prev.filter((x) => x !== c.id) : [...prev, c.id]
                             )
                           }
-                          className="w-4 h-4 accent-[#3D580B]"
+                          className="w-4 h-4 accent-[#6E1414]"
                         />
                         <span>{c.name}</span>
                       </label>
@@ -400,24 +400,24 @@ export function DiscountRuleDialog({
                   })}
                 </div>
               ) : (
-                <div className="border border-[#DEDFD8] rounded-lg overflow-hidden">
-                  <div className="p-2 border-b border-[#DEDFD8] relative">
-                    <Search className="w-4 h-4 text-[#63635D] absolute left-4 top-1/2 -translate-y-1/2" />
+                <div className="border border-[#E3D5BE] rounded-lg overflow-hidden">
+                  <div className="p-2 border-b border-[#E3D5BE] relative">
+                    <Search className="w-4 h-4 text-[#6B584C] absolute left-4 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={itemSearch}
                       onChange={(e) => setItemSearch(e.target.value)}
                       placeholder="Filter items..."
-                      className="w-full h-10 pl-8 pr-3 rounded-[6px] border border-[#DEDFD8] text-[13px]"
+                      className="w-full h-10 pl-8 pr-3 rounded-[6px] border border-[#E3D5BE] text-[13px]"
                     />
                   </div>
-                  <div className="max-h-44 overflow-y-auto divide-y divide-[#DEDFD8]">
+                  <div className="max-h-44 overflow-y-auto divide-y divide-[#E3D5BE]">
                     {filteredMenu.map((m) => {
                       const checked = itemIds.includes(m.id);
                       return (
                         <label
                           key={m.id}
-                          className="min-h-[44px] px-3 flex items-center gap-2.5 text-[13px] cursor-pointer hover:bg-[#F7F6F3]"
+                          className="min-h-[44px] px-3 flex items-center gap-2.5 text-[13px] cursor-pointer hover:bg-[#FAF6EE]"
                         >
                           <input
                             type="checkbox"
@@ -427,7 +427,7 @@ export function DiscountRuleDialog({
                                 checked ? prev.filter((x) => x !== m.id) : [...prev, m.id]
                               )
                             }
-                            className="w-4 h-4 accent-[#3D580B]"
+                            className="w-4 h-4 accent-[#6E1414]"
                           />
                           <span>{m.name}</span>
                         </label>
@@ -443,26 +443,26 @@ export function DiscountRuleDialog({
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[13px] font-semibold text-[#282824]">Days</span>
+                <span className="text-[13px] font-semibold text-[#2B1B12]">Days</span>
                 <div className="flex gap-1.5 text-[12px]">
                   <button
                     type="button"
                     onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}
-                    className="px-2 py-1 rounded hover:bg-[#F7F6F3] text-[#3D580B] font-semibold"
+                    className="px-2 py-1 rounded hover:bg-[#FAF6EE] text-[#6E1414] font-semibold"
                   >
                     Every day
                   </button>
                   <button
                     type="button"
                     onClick={() => setDays([1, 2, 3, 4, 5])}
-                    className="px-2 py-1 rounded hover:bg-[#F7F6F3] text-[#3D580B] font-semibold"
+                    className="px-2 py-1 rounded hover:bg-[#FAF6EE] text-[#6E1414] font-semibold"
                   >
                     Weekdays
                   </button>
                   <button
                     type="button"
                     onClick={() => setDays([0, 6])}
-                    className="px-2 py-1 rounded hover:bg-[#F7F6F3] text-[#3D580B] font-semibold"
+                    className="px-2 py-1 rounded hover:bg-[#FAF6EE] text-[#6E1414] font-semibold"
                   >
                     Weekends
                   </button>
@@ -479,8 +479,8 @@ export function DiscountRuleDialog({
                       onClick={() => toggleDay(dIdx)}
                       className={`h-11 rounded-[6px] border text-[12px] font-semibold ${
                         activeDay
-                          ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                          : 'bg-white border-[#DEDFD8] text-[#63635D]'
+                          ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]'
+                          : 'bg-white border-[#E3D5BE] text-[#6B584C]'
                       }`}
                     >
                       {lbl}
@@ -492,14 +492,14 @@ export function DiscountRuleDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="rule-start" className="block text-[13px] font-semibold text-[#282824] mb-1">
+                <label htmlFor="rule-start" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                   Start time
                 </label>
                 <select
                   id="rule-start"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px]"
+                  className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px]"
                 >
                   {TIME_OPTIONS.map((t) => (
                     <option key={t} value={t}>
@@ -509,7 +509,7 @@ export function DiscountRuleDialog({
                 </select>
               </div>
               <div>
-                <label htmlFor="rule-field-endTime" className="block text-[13px] font-semibold text-[#282824] mb-1">
+                <label htmlFor="rule-field-endTime" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                   End time
                 </label>
                 <select
@@ -520,7 +520,7 @@ export function DiscountRuleDialog({
                     setErrors((er) => ({ ...er, endTime: '' }));
                   }}
                   aria-describedby={errors.endTime ? 'err-rule-end' : undefined}
-                  className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] bg-white text-[14px]"
+                  className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] bg-white text-[14px]"
                 >
                   {TIME_OPTIONS.map((t) => (
                     <option key={t} value={t}>
@@ -541,14 +541,14 @@ export function DiscountRuleDialog({
         {/* Staff discount */}
         {trigger === 'manual' && (
           <div className="flex items-center justify-between py-2">
-            <span className="text-[14px] font-medium text-[#282824]">Needs manager PIN</span>
+            <span className="text-[14px] font-medium text-[#2B1B12]">Needs manager PIN</span>
             <button
               type="button"
               role="switch"
               aria-checked={requiresManager}
               onClick={() => setRequiresManager((v) => !v)}
               className={`w-12 h-7 rounded-full transition-colors p-0.5 ${
-                requiresManager ? 'bg-[#3D580B]' : 'bg-[#DEDFD8]'
+                requiresManager ? 'bg-[#6E1414]' : 'bg-[#E3D5BE]'
               }`}
             >
               <span
@@ -564,7 +564,7 @@ export function DiscountRuleDialog({
         {trigger === 'coupon' && (
           <>
             <div>
-              <label htmlFor="rule-field-couponCode" className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <label htmlFor="rule-field-couponCode" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Code
               </label>
               <input
@@ -578,7 +578,7 @@ export function DiscountRuleDialog({
                 }}
                 placeholder="e.g. SUMMER15"
                 aria-describedby={errors.couponCode ? 'err-rule-code' : undefined}
-                className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] font-semibold tracking-[0.06em] uppercase text-[14px]"
+                className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] font-semibold tracking-[0.06em] uppercase text-[14px]"
               />
               {errors.couponCode && (
                 <p id="err-rule-code" className="mt-1 text-[12px] text-[#AD3030]">
@@ -589,7 +589,7 @@ export function DiscountRuleDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="rule-min" className="block text-[13px] font-semibold text-[#282824] mb-1">
+                <label htmlFor="rule-min" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                   Minimum check ($, optional)
                 </label>
                 <input
@@ -600,11 +600,11 @@ export function DiscountRuleDialog({
                   value={minDollars}
                   onChange={(e) => setMinDollars(e.target.value)}
                   placeholder="0"
-                  className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px] tabular-nums"
+                  className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px] tabular-nums"
                 />
               </div>
               <div>
-                <label htmlFor="rule-exp" className="block text-[13px] font-semibold text-[#282824] mb-1">
+                <label htmlFor="rule-exp" className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                   Expires on (optional)
                 </label>
                 <input
@@ -612,13 +612,13 @@ export function DiscountRuleDialog({
                   type="date"
                   value={expiresOn}
                   onChange={(e) => setExpiresOn(e.target.value)}
-                  className="w-full h-11 px-3 rounded-[6px] border border-[#DEDFD8] text-[14px]"
+                  className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px]"
                 />
               </div>
             </div>
 
             <div>
-              <span className="block text-[13px] font-semibold text-[#282824] mb-1">
+              <span className="block text-[13px] font-semibold text-[#2B1B12] mb-1">
                 Valid days (leave empty for every day)
               </span>
               <div className="grid grid-cols-7 gap-1">
@@ -632,8 +632,8 @@ export function DiscountRuleDialog({
                       onClick={() => toggleDay(dIdx)}
                       className={`h-11 rounded-[6px] border text-[12px] font-semibold ${
                         activeDay
-                          ? 'bg-[#EDF3E4] border-[#3D580B] text-[#3D580B]'
-                          : 'bg-white border-[#DEDFD8] text-[#63635D]'
+                          ? 'bg-[#FDF4E7] border-[#6E1414] text-[#6E1414]'
+                          : 'bg-white border-[#E3D5BE] text-[#6B584C]'
                       }`}
                     >
                       {lbl}
@@ -647,14 +647,14 @@ export function DiscountRuleDialog({
 
         {/* Active switch */}
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[14px] font-medium text-[#282824]">Active</span>
+          <span className="text-[14px] font-medium text-[#2B1B12]">Active</span>
           <button
             type="button"
             role="switch"
             aria-checked={active}
             onClick={() => setActive((v) => !v)}
             className={`w-12 h-7 rounded-full transition-colors p-0.5 ${
-              active ? 'bg-[#3D580B]' : 'bg-[#DEDFD8]'
+              active ? 'bg-[#6E1414]' : 'bg-[#E3D5BE]'
             }`}
           >
             <span
@@ -669,13 +669,13 @@ export function DiscountRuleDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[14px] font-semibold"
+            className="h-11 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="h-11 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609]"
+            className="h-11 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E]"
           >
             Save rule
           </button>

@@ -52,15 +52,15 @@ export function SeatPartyDialog({
 
   return (
     <Modal open={open} onClose={onClose} titleId="seat-party-title" maxWidthClass="max-w-[540px]">
-      <div className="p-4 border-b border-[#DEDFD8] flex items-center justify-between">
-        <h2 id="seat-party-title" className="font-serif font-semibold text-[20px] text-[#282824]">
+      <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+        <h2 id="seat-party-title" className="font-serif font-semibold text-[20px] text-[#2B1B12]">
           Seat {guestName || 'walk-in'}, party of {partySize}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close seat party dialog"
-          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#63635D] hover:bg-[#F7F6F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B]"
+          className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
         >
           <X className="w-5 h-5" />
         </button>
@@ -69,14 +69,14 @@ export function SeatPartyDialog({
       <div className="p-5 overflow-y-auto space-y-4">
         {allowPartyEdit && (
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-[#282824]">Party size</span>
-            <div className="inline-flex items-center border border-[#DEDFD8] rounded-[6px]">
+            <span className="text-[13px] font-semibold text-[#2B1B12]">Party size</span>
+            <div className="inline-flex items-center border border-[#E3D5BE] rounded-[6px]">
               <button
                 type="button"
                 aria-label="Decrease party size"
                 disabled={partySize <= 1}
                 onClick={() => setPartySize((p) => Math.max(1, p - 1))}
-                className="w-11 h-11 flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-40"
+                className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40"
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -86,7 +86,7 @@ export function SeatPartyDialog({
                 aria-label="Increase party size"
                 disabled={partySize >= 12}
                 onClick={() => setPartySize((p) => Math.min(12, p + 1))}
-                className="w-11 h-11 flex items-center justify-center text-[#282824] hover:bg-[#F7F6F3] disabled:opacity-40"
+                className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -122,27 +122,27 @@ export function SeatPartyDialog({
                 disabled={disabled}
                 aria-pressed={selected}
                 onClick={() => setSelectedTableNum(t.number)}
-                className={`h-[72px] px-3 py-2 rounded-[10px] border text-left flex flex-col justify-between transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] ${
+                className={`h-[72px] px-3 py-2 rounded-[10px] border text-left flex flex-col justify-between transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${
                   disabled
-                    ? 'bg-[#F7F6F3] border-[#DEDFD8] opacity-55 cursor-not-allowed'
+                    ? 'bg-[#FAF6EE] border-[#E3D5BE] opacity-55 cursor-not-allowed'
                     : selected
-                    ? 'bg-[#EDF3E4] border-[#3D580B] ring-1 ring-[#3D580B]'
-                    : 'bg-white border-[#DEDFD8] hover:border-[#3D580B]'
+                    ? 'bg-[#FDF4E7] border-[#6E1414] ring-1 ring-[#6E1414]'
+                    : 'bg-white border-[#E3D5BE] hover:border-[#6E1414]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-sans font-bold text-[15px] text-[#282824]">
+                  <span className="font-sans font-bold text-[15px] text-[#2B1B12]">
                     T{t.number}
                   </span>
                   <span
                     className={`text-[11px] font-semibold ${
-                      disabled ? 'text-[#63635D]' : 'text-[#256044]'
+                      disabled ? 'text-[#6B584C]' : 'text-[#256044]'
                     }`}
                   >
                     {reason}
                   </span>
                 </div>
-                <span className="text-[11px] text-[#63635D]">
+                <span className="text-[11px] text-[#6B584C]">
                   {t.capacity}-top · {t.area}
                 </span>
               </button>
@@ -151,11 +151,11 @@ export function SeatPartyDialog({
         </div>
       </div>
 
-      <div className="p-4 border-t border-[#DEDFD8] flex items-center justify-end gap-2">
+      <div className="p-4 border-t border-[#E3D5BE] flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
-          className="h-12 px-4 rounded-lg border border-[#DEDFD8] bg-white text-[14px] font-semibold text-[#282824] hover:bg-[#F7F6F3]"
+          className="h-12 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
         >
           Cancel
         </button>
@@ -163,7 +163,7 @@ export function SeatPartyDialog({
           type="button"
           disabled={selectedTableNum === null}
           onClick={() => selectedTableNum !== null && onConfirm(selectedTableNum, partySize)}
-          className="h-12 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold hover:bg-[#314609] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3D580B] focus-visible:ring-offset-2"
+          className="h-12 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
         >
           Seat and open check
         </button>

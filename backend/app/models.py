@@ -71,6 +71,7 @@ class Outlet(Base):
     subscription_status: Mapped[SubStatus] = mapped_column(Enum(SubStatus), default=SubStatus.TRIAL)
     subscription_expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     razorpay_subscription_id: Mapped[str] = mapped_column(String(80), default="")
+    ui_settings: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -109,6 +110,7 @@ class MenuItem(Base):
     tax_rate: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)  # None => outlet default
     variants: Mapped[list] = mapped_column(JSON, default=list)  # [{name, price}]
     addons: Mapped[list] = mapped_column(JSON, default=list)    # [{name, price}]
+    image_url: Mapped[str] = mapped_column(String(500), default="")
     available: Mapped[bool] = mapped_column(Boolean, default=True)
     __table_args__ = (UniqueConstraint("outlet_id", "shortcode"),)
 
@@ -219,3 +221,13 @@ class DayClosing(Base):
     closed_by: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (UniqueConstraint("outlet_id", "business_date"),)
+
+
+class OutletState(Base):
+    __tablename__ = "outlet_states"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    key: Mapped[str] = mapped_column(String(40))
+    data: Mapped[dict | list] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    __table_args__ = (UniqueConstraint("outlet_id", "key"),)

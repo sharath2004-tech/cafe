@@ -1,5 +1,5 @@
-/** Backend API client, JWT session, WebSocket URL, and offline-first 10s order sync queue. */
-import type { Order, RestaurantSettings } from '../types';
+/** Backend API client, JWT session, WebSocket URL, and offline-first 10s order + state sync. */
+import type { Category, MenuItem, ModifierGroup, Order, RestaurantSettings, RestaurantTable } from '../types';
 
 export interface BackendOutlet {
   id: string;
@@ -164,4 +164,163 @@ export function startAutoSync(getSettings: () => RestaurantSettings, ms = 10_000
     window.clearInterval(id);
     window.removeEventListener('online', run);
   };
+}
+
+export async function uploadImage(file: File): Promise<string> {
+  const s = getSession();
+  if (!s?.outlet) throw new Error('Sign in to Cloud POS to upload images');
+  const form = new FormData();
+  form.set('file', file);
+  const r = await fetch(`${BASE}/upload`, {
+    method: 'POST',
+    body: form,
+    headers: { Authorization: `Bearer ${s.token}` },
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(typeof e.detail === 'string' ? e.detail : 'Image upload failed');
+  }
+  const data = await r.json();
+  return data.url as string;
+}
+
+export function pushSettings(s: RestaurantSettings) {
+  if (!getSession()?.outlet) return;
+  const { name, address, phone, receiptTaxId, upiId, paperWidth, taxRatePercent, ...ui_settings } = s;
+  api('/settings', {
+    method: 'PUT',
+    json: {
+      name: s.restaurantName || name,
+      address: address || '',
+      phone: phone || '',
+      gstin: receiptTaxId || '',
+      fssai: '',
+      upi_id: upiId || '',
+      paper_width: paperWidth ?? 80,
+      default_gst_rate: taxRatePercent ?? 5,
+      ui_settings,
+    },
+  }).catch(() => undefined);
+}
+
+export function pushCatalog(categories: Category[], menuItems: MenuItem[], modifierGroups: ModifierGroup[]) {
+  if (!getSession()?.outlet) return;
+  const catMap = new Map(categories.map((c) => [c.id, c.name]));
+  const grpMap = new Map(modifierGroups.map((g) => [g.id, g]));
+  api('/menu/sync', {
+    method: 'PUT',
+    json: {
+      categories: categories.map((c, idx) => ({ name: c.name, color: '#3D580B', sort: c.sortOrder ?? idx })),
+      items: menuItems
+        .filter((m) => !m.archived)
+        .map((m) => {
+          const singleGrp = m.modifierGroupIds.map((id) => grpMap.get(id)).find((g) => g?.selectionType === 'single');
+          const multiGrps = m.modifierGroupIds.map((id) => grpMap.get(id)).filter((g) => g && g.selectionType === 'multiple');
+          return {
+            category_name: catMap.get(m.category) || m.category || 'General',
+            name: m.name,
+            shortcode: m.code || m.name.slice(0, 3).toUpperCase(),
+            is_veg: m.isVeg ?? true,
+            price: m.priceCents / 100,
+            tax_rate: m.taxCategory === 'exempt' ? 0 : m.taxRatePercent ?? null,
+            variants: singleGrp
+              ? singleGrp.options.map((o) => ({ name: o.name, price: (m.priceCents + o.priceDeltaCents) / 100 }))
+              : [],
+            addons: multiGrps.flatMap((g) =>
+              g!.options.map((o) => ({ name: o.name, price: o.priceDeltaCents / 100 }))
+            ),
+            image_url: m.image || '',
+            available: m.available,
+          };
+        }),
+    },
+  }).catch(() => undefined);
+}
+
+export function pushTables(tables: RestaurantTable[]) {
+  if (!getSession()?.outlet) return;
+  api('/tables/sync', {
+    method: 'PUT',
+    json: tables.map((t) => ({
+      label: String(t.number),
+      section: t.area || 'Main',
+      seats: t.capacity || 4,
+      x: 0,
+      y: 0,
+    })),
+  }).catch(() => undefined);
+}
+
+export function pushState(key: string, data: unknown) {
+  if (!getSession()?.outlet) return;
+  api(`/state/${key}`, { method: 'PUT', json: { data } }).catch(() => undefined);
+}
+
+export async function fetchCloudSnapshot() {
+  if (!getSession()?.outlet) return null;
+  const [settingsRes, stateRes] = await Promise.all([
+    api('/settings').catch(() => null),
+    api('/state').catch(() => ({})),
+  ]);
+  return { settingsRes, stateRes: stateRes || {} };
+}
+
+export interface BackendCategory {
+  id: string;
+  name: string;
+  color: string;
+  sort: number;
+}
+
+export interface BackendMenuItem {
+  id: string;
+  category_id: string;
+  name: string;
+  shortcode: string;
+  is_veg: boolean;
+  price: number;
+  tax_rate: number | null;
+  variants: { name: string; price: number }[];
+  addons: { name: string; price: number }[];
+  available: boolean;
+}
+
+export interface BackendTable {
+  id: string;
+  label: string;
+  section: string;
+  seats: number;
+  x: number;
+  y: number;
+}
+
+export async function fetchBackendMenu(): Promise<{ categories: BackendCategory[]; items: BackendMenuItem[] }> {
+  return api('/menu');
+}
+
+export async function fetchBackendTables(): Promise<BackendTable[]> {
+  return api('/tables');
+}
+
+export async function fetchBackendOrders(): Promise<any[]> {
+  return api('/orders');
+}
+
+export async function fetchDayClosingSummary(day?: string): Promise<{
+  date: string;
+  cash_sales: number;
+  upi_sales: number;
+  cash_expenses: number;
+  already_closed: boolean;
+}> {
+  return api(day ? `/day-closing/summary?day=${encodeURIComponent(day)}` : '/day-closing/summary');
+}
+
+export async function submitDayClosing(actual_cash: number, notes = ''): Promise<{
+  id: string;
+  expected_cash: number;
+  actual_cash: number;
+  variance: number;
+}> {
+  return api('/day-closing', { method: 'POST', json: { actual_cash, notes } });
 }
