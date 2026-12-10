@@ -1,56 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  BadgePercent,
-  Boxes,
-  CalendarClock,
-  ChartColumn,
-  CheckCheck,
-  ChefHat,
-  ChevronRight,
-  Clock,
-  Grid2x2,
-  ListOrdered,
-  Lock,
-  LogOut,
-  ReceiptText,
-  Settings,
-  ShieldCheck,
-  Split,
-  SquareAsterisk,
-  TrendingUp,
-  Undo2,
-  Users,
-  UtensilsCrossed,
-  Wallet,
-} from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import {
-  ActiveNav,
-  Category,
-  MenuItem,
-  Order,
-  RestaurantSettings,
-  Shift,
-} from '../../types';
-import { getLandingStats } from '../../lib/landingStats';
-import { buildZReport } from '../../lib/reports';
-import { formatHourLabel } from '../../lib/time';
-import { formatCents } from '../../lib/totals';
-import { DishImage, StationChip } from '../DishImage';
-import { BarChart } from '../reports/BarChart';
-import { ChartCard } from '../reports/ChartCard';
-import { ZReportBody } from '../reports/ZReportBody';
-import { KdsTicketCard } from '../kitchen/KdsTicketCard';
-import { LandingDemo } from './LandingDemo';
-import { KdsTicket } from '../../lib/kds';
+import { ArrowRight, LogOut } from 'lucide-react';
+import { ActiveNav, Category, MenuItem, Order, RestaurantSettings, Shift } from '../../types';
 import type { BackendSession } from '../../lib/backend';
-import {
-  ALLOWED_NAVS_BY_ROLE,
-  DEFAULT_NAV_BY_ROLE,
-  EffectiveRole,
-  ROLE_LABELS,
-} from '../../lib/roles';
+import { DEFAULT_NAV_BY_ROLE, EffectiveRole, ROLE_LABELS } from '../../lib/roles';
 
 interface LandingProps {
   orderHistory: Order[];
@@ -66,1087 +17,285 @@ interface LandingProps {
   onNavigate: (nav: ActiveNav) => void;
 }
 
-const INDEX_ITEMS: Array<{
-  nav: ActiveNav;
-  label: string;
-  desc: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { nav: 'register', label: 'Register', desc: 'Photo tiles, modifiers, holds, split tenders.', icon: SquareAsterisk },
-  { nav: 'orders', label: 'Orders', desc: 'Every check, its timeline, refunds and receipts.', icon: ReceiptText },
-  { nav: 'kitchen', label: 'Kitchen display', desc: 'Station tickets, timers, bump, recall, all-day.', icon: ChefHat },
-  { nav: 'tables', label: 'Tables', desc: 'Floor plan, seating, transfers, bussing.', icon: Grid2x2 },
-  { nav: 'reservations', label: 'Reservations', desc: 'Day timeline, waitlist with quoted waits.', icon: CalendarClock },
-  { nav: 'menu', label: 'Menu', desc: 'Items, prices, modifiers, photos, 86.', icon: UtensilsCrossed },
-  { nav: 'inventory', label: 'Inventory', desc: 'Portions on hand, par levels, auto-86, stock log.', icon: Boxes },
-  { nav: 'discounts', label: 'Discounts', desc: 'Happy hour, coupons, comps with manager PIN.', icon: BadgePercent },
-  { nav: 'customers', label: 'Customers', desc: 'Guest notes, visits and spend.', icon: Users },
-  { nav: 'dashboard', label: 'Owner Dashboard', desc: 'Live sales, top items, monthly net profit & Tally CSV.', icon: TrendingUp },
-  { nav: 'expenses', label: 'Expenses', desc: 'Daily cash & UPI expense logger with receipts.', icon: Wallet },
-  { nav: 'reports', label: 'Reports', desc: 'Sales by hour, item mix, tenders, Z-report.', icon: ChartColumn },
-  { nav: 'shifts', label: 'Shifts', desc: 'Cash drawer float, paid in and out, variance.', icon: Clock },
-  { nav: 'admin', label: 'Super Admin', desc: 'Onboard cafes, manage outlets & subscriptions.', icon: ShieldCheck },
-  { nav: 'settings', label: 'Settings', desc: 'Tax, service charge, receipts, staff, data.', icon: Settings },
+const FEATURES = [
+  { icon: '⏱️', title: 'Pre-Order Ahead', desc: 'Place your order 15 minutes in advance and skip the line' },
+  { icon: '🪑', title: 'Table Reservations', desc: 'Book your favorite table before you arrive' },
+  { icon: '📍', title: 'Real-Time Tracking', desc: 'Track your order status from kitchen to table' },
+  { icon: '☕', title: 'Premium Selection', desc: 'Handpicked coffee beans and fresh pastries daily' },
+  { icon: '👨‍🍳', title: 'Expert Chefs', desc: 'Prepared by our talented culinary team' },
+  { icon: '💬', title: 'Customer Support', desc: '24/7 support for all your dining needs' },
 ];
 
-function LandingPhoto({
-  src,
-  srcSet,
-  alt,
-  aspectClass,
-  sizes,
-  width,
-  height,
-  className = '',
-}: {
-  src: string;
-  srcSet?: string;
-  alt: string;
-  aspectClass: string;
-  sizes: string;
-  width: number;
-  height: number;
-  className?: string;
-}) {
-  const [errored, setErrored] = useState(false);
-  return (
-    <div className={`bg-[#F2E9D8] rounded-[12px] overflow-hidden ${aspectClass} ${className}`}>
-      {!errored ? (
-        <img
-          src={src}
-          srcSet={srcSet}
-          alt={alt}
-          width={width}
-          height={height}
-          sizes={sizes}
-          loading="lazy"
-          decoding="async"
-          onError={() => setErrored(true)}
-          className="w-full h-full object-cover block"
-          style={{ objectPosition: '50% 50%' }}
-        />
-      ) : (
-        <div
-          role="img"
-          aria-label={alt}
-          className="w-full h-full flex items-center justify-center p-6 text-center"
-        >
-          <span className="font-serif italic text-[16px] text-[#6B584C]">{alt}</span>
-        </div>
-      )}
-    </div>
-  );
-}
+const SHOWCASE_MENU = [
+  { name: 'Espresso', price: '₹120', desc: 'Rich and bold' },
+  { name: 'Cappuccino', price: '₹180', desc: 'Smooth and creamy' },
+  { name: 'Latte', price: '₹200', desc: 'Silky milk foam' },
+  { name: 'Croissant', price: '₹150', desc: 'Buttery and flaky' },
+  { name: 'Pastries', price: '₹90', desc: 'Fresh daily' },
+  { name: 'Sandwich', price: '₹280', desc: 'Premium ingredients' },
+];
 
 export function Landing({
-  orderHistory,
-  orders,
   menuItems,
-  categories,
-  shifts,
-  settings,
   cloudSession,
   effectiveRole,
   onOpenCloudLogin,
   onLogoutCloud,
   onNavigate,
 }: LandingProps) {
-  const shouldReduceMotion = useReducedMotion();
-  const [scrolled, setScrolled] = useState(false);
-  const [tickSec, setTickSec] = useState(0);
-  const salesCardRef = useRef<HTMLDivElement>(null);
-  const [salesCardHeight, setSalesCardHeight] = useState<number>(0);
-
-  useEffect(() => {
-    const el = salesCardRef.current;
-    if (!el) return;
-
-    const update = () => {
-      const h = Math.round(el.getBoundingClientRect().height);
-      if (h > 0) setSalesCardHeight(h);
-    };
-
-    update();
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(update);
-      ro.observe(el);
-      return () => ro.disconnect();
-    }
-
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, [orderHistory.length]);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    if (shouldReduceMotion) return;
-    const id = window.setInterval(() => {
-      if (!document.hidden) setTickSec((s) => s + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [shouldReduceMotion]);
-
-  const stats = useMemo(
-    () =>
-      getLandingStats(
-        orderHistory,
-        orders,
-        menuItems,
-        categories,
-        shifts,
-        settings
-      ),
-    [orderHistory, orders, menuItems, categories, shifts, settings]
-  );
-
-  const yesterdayZReport = useMemo(
-    () =>
-      buildZReport(
-        stats.yesterdayZ.dateKey,
-        [...orderHistory, ...orders],
-        shifts,
-        menuItems,
-        categories,
-        settings
-      ),
-    [stats.yesterdayZ.dateKey, orderHistory, orders, shifts, menuItems, categories, settings]
-  );
-
-  const menuMap = useMemo(
-    () => new Map(menuItems.map((m) => [m.id, m])),
-    [menuItems]
-  );
-
-  const wallTiles = useMemo(
-    () =>
-      ['item-8', 'item-2', 'item-7', 'item-27', 'item-29', 'item-23']
-        .map((id) => menuMap.get(id))
-        .filter((m): m is MenuItem => Boolean(m)),
-    [menuMap]
-  );
-
-  // Static-markup KDS tickets for section 5.6
-  const kdsNow = useMemo(() => new Date(), []);
-  const previewTickets: KdsTicket[] = useMemo(() => {
-    const mkTime = (baseSec: number) =>
-      new Date(kdsNow.getTime() - (baseSec + (shouldReduceMotion ? 0 : tickSec)) * 1000).toISOString();
-    return [
-      {
-        id: 'prev-1',
-        orderId: 'p1',
-        orderNumber: 'ORD-1041',
-        orderType: 'dine_in',
-        tableNumber: 2,
-        guestCount: 2,
-        operatorInitials: 'ER',
-        station: 'cold',
-        sentAt: mkTime(3 * 60 + 12),
-        prepNote: '',
-        active: true,
-        latestBumpedAt: null,
-        lines: [
-          {
-            id: 'pl-1',
-            menuItemId: 'item-2',
-            nameSnapshot: 'Burrata & Heirloom Tomato',
-            basePriceCentsSnapshot: 1450,
-            quantity: 1,
-            selectedModifiers: [],
-            unitPriceCentsSnapshot: 1450,
-            lineTotalCents: 1450,
-            station: 'cold',
-            addedAt: mkTime(200),
-            sent: true,
-            sentAt: mkTime(192),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-          {
-            id: 'pl-2',
-            menuItemId: 'item-7',
-            nameSnapshot: 'Hand-Rolled Tagliatelle',
-            basePriceCentsSnapshot: 2200,
-            quantity: 1,
-            selectedModifiers: [],
-            unitPriceCentsSnapshot: 2200,
-            lineTotalCents: 2200,
-            station: 'grill',
-            addedAt: mkTime(200),
-            sent: true,
-            sentAt: mkTime(192),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-        ],
-      },
-      {
-        id: 'prev-2',
-        orderId: 'p2',
-        orderNumber: 'ORD-1040',
-        orderType: 'dine_in',
-        tableNumber: 12,
-        guestCount: 3,
-        operatorInitials: 'CB',
-        station: 'grill',
-        sentAt: mkTime(9 * 60 + 41),
-        prepNote: '',
-        active: true,
-        latestBumpedAt: null,
-        lines: [
-          {
-            id: 'pl-3',
-            menuItemId: 'item-9',
-            nameSnapshot: 'Pan-Seared King Salmon',
-            basePriceCentsSnapshot: 2850,
-            quantity: 1,
-            selectedModifiers: [],
-            unitPriceCentsSnapshot: 2850,
-            lineTotalCents: 2850,
-            station: 'grill',
-            addedAt: mkTime(600),
-            sent: true,
-            sentAt: mkTime(581),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-          {
-            id: 'pl-4',
-            menuItemId: 'item-12',
-            nameSnapshot: 'Wild Mushroom Risotto',
-            basePriceCentsSnapshot: 2100,
-            quantity: 1,
-            selectedModifiers: [],
-            unitPriceCentsSnapshot: 2100,
-            lineTotalCents: 2100,
-            station: 'grill',
-            addedAt: mkTime(600),
-            sent: true,
-            sentAt: mkTime(581),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-        ],
-      },
-      {
-        id: 'prev-3',
-        orderId: 'p3',
-        orderNumber: 'ORD-1039',
-        orderType: 'dine_in',
-        tableNumber: 6,
-        guestCount: 5,
-        operatorInitials: 'MV',
-        station: 'grill',
-        sentAt: mkTime(16 * 60 + 5),
-        prepNote: '',
-        active: true,
-        latestBumpedAt: null,
-        lines: [
-          {
-            id: 'pl-5',
-            menuItemId: 'item-8',
-            nameSnapshot: 'Grass-Fed Ribeye 10oz',
-            basePriceCentsSnapshot: 3800,
-            quantity: 2,
-            selectedModifiers: [
-              { groupId: 'mod-steak-temp', groupName: 'Steak Temperature', optionId: 'opt-med-rare', optionName: 'Medium Rare', priceDeltaCents: 0 },
-            ],
-            unitPriceCentsSnapshot: 3800,
-            lineTotalCents: 7600,
-            station: 'grill',
-            addedAt: mkTime(990),
-            sent: true,
-            sentAt: mkTime(965),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-          {
-            id: 'pl-6',
-            menuItemId: 'item-11',
-            nameSnapshot: 'Roasted Half Chicken',
-            basePriceCentsSnapshot: 2500,
-            quantity: 1,
-            selectedModifiers: [],
-            unitPriceCentsSnapshot: 2500,
-            lineTotalCents: 2500,
-            station: 'grill',
-            addedAt: mkTime(990),
-            sent: true,
-            sentAt: mkTime(965),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-          {
-            id: 'pl-7',
-            menuItemId: 'item-14',
-            nameSnapshot: 'Crispy Duck Confit',
-            basePriceCentsSnapshot: 3100,
-            quantity: 1,
-            selectedModifiers: [],
-            unitPriceCentsSnapshot: 3100,
-            lineTotalCents: 3100,
-            station: 'grill',
-            addedAt: mkTime(990),
-            sent: true,
-            sentAt: mkTime(965),
-            bumpedAt: null,
-            voided: false,
-            voidReason: null,
-            voidedAt: null,
-            lineNote: '',
-            lineDiscountType: 'none',
-            lineDiscountKind: null,
-            lineDiscountValue: 0,
-            lineDiscountLabel: null,
-            lineDiscountRuleId: null,
-            lineDiscountCents: 0,
-            compReason: null,
-            approvedBy: null,
-          },
-        ],
-      },
-    ];
-  }, [kdsNow, shouldReduceMotion, tickSec]);
-
-  const scrollToSection = (sectionId: string, headingId?: string) => {
-    const sec = document.getElementById(sectionId);
-    if (sec) {
-      sec.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
-      if (headingId) {
-        window.setTimeout(() => {
-          document.getElementById(headingId)?.focus({ preventScroll: true });
-        }, 300);
-      }
-    }
-  };
-
-  const sectionPad = 'py-12 md:py-16 lg:py-[72px] xl:py-24 px-5 md:px-6 lg:px-8 xl:px-10';
-  const containerCls = 'max-w-[1200px] mx-auto';
-  const h2Cls =
-    'font-serif font-semibold text-[28px] leading-[32px] md:text-[32px] md:leading-[36px] lg:text-[40px] lg:leading-[44px] tracking-[-0.015em] text-[#2B1B12]';
-
-  const nextOrdStr = `${settings.receiptPrefix}${settings.nextReceiptNumber}`;
-
-  const visibleIndexItems = useMemo(() => {
-    const allowed = cloudSession
-      ? ALLOWED_NAVS_BY_ROLE[effectiveRole]
-      : (['register', 'orders', 'kitchen', 'tables'] as ActiveNav[]);
-    return INDEX_ITEMS.filter((item) => allowed.includes(item.nav));
-  }, [cloudSession, effectiveRole]);
-
   const primaryNav = DEFAULT_NAV_BY_ROLE[effectiveRole];
 
-  return (
-    <div className="min-h-screen bg-[#FAF6EE] text-[#2B1B12]">
-      <a
-        href="#landing-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#6E1414] focus:text-white focus:font-semibold"
-      >
-        Skip to content
-      </a>
+  const liveMenu = menuItems.filter((m) => !m.archived && m.available).slice(0, 6);
 
-      {/* 5.2 Sticky Top Bar */}
-      <header
-        className={`sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 xl:px-10 transition-colors ${
-          scrolled ? 'border-b border-[#E3D5BE]' : 'border-b border-transparent'
-        }`}
-        style={{
-          backgroundColor: 'rgba(250, 246, 238, 0.94)',
-          backdropFilter: 'blur(8px)',
-        }}
-      >
-        <div className="max-w-[1200px] mx-auto h-full flex items-center justify-between gap-4">
-          <a
-            href="#/"
-            className="inline-flex items-center gap-2.5 font-serif font-bold text-[20px] text-[#2B1B12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 rounded"
-          >
+  return (
+    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] font-sans antialiased overflow-x-hidden">
+      {/* Sticky Top Navbar */}
+      <nav className="sticky top-0 left-0 right-0 z-50 bg-[#FAF6EC]/85 backdrop-blur-md border-b border-[#E3D5BE]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <a href="#/" className="flex items-center gap-2.5 shrink-0">
             <img
               src="/urban-crave-logo.jpg"
-              alt="Urban Crave — The Kitchen"
-              className="w-10 h-10 rounded-full border-2 border-[#B88635] object-cover shadow-sm"
+              alt="Urban Crave - The Kitchen"
+              className="w-10 h-10 rounded-full object-cover ring-2 ring-[#6E1414]/40"
             />
-            <div className="flex flex-col leading-none shrink-0">
-              <span className="whitespace-nowrap">Urban Crave</span>
-              <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.14em] text-[#B88635] mt-0.5 whitespace-nowrap">
-                The Kitchen
-              </span>
-            </div>
+            <span className="font-serif font-bold text-[18px] sm:text-[20px] text-[#6E1414] whitespace-nowrap">
+              Urban Crave
+            </span>
           </a>
 
-          <nav className="hidden lg:flex items-center gap-6" aria-label="Landing sections">
-            {[
-              { label: 'Register', sec: 'register-preview', h: 'view-title' },
-              { label: 'Kitchen', sec: 'kitchen-preview', h: 'kitchen-h2' },
-              { label: 'Reports', sec: 'reports-preview', h: 'reports-h2' },
-              { label: 'Workspace', sec: 'included', h: 'included-h2' },
-            ].map((link) => (
-              <button
-                key={link.sec}
-                type="button"
-                onClick={() => scrollToSection(link.sec, link.h)}
-                className="h-11 font-sans font-medium text-[14px] text-[#2B1B12] hover:underline decoration-[#6E1414] decoration-2 underline-offset-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] rounded"
-              >
-                {link.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {cloudSession ? (
               <>
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDF4E7] border border-[#B88635]/50 text-[12px] font-semibold text-[#6E1414]">
+                <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full bg-[#FDF4E7] border border-[#E3D5BE] text-[12px] font-semibold text-[#6E1414]">
                   {cloudSession.name} · {ROLE_LABELS[effectiveRole]}
                 </span>
                 <button
                   type="button"
                   onClick={onLogoutCloud}
-                  title="Sign out"
-                  className="h-10 sm:h-11 px-2.5 sm:px-3 rounded-lg border border-[#E3D5BE] bg-white text-[#6B584C] hover:text-[#2B1B12] hover:bg-[#F2E9D8] flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap"
+                  className="h-9 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-medium text-[#6B584C] hover:text-[#2B1B12] flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span className="hidden md:inline">Sign out</span>
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign out</span>
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenCloudLogin}
-                className="h-10 sm:h-11 px-3 sm:px-4 rounded-lg border border-[#B88635] bg-[#FDFBF7] text-[#2B1B12] font-sans font-semibold text-[13px] sm:text-[14px] hover:bg-[#FDF4E7] flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Lock className="w-4 h-4 text-[#6E1414] shrink-0" />
-                <span className="sm:hidden">Sign In</span>
-                <span className="hidden sm:inline">Staff Sign In</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onNavigate(primaryNav)}
-              className="h-10 sm:h-11 px-3 sm:px-5 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[13px] sm:text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 shadow-sm whitespace-nowrap"
-            >
-              <span className="hidden md:inline">
-                {cloudSession ? `Open ${ROLE_LABELS[effectiveRole]}` : 'Open Register'}
-              </span>
-              <span className="md:hidden">Open POS</span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main id="landing-main">
-        {/* 5.3 Hero */}
-        <section id="register-preview" className={sectionPad}>
-          <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-start`}>
-            <div className="lg:col-span-5">
-              <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-full bg-[#FDFBF7] border border-[#B88635]/60 shadow-sm">
-                <img
-                  src="/urban-crave-logo.jpg"
-                  alt="Urban Crave"
-                  className="w-8 h-8 rounded-full border border-[#6E1414] object-cover"
-                />
-                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#6E1414]">
-                  Continental · Italian · Chinese
-                </span>
-              </div>
-              <h1
-                id="view-title"
-                tabIndex={-1}
-                className="mt-4 font-serif font-semibold text-[36px] leading-[40px] md:text-[44px] md:leading-[48px] lg:text-[48px] lg:leading-[52px] xl:text-[60px] xl:leading-[62px] tracking-[-0.02em] text-[#2B1B12] focus:outline-none"
-              >
-                <span className="block">Ring it in.</span>
-                <span className="block text-[#6E1414]">Fire it.</span>
-                <span className="block">Close the night.</span>
-              </h1>
-              <p className="mt-5 text-[18px] leading-[28px] text-[#6B584C] max-w-[44ch]">
-                Urban Crave — The Kitchen POS connects your dining floor, kitchen display, online QR ordering, inventory, and cloud reports in one unified system.
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate(primaryNav)}
-                  className="h-12 px-6 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 shadow-sm"
+                  className="h-9 px-4 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <span>{cloudSession ? `Enter ${ROLE_LABELS[effectiveRole]} Workspace` : 'Open the register'}</span>
-                  <ArrowRight className="w-[18px] h-[18px]" />
+                  <span>Open POS</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
-
-                {!cloudSession && (
-                  <button
-                    type="button"
-                    onClick={onOpenCloudLogin}
-                    className="h-12 px-4 rounded-lg border border-[#B88635] bg-white text-[#2B1B12] font-sans font-semibold text-[15px] hover:bg-[#FDF4E7] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
-                  >
-                    <Lock className="w-[18px] h-[18px] text-[#6E1414]" />
-                    <span>Sign in with Staff PIN</span>
-                  </button>
-                )}
-              </div>
-
-            </div>
-
-            <div className="lg:col-span-7">
-              <LandingDemo
-                menuItems={menuItems}
-                settings={settings}
-                nextOrderNumber={nextOrdStr}
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* 5.4 Service flow rail */}
-        <section className={`${sectionPad} border-t border-[#E3D5BE]`}>
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: shouldReduceMotion ? 0 : 0.42, ease: [0.2, 0.7, 0.2, 1] }}
-            className={containerCls}
-          >
-            <h2 className={`mt-3 ${h2Cls} max-w-[18ch]`}>
-              From the host stand to the Z-report
-            </h2>
-
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-6 lg:grid-cols-5 gap-6 lg:gap-4 relative">
-              {[
-                {
-                  num: '01',
-                  label: 'Seat',
-                  copy: 'Book tables, quote waits, and seat a party straight onto a new check.',
-                  span: 'md:col-span-2 lg:col-span-1',
-                  fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[13px] text-[#2B1B12] tabular-nums">7:30 PM</span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#FFF2D1] text-[#825400] text-[11px] font-semibold">
-                          Arrived
-                        </span>
-                      </div>
-                      <div className="font-semibold text-[14px] text-[#2B1B12]">Ada Okafor</div>
-                      <div className="flex items-center gap-2 text-[#6B584C]">
-                        <span className="inline-flex items-center gap-1">
-                          <Users className="w-3 h-3" /> 4
-                        </span>
-                        <span>· T6</span>
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  num: '02',
-                  label: 'Ring',
-                  copy: 'Photo tiles, modifiers, item notes, and happy-hour pricing that applies itself.',
-                  span: 'md:col-span-2 lg:col-span-1',
-                  fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1 tabular-nums">
-                      <div className="flex justify-between gap-2 font-medium text-[#2B1B12]">
-                        <span className="truncate">1 × Local Hazy IPA (Draft)</span>
-                        <span>$8.00</span>
-                      </div>
-                      <div className="flex justify-between gap-2 text-[#6E1414] font-semibold text-[11px]">
-                        <span>Happy hour 25%</span>
-                        <span>−$2.00</span>
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  num: '03',
-                  label: 'Fire',
-                  copy: 'Tickets go to grill, fry, cold, bar and pastry, with timers that turn amber, then red.',
-                  span: 'md:col-span-2 lg:col-span-1',
-                  fragment: (
-                    <div className="rounded-lg border border-[#E3D5BE] bg-[#FFF2D1] overflow-hidden relative px-3 py-2.5 pl-4 flex items-center justify-between">
-                      <span className="absolute left-0 top-0 bottom-0 w-1 bg-[#825400]" />
-                      <span className="font-semibold text-[13px] text-[#2B1B12]">Grill · T12</span>
-                      <span className="font-bold text-[15px] text-[#825400] tabular-nums">09:41</span>
-                    </div>
-                  ),
-                },
-                {
-                  num: '04',
-                  label: 'Pay',
-                  copy: 'Split tenders, cash change, coupons, and comps a manager signs off with a PIN.',
-                  span: 'md:col-span-3 lg:col-span-1',
-                  fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1 tabular-nums">
-                      <div className="flex justify-between text-[#2B1B12]">
-                        <span>Card (demo)</span>
-                        <span>$44.41</span>
-                      </div>
-                      <div className="flex justify-between text-[#2B1B12]">
-                        <span>Cash</span>
-                        <span>$20.00</span>
-                      </div>
-                      <div className="flex justify-between pt-1 border-t border-[#E3D5BE] font-semibold text-[#6B584C]">
-                        <span>Change</span>
-                        <span>$0.00</span>
-                      </div>
-                    </div>
-                  ),
-                },
-                {
-                  num: '05',
-                  label: 'Close',
-                  copy: 'Reports by hour, item and tender, and a printable Z-report when the drawer is counted.',
-                  span: 'md:col-span-3 lg:col-span-1',
-                  fragment: (
-                    <div className="p-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] space-y-1 tabular-nums">
-                      <div className="text-[11px] font-bold tracking-[0.08em] uppercase pb-1 border-b border-dashed border-[#E3D5BE]">
-                        Z-REPORT · {stats.yesterdayZ.dateLabel}
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#6B584C]">Net sales</span>
-                        <span className="font-semibold">{formatCents(stats.yesterdayZ.netCents)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#6B584C]">Checks</span>
-                        <span>{stats.yesterdayZ.checks}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[#6B584C]">Covers</span>
-                        <span>{stats.yesterdayZ.covers}</span>
-                      </div>
-                    </div>
-                  ),
-                },
-              ].map((step, i) => (
-                <div
-                  key={step.num}
-                  className={`${step.span} ${
-                    i > 0 ? 'lg:border-l lg:border-[#E3D5BE] lg:pl-4' : ''
-                  } flex flex-col`}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenCloudLogin}
+                  className="h-9 px-3.5 rounded-lg text-[14px] font-medium text-[#2B1B12] hover:bg-[#F2E9D8] transition-colors whitespace-nowrap"
                 >
-                  <div className="font-sans font-semibold text-[13px] text-[#6E1414] tabular-nums">
-                    {step.num}
-                  </div>
-                  <h3 className="mt-1 font-serif font-semibold text-[22px] text-[#2B1B12]">
-                    {step.label}
-                  </h3>
-                  <p className="mt-1.5 text-[15px] leading-[22px] text-[#6B584C] max-w-[34ch]">
-                    {step.copy}
-                  </p>
-                  <div className="mt-4">{step.fragment}</div>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        </section>
-
-        {/* 5.5 Menu wall */}
-        <section className={`${sectionPad} border-t border-[#E3D5BE]`}>
-          <div className={containerCls}>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
-              <div className="lg:col-span-7">
-                <LandingPhoto
-                  src="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-pass.jpg"
-                  srcSet="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-pass-800.jpg 800w, https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-pass.jpg 1376w"
-                  alt="Five Urban Crave dishes lined up on the pass: tagliatelle, smash burger, mushroom risotto, king salmon and burrata, seen from above."
-                  aspectClass="aspect-[4/3] md:aspect-[16/9]"
-                  sizes="(min-width: 1024px) 680px, 100vw"
-                  width={1376}
-                  height={768}
-                />
-              </div>
-
-              <div className="lg:col-span-5">
-                <h2 className={`mt-3 ${h2Cls} max-w-[14ch]`}>
-                  Thirty dishes, each with its own photo
-                </h2>
-                <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C]">
-                  Every item on the register has a photo tile, shot overhead on the same table so the grid reads at a glance. Add a dish of your own and it gets a typeset tile until you pick a photo from the library.
-                </p>
-              </div>
-            </div>
-
-            {/* Row B: 6 photo tiles */}
-            <div className="mt-10 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {wallTiles.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className={`${idx >= 4 ? 'hidden sm:flex' : 'flex'} flex-col bg-white border border-[#E3D5BE] rounded-[10px] overflow-hidden relative`}
+                  Login
+                </button>
+                <a
+                  href="#/auth/signup"
+                  className="h-9 px-4 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap"
                 >
-                  <div className="relative">
-                    <StationChip station={item.station} />
-                    <DishImage
-                      item={item}
-                      variant="tile"
-                      sizes="200px"
-                      className="w-full aspect-[3/2]"
-                    />
-                  </div>
-                  <div className="p-2.5">
-                    <div className="font-serif font-semibold text-[15px] leading-[19px] text-[#2B1B12] line-clamp-2 min-h-[38px]">
-                      {item.name}
-                    </div>
-                    <div className="mt-1.5 font-bold text-[15px] tabular-nums">
-                      {formatCents(item.priceCents)}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  Sign Up
+                </a>
+              </>
+            )}
           </div>
-        </section>
+        </div>
+      </nav>
 
-        {/* 5.6 Kitchen band */}
-        <section id="kitchen-preview" className={`${sectionPad} bg-[#FAF6EE] border-y border-[#E3D5BE]`}>
-          <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-start`}>
-            <div className="lg:col-span-5">
-              <h2 id="kitchen-h2" tabIndex={-1} className={`mt-3 ${h2Cls} max-w-[13ch] focus:outline-none`}>
-                A kitchen display that keeps time
-              </h2>
-              <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C]">
-                Sent items go straight to the right station. Each ticket counts up from the moment it is fired and changes colour at 8 and 15 minutes, which you can change in Settings.
+      {/* Hero Section */}
+      <section className="min-h-[calc(100vh-4rem)] flex items-center justify-center relative py-14 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+          <div className="space-y-6 text-center lg:text-left">
+            <div className="space-y-2">
+              <p className="text-[14px] uppercase tracking-[0.18em] font-semibold text-[#B88635]">
+                Welcome to
               </p>
-
-              <dl className="mt-6 grid grid-cols-1 xl:grid-cols-2 gap-x-5 gap-y-5">
-                {[
-                  { icon: Split, dt: 'Route', dd: 'Grill, fry, cold, bar and pastry each see only their own items.' },
-                  { icon: CheckCheck, dt: 'Bump', dd: 'Tap an item when it is up, or bump the whole ticket.' },
-                  { icon: Undo2, dt: 'Recall', dd: 'Bring back a ticket that was bumped too early.' },
-                  { icon: ListOrdered, dt: 'All day', dd: 'Running totals of every item still to cook.' },
-                ].map((f) => {
-                  const Icon = f.icon;
-                  return (
-                    <div key={f.dt}>
-                      <dt className="font-sans font-semibold text-[15px] text-[#2B1B12] flex items-center gap-2">
-                        <Icon className="w-[18px] h-[18px] text-[#6E1414]" />
-                        <span>{f.dt}</span>
-                      </dt>
-                      <dd className="mt-1 text-[14px] leading-[21px] text-[#6B584C]">{f.dd}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('kitchen')}
-                className="mt-6 h-11 px-5 rounded-lg border border-[#2B1B12] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
-              >
-                Open the kitchen display
-              </button>
+              <h1 className="font-serif text-5xl md:text-6xl font-bold text-[#2B1B12] leading-tight">
+                Urban <span className="text-[#6E1414]">Crave</span>
+              </h1>
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start" aria-hidden="true">
-              {previewTickets.map((t, idx) => (
-                <div
-                  key={t.id}
-                  className={
-                    idx === 0
-                      ? 'hidden xl:block'
-                      : idx === 1
-                      ? 'hidden md:block'
-                      : 'block'
-                  }
-                >
-                  <KdsTicketCard
-                    ticket={t}
-                    now={kdsNow}
-                    settings={settings}
-                    interactive={false}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 5.7 Reports band */}
-        <section id="reports-preview" className={sectionPad}>
-          <div className={containerCls}>
-            <h2 id="reports-h2" tabIndex={-1} className={`mt-3 ${h2Cls} max-w-[20ch] focus:outline-none`}>
-              Close the night with numbers that add up
-            </h2>
-            <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C] max-w-[60ch]">
-              Fourteen days of sample service are already recorded, so the charts are full on day one. Every figure comes from the same closed checks you can open in Orders.
+            <p className="text-[16px] sm:text-[18px] text-[#6B584C] leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Experience premium dining with seamless ordering, table reservations, and real-time order tracking.
+              Savor the best of Continental, Italian &amp; Chinese cuisine with our modern kitchen management system.
             </p>
 
-            <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div ref={salesCardRef} className="lg:col-span-7">
-                {orderHistory.length > 0 && (
-                  <ChartCard
-                    title="Sales by hour, last 7 days"
-                    summary="Average net sales by hour, last 7 days."
-                    tableContent={
-                      <table className="w-full text-left border-collapse text-[13px] tabular-nums">
-                        <caption className="sr-only">Average net sales by hour, last 7 days</caption>
-                        <thead className="bg-[#FAF6EE] border-b border-[#E3D5BE] text-[12px] text-[#6B584C]">
-                          <tr>
-                            <th scope="col" className="py-2 px-3">Hour</th>
-                            <th scope="col" className="py-2 px-3 text-right">Avg net / day</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E3D5BE]">
-                          {stats.hourly7.slice(0, 12).map((h) => (
-                            <tr key={h.hour}>
-                              <td className="py-2 px-3 font-medium">{formatHourLabel(h.hour)}</td>
-                              <td className="py-2 px-3 text-right font-semibold">{formatCents(h.avgNetCents)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    }
-                  >
-                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 pb-4 mb-4 border-b border-[#E3D5BE]">
-                      <div>
-                        <div className="text-[12px] text-[#6B584C]">Net sales, 7 days</div>
-                        <div className="font-bold text-[18px] tabular-nums">{formatCents(stats.last7NetCents)}</div>
-                      </div>
-                      <div>
-                        <div className="text-[12px] text-[#6B584C]">Covers</div>
-                        <div className="font-bold text-[18px] tabular-nums">{stats.last7Covers}</div>
-                      </div>
-                      <div>
-                        <div className="text-[12px] text-[#6B584C]">Average check</div>
-                        <div className="font-bold text-[18px] tabular-nums">{formatCents(stats.last7AvgCheckCents)}</div>
-                      </div>
-                      <div>
-                        <div className="text-[12px] text-[#6B584C]">Busiest hour</div>
-                        <div className="font-bold text-[18px] tabular-nums">{stats.busiestHourLabel}</div>
-                      </div>
-                    </div>
-
-                    <BarChart
-                      height={220}
-                      title="Average net sales by hour"
-                      desc="Average net sales by hour, last 7 days."
-                      data={stats.hourly7.slice(0, 12).map((h) => ({
-                        label: formatHourLabel(h.hour),
-                        valueCents: h.avgNetCents,
-                        tooltipTitle: formatHourLabel(h.hour),
-                        checks: h.checks,
-                      }))}
-                    />
-                  </ChartCard>
-                )}
-              </div>
-
-              <div className="lg:col-span-5 flex flex-col items-center lg:items-start">
-                <div
-                  className="w-full max-w-[360px] border border-[#E3D5BE] rounded-[8px] overflow-hidden bg-white [&>.print-root]:min-h-full"
-                  style={{
-                    ...(salesCardHeight > 0 ? { height: `${salesCardHeight}px` } : {}),
-                    maskImage: 'linear-gradient(to bottom, black 70%, transparent)',
-                    WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent)',
-                  }}
-                >
-                  <ZReportBody data={yesterdayZReport} settings={settings} compact />
-                </div>
-                <a
-                  href="#/reports?z=today"
-                  className="mt-3 h-11 inline-flex items-center text-[14px] font-semibold text-[#6E1414] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] rounded"
-                >
-                  Open today's Z-report
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 5.8 Everything included */}
-        <section id="included" className={`${sectionPad} border-t border-[#E3D5BE]`}>
-          <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-start`}>
-            <div className="hidden lg:block lg:col-span-4">
-              <LandingPhoto
-                src="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-end-of-night.jpg"
-                srcSet="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-end-of-night-480.jpg 480w, https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-end-of-night.jpg 840w"
-                alt="End of the night at Urban Crave: chocolate cake, panna cotta, lemon tart, an espresso and a drip coffee, seen from above."
-                aspectClass="aspect-[3/4]"
-                sizes="380px"
-                width={840}
-                height={1120}
-              />
-            </div>
-
-            <div className="lg:col-span-8">
-              <h2 id="included-h2" tabIndex={-1} className={`mt-3 ${h2Cls} focus:outline-none`}>
-                {cloudSession
-                  ? `${ROLE_LABELS[effectiveRole]} workspace`
-                  : 'Front-of-house service & role access'}
-              </h2>
-              <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C]">
-                {cloudSession
-                  ? `Showing the ${visibleIndexItems.length} screen${visibleIndexItems.length === 1 ? '' : 's'} available to your signed-in role (${ROLE_LABELS[effectiveRole]}).`
-                  : 'Core service screens are open below. Management, financial reports, and admin tools require signing in with a staff PIN.'}
-              </p>
-
-              <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 border-t border-[#E3D5BE]">
-                {visibleIndexItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <a
-                      key={item.nav}
-                      href={`#/${item.nav}`}
-                      className="min-h-[64px] py-3 px-3 border-b border-[#E3D5BE] flex items-center gap-3 hover:bg-[#FDFBF7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6E1414]"
-                    >
-                      <span className="w-9 h-9 rounded-[8px] bg-[#FDF4E7] border border-[#B88635]/30 flex items-center justify-center shrink-0">
-                        <Icon className="w-[18px] h-[18px] text-[#6E1414]" />
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-sans font-semibold text-[15px] text-[#2B1B12]">
-                          {item.label}
-                        </div>
-                        <div className="text-[13px] text-[#6B584C] lg:truncate">
-                          {item.desc}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-[18px] h-[18px] text-[#6B584C] shrink-0" />
-                    </a>
-                  );
-                })}
-              </div>
-
-              {!cloudSession && (
-                <div className="mt-6 p-4 rounded-xl bg-[#FDFBF7] border border-[#B88635]/50 flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <div className="font-semibold text-[15px] text-[#2B1B12]">
-                      Owner, Cashier, Captain or Super Admin?
-                    </div>
-                    <div className="text-[13px] text-[#6B584C]">
-                      Sign in with your outlet username &amp; PIN to unlock role-specific dashboards, live cloud sync, and reports.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onOpenCloudLogin}
-                    className="h-10 px-4 rounded-lg bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] inline-flex items-center gap-2 shrink-0"
-                  >
-                    <Lock className="w-4 h-4" />
-                    <span>Sign in</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 5.9 Closing CTA */}
-        <section className={`${sectionPad} bg-[#FAF6EE] border-t border-[#E3D5BE]`}>
-          <div className={`${containerCls} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center`}>
-            <div className="lg:col-span-6">
-              <LandingPhoto
-                src="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-table-spread.jpg"
-                srcSet="https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-table-spread-700.jpg 700w, https://www.gstatic.com/aistudio/starter-apps/counter-pos/landing/landing-table-spread.jpg 1200w"
-                alt="A shared table for four at Urban Crave: focaccia, charcuterie, calamari, burrata, two glasses of pinot noir and sparkling water, seen from above."
-                aspectClass="aspect-[3/2]"
-                sizes="(min-width: 1024px) 580px, 100vw"
-                width={1200}
-                height={800}
-              />
-            </div>
-            <div className="lg:col-span-6">
-              <h2 className={`${h2Cls} max-w-[16ch]`}>
-                Urban Crave is open. Take the first order.
-              </h2>
-              <p className="mt-3 text-[16px] leading-[24px] text-[#6B584C] max-w-[44ch]">
-                Table 3 is already seated with focaccia on the way. Open the register and finish their order.
-              </p>
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => onNavigate('register')}
-                className="mt-6 h-12 px-6 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
+                onClick={() => onNavigate(primaryNav)}
+                className="h-12 px-6 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors"
               >
-                <span>Open the register</span>
-                <ArrowRight className="w-[18px] h-[18px]" />
+                <span>Order Now</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
+              <a
+                href="#/auth/signup"
+                className="h-12 px-6 rounded-xl border border-[#B88635] bg-white hover:bg-[#FDF4E7] text-[#2B1B12] font-semibold text-[15px] inline-flex items-center transition-colors"
+              >
+                Join as Chef
+              </a>
             </div>
-          </div>
-        </section>
-      </main>
 
-      {/* 5.10 Footer */}
-      <footer className="bg-[#FDFBF7] border-t border-[#E3D5BE] py-8 px-5 md:px-6 lg:px-8 xl:px-10">
-        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[13px] text-[#6B584C]">
-          <div className="flex items-center gap-3">
-            <img
-              src="/urban-crave-logo.jpg"
-              alt="Urban Crave"
-              className="w-9 h-9 rounded-full border border-[#B88635] object-cover shrink-0"
-            />
-            <div>
-              <p className="font-semibold text-[#2B1B12]">Urban Crave · The Kitchen</p>
-              <p>Continental · Italian · Chinese · Offline-first POS with Cloud Sync</p>
+            <div className="grid grid-cols-3 gap-4 pt-4 max-w-md mx-auto lg:mx-0 border-t border-[#E3D5BE]">
+              <div>
+                <div className="font-serif text-[26px] font-bold text-[#6E1414]">500+</div>
+                <div className="text-[12px] text-[#6B584C]">Daily Orders</div>
+              </div>
+              <div>
+                <div className="font-serif text-[26px] font-bold text-[#6E1414]">50+</div>
+                <div className="text-[12px] text-[#6B584C]">Menu Items</div>
+              </div>
+              <div>
+                <div className="font-serif text-[26px] font-bold text-[#6E1414]">4.9★</div>
+                <div className="text-[12px] text-[#6B584C]">Customer Rating</div>
+              </div>
             </div>
           </div>
-          <p>
-            Sample data is stored locally until you sign in to sync with the Urban Crave backend.
+
+          <div className="flex justify-center">
+            <div className="w-full max-w-md bg-white rounded-3xl border border-[#E3D5BE] p-8 shadow-sm text-center space-y-5">
+              <img
+                src="/urban-crave-logo.jpg"
+                alt="Urban Crave"
+                className="w-32 h-32 rounded-full object-cover mx-auto ring-4 ring-[#B88635]/40 shadow"
+              />
+              <div>
+                <h2 className="font-serif text-[26px] font-bold text-[#2B1B12]">The Kitchen</h2>
+                <p className="text-[13px] uppercase tracking-[0.16em] text-[#B88635] font-semibold mt-1">
+                  Continental · Italian · Chinese
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-left pt-2">
+                <div className="p-3.5 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]">
+                  <div className="text-[11px] uppercase font-semibold text-[#6B584C]">Billing</div>
+                  <div className="text-[14px] font-bold mt-0.5">GST &amp; UPI QR</div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]">
+                  <div className="text-[11px] uppercase font-semibold text-[#6B584C]">Kitchen</div>
+                  <div className="text-[14px] font-bold mt-0.5">Live KDS &amp; KOT</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Why Choose Us */}
+      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-white/60 border-y border-[#E3D5BE]">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#2B1B12] mb-3">Why Choose Us</h2>
+            <p className="text-[16px] text-[#6B584C]">Experience the future of cafe management</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FEATURES.map((f) => (
+              <div
+                key={f.title}
+                className="bg-white rounded-2xl border border-[#E3D5BE] p-6 hover:shadow-md transition-shadow"
+              >
+                <div className="text-3xl mb-3">{f.icon}</div>
+                <h3 className="text-xl font-bold text-[#2B1B12] mb-2">{f.title}</h3>
+                <p className="text-[14px] text-[#6B584C] leading-relaxed">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Our Menu */}
+      <section id="menu-showcase" className="py-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#2B1B12] mb-3">Our Menu</h2>
+            <p className="text-[16px] text-[#6B584C]">Carefully curated selection of premium items</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {(liveMenu.length > 0
+              ? liveMenu.map((m) => ({ name: m.name, price: `₹${(m.priceCents / 100).toFixed(0)}`, desc: m.description || 'Freshly prepared' }))
+              : SHOWCASE_MENU
+            ).map((item) => (
+              <div
+                key={item.name}
+                className="bg-white rounded-2xl border border-[#E3D5BE] p-6 flex items-center justify-between gap-4 hover:border-[#B88635] transition-colors"
+              >
+                <div>
+                  <h3 className="text-lg font-bold text-[#2B1B12]">{item.name}</h3>
+                  <p className="text-[13px] text-[#6B584C] mt-0.5">{item.desc}</p>
+                </div>
+                <span className="font-serif text-xl font-bold text-[#6E1414] shrink-0">{item.price}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Ready to Order CTA */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#6E1414] text-white">
+        <div className="max-w-4xl mx-auto text-center space-y-6">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold">Ready to Order?</h2>
+          <p className="text-[16px] text-[#FAF6EC]/85 max-w-xl mx-auto">
+            Join thousands of happy customers enjoying premium cafe experience
           </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate(primaryNav)}
+              className="h-12 px-6 rounded-xl bg-white text-[#6E1414] font-semibold text-[15px] hover:bg-[#FAF6EC] transition-colors"
+            >
+              Get Started
+            </button>
+            <a
+              href="#features"
+              className="h-12 px-6 rounded-xl border border-white/40 text-white font-semibold text-[15px] inline-flex items-center hover:bg-white/10 transition-colors"
+            >
+              Learn More
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-white border-t border-[#E3D5BE] py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-[14px]">
+          <div className="space-y-2">
+            <div className="font-serif text-lg font-bold text-[#6E1414]">Urban Crave</div>
+            <p className="text-[#6B584C] text-[13px]">The Kitchen — Continental · Italian · Chinese</p>
+          </div>
+          <div className="space-y-2">
+            <div className="font-bold text-[#2B1B12]">Quick Links</div>
+            <ul className="space-y-1 text-[#6B584C]">
+              <li><a href="#features" className="hover:underline">About</a></li>
+              <li><a href="#menu-showcase" className="hover:underline">Menu</a></li>
+              <li><a href="#/auth/login" className="hover:underline">Staff Login</a></li>
+            </ul>
+          </div>
+          <div className="space-y-2">
+            <div className="font-bold text-[#2B1B12]">Support</div>
+            <ul className="space-y-1 text-[#6B584C]">
+              <li><a href="#features" className="hover:underline">Help Center</a></li>
+              <li><a href="#features" className="hover:underline">FAQ</a></li>
+              <li><a href="#/super-admin" className="hover:underline">Platform Super-Admin</a></li>
+            </ul>
+          </div>
+          <div className="space-y-2">
+            <div className="font-bold text-[#2B1B12]">Legal</div>
+            <ul className="space-y-1 text-[#6B584C]">
+              <li>Privacy</li>
+              <li>Terms</li>
+              <li>Cookies</li>
+            </ul>
+          </div>
+        </div>
+        <div className="max-w-7xl mx-auto mt-10 pt-6 border-t border-[#E3D5BE] text-center text-[12px] text-[#6B584C]">
+          © 2026 Urban Crave - The Kitchen. All rights reserved.
         </div>
       </footer>
     </div>
