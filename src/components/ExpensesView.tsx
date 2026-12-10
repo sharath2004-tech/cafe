@@ -1,153 +1,453 @@
 import { useEffect, useState } from 'react';
 import { api, getSession } from '../lib/backend';
-import { Camera, Plus, Receipt } from 'lucide-react';
+import { BillReviewModal } from './expenses/BillReviewModal';
+import {
+  ALL_EXPENSE_CATEGORIES,
+  BillPaymentMode,
+  BillRecord,
+  BillStatus,
+  COGS_CATEGORIES,
+  CostType,
+  ExpenseSummary,
+  MasterItemRecord,
+  OPEX_CATEGORIES,
+  QUICK_PRESETS,
+  RecurringExpenseRecord,
+} from './expenses/types';
+import { Camera, FileText, Plus, RefreshCw, Sparkles, Upload } from 'lucide-react';
 
-const CATS = ['Milk', 'Beans', 'Packaging', 'Rent', 'Salary', 'Other'];
+type Tab = 'ledger' | 'upload' | 'manual';
 
 export function ExpensesView({
   onShowToast,
 }: {
   onShowToast: (msg: string, type?: 'success' | 'warning' | 'error' | 'info') => void;
 }) {
-  const [category, setCategory] = useState('Milk');
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [list, setList] = useState<any[]>([]);
-  const [busy, setBusy] = useState(false);
   const session = getSession();
+  const [tab, setTab] = useState<Tab>('ledger');
+  const [summary, setSummary] = useState<ExpenseSummary | null>(null);
+  const [bills, setBills] = useState<BillRecord[]>([]);
+  const [masterItems, setMasterItems] = useState<MasterItemRecord[]>([]);
+  const [recurring, setRecurring] = useState<RecurringExpenseRecord[]>([]);
+  const [reviewBill, setReviewBill] = useState<BillRecord | null>(null);
+  const [extracting, setExtracting] = useState(false);
 
-  const load = () => {
+  // Ledger filters
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = today.slice(0, 8) + '01';
+  const [startDate, setStartDate] = useState(monthStart);
+  const [endDate, setEndDate] = useState(today);
+  const [filterCost, setFilterCost] = useState<'' | CostType>('');
+  const [filterCategory, setFilterCategory] = useState('');
+  const [filterStatus, setFilterStatus] = useState<'' | BillStatus>('');
+
+  // Manual entry state
+  const [mVendor, setMVendor] = useState('');
+  const [mAmount, setMAmount] = useState('');
+  const [mCostType, setMCostType] = useState<CostType>('COGS');
+  const [mCategory, setMCategory] = useState('Vegetables');
+  const [mPayment, setMPayment] = useState<BillPaymentMode>('CASH');
+  const [mDate, setMDate] = useState(today);
+  const [mNotes, setMNotes] = useState('');
+  const [mBusy, setMBusy] = useState(false);
+
+  // Recurring form
+  const [rTitle, setRTitle] = useState('');
+  const [rAmount, setRAmount] = useState('');
+  const [rCategory, setRCategory] = useState('Rent');
+  const [rDay, setRDay] = useState('1');
+
+  const loadAll = () => {
     if (!session?.outlet) return;
-    api('/expenses').then(setList).catch(() => undefined);
+    const qs = new URLSearchParams();
+    if (startDate) qs.set('start_date', startDate);
+    if (endDate) qs.set('end_date', endDate);
+    if (filterCost) qs.set('cost_type', filterCost);
+    if (filterCategory) qs.set('category', filterCategory);
+    if (filterStatus) qs.set('status', filterStatus);
+
+    api<ExpenseSummary>(`/expenses/summary?start_date=${startDate}&end_date=${endDate}`).then(setSummary).catch(() => undefined);
+    api<BillRecord[]>(`/expenses/bills?${qs}`).then(setBills).catch(() => undefined);
+    api<MasterItemRecord[]>('/expenses/master-items').then(setMasterItems).catch(() => undefined);
+    api<RecurringExpenseRecord[]>('/expenses/recurring').then(setRecurring).catch(() => undefined);
   };
 
   useEffect(() => {
-    load();
-  }, [session?.outlet?.id]);
+    loadAll();
+  }, [session?.outlet?.id, startDate, endDate, filterCost, filterCategory, filterStatus]);
 
-  const save = async () => {
-    if (!session?.outlet) {
-      onShowToast('Sign in to Cloud POS first to log expenses', 'warning');
-      return;
-    }
-    setBusy(true);
+  if (!session?.outlet) {
+    return (
+      <div className="p-8 max-w-xl mx-auto text-center text-[#63635D]">
+        Sign in via <b>Cloud Login</b> in the top bar to capture vendor bills with AI OCR, track COGS vs. OpEx, and compute Food Cost %.
+      </div>
+    );
+  }
+
+  const handleUploadExtract = async (file: File) => {
+    setExtracting(true);
     try {
-      const f = new FormData();
-      f.set('category', category);
-      f.set('amount', amount);
-      f.set('note', note);
-      if (file) f.set('receipt', file);
+      const form = new FormData();
+      form.set('file', file);
       const base = (import.meta as any).env?.VITE_API_URL ?? '/api';
-      const r = await fetch(`${base}/expenses`, {
+      const r = await fetch(`${base}/expenses/extract`, {
         method: 'POST',
-        body: f,
+        body: form,
         headers: { Authorization: `Bearer ${session.token}` },
       });
-      if (!r.ok) throw new Error('Failed to save expense');
-      setAmount('');
-      setNote('');
-      setFile(null);
-      onShowToast('Expense logged', 'success');
-      load();
+      if (!r.ok) {
+        const e = await r.json().catch(() => ({}));
+        throw new Error(typeof e.detail === 'string' ? e.detail : 'Bill upload failed');
+      }
+      const draft: BillRecord = await r.json();
+      setReviewBill(draft);
+      loadAll();
     } catch (e) {
       onShowToast((e as Error).message, 'error');
     } finally {
-      setBusy(false);
+      setExtracting(false);
     }
   };
 
-  return (
-    <div className="p-6 max-w-2xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-[22px] font-bold text-[#2B1B12]">1-Minute Daily Expense Logger</h1>
-        <p className="text-[13px] text-[#6B584C]">Log daily cash/UPI purchases with optional receipt photo.</p>
-      </div>
+  const handleManualSave = async () => {
+    setMBusy(true);
+    try {
+      await api('/expenses/manual', {
+        method: 'POST',
+        json: {
+          vendor_name: mVendor,
+          bill_date: mDate,
+          cost_type: mCostType,
+          category: mCategory,
+          amount: Number(mAmount),
+          payment_mode: mPayment,
+          notes: mNotes,
+        },
+      });
+      setMVendor('');
+      setMAmount('');
+      setMNotes('');
+      onShowToast('Expense saved & approved', 'success');
+      loadAll();
+      setTab('ledger');
+    } catch (e) {
+      onShowToast((e as Error).message, 'error');
+    } finally {
+      setMBusy(false);
+    }
+  };
 
-      <div className="bg-white rounded-lg border border-[#E3D5BE] p-5 space-y-4">
-        <div className="flex flex-wrap gap-2">
-          {CATS.map((c) => (
+  const applyPreset = (p: (typeof QUICK_PRESETS)[number]) => {
+    setMCostType(p.cost_type);
+    setMCategory(p.category);
+    setMAmount(String(p.amount));
+    setMPayment(p.payment_mode);
+    setMVendor(p.vendor_name);
+  };
+
+  const handleAddRecurring = async () => {
+    try {
+      await api('/expenses/recurring', {
+        method: 'POST',
+        json: { title: rTitle, cost_type: 'OPEX', category: rCategory, amount: Number(rAmount), day_of_month: Number(rDay) || 1 },
+      });
+      setRTitle('');
+      setRAmount('');
+      onShowToast('Recurring expense added', 'success');
+      loadAll();
+    } catch (e) {
+      onShowToast((e as Error).message, 'error');
+    }
+  };
+
+  const generateRecurring = async () => {
+    const res = await api<{ generated: number }>('/expenses/recurring/generate', { method: 'POST' });
+    onShowToast(`Generated ${res.generated} due draft bill(s)`, 'info');
+    loadAll();
+  };
+
+  const catsForManual = mCostType === 'COGS' ? COGS_CATEGORIES : OPEX_CATEGORIES;
+
+  return (
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
+      {/* Header + Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-bold text-[#282824]">Expenses &amp; AI Bill Capture</h1>
+          <p className="text-[13px] text-[#63635D]">Separate Direct Food/Pkg Costs (COGS) from Operating Expenses (OpEx).</p>
+        </div>
+        <div className="flex bg-white rounded-lg border border-[#DEDFD8] p-1 gap-1">
+          {([
+            ['ledger', 'Expenses Ledger'],
+            ['upload', 'AI Bill Capture'],
+            ['manual', 'Fast Manual & Recurring'],
+          ] as [Tab, string][]).map(([id, label]) => (
             <button
-              key={c}
-              type="button"
-              onClick={() => setCategory(c)}
-              className={`px-3.5 py-2 rounded-md text-[13px] font-semibold border transition-colors ${
-                category === c
-                  ? 'bg-[#6E1414] border-[#6E1414] text-white'
-                  : 'bg-[#FAF6EE] border-[#E3D5BE] text-[#2B1B12]'
+              key={id}
+              onClick={() => setTab(id)}
+              className={`px-3.5 py-2 rounded-md text-[13px] font-semibold transition-colors ${
+                tab === id ? 'bg-[#3D580B] text-white' : 'text-[#282824] hover:bg-[#F7F6F3]'
               }`}
             >
-              {c}
+              {label}
             </button>
           ))}
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium text-[#6B584C] mb-1">Amount (₹)</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full h-[44px] px-3 rounded border border-[#E3D5BE] text-[16px] font-bold tabular-nums"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium text-[#6B584C] mb-1">Note (optional)</label>
-            <input
-              type="text"
-              placeholder="e.g. Nandini 10L"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="w-full h-[44px] px-3 rounded border border-[#E3D5BE] text-[14px]"
-            />
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-[13px] text-[#2B1B12] cursor-pointer">
-          <Camera className="w-4 h-4 text-[#6E1414]" />
-          <span>{file ? `Receipt: ${file.name}` : 'Attach receipt photo (optional)'}</span>
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+      {/* Summary KPI Header */}
+      {summary && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Kpi title="Total COGS (Direct)" value={`₹${summary.total_cogs.toLocaleString('en-IN')}`} sub="Ingredients & packaging" />
+          <Kpi title="Total OpEx (Operating)" value={`₹${summary.total_opex.toLocaleString('en-IN')}`} sub="Gas, rent, salaries, utils" />
+          <Kpi
+            title="Food Cost %"
+            value={`${summary.food_cost_pct}%`}
+            sub={`Sales: ₹${summary.total_sales.toLocaleString('en-IN')}`}
+            accent={summary.food_cost_pct > 35 ? 'text-[#AD3030]' : 'text-[#256044]'}
           />
-        </label>
-
-        <button
-          disabled={busy || !Number(amount)}
-          onClick={save}
-          className="w-full h-[44px] rounded-md bg-[#6E1414] text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-40"
-        >
-          <Plus className="w-4 h-4" />
-          {busy ? 'Saving…' : 'Save Expense'}
-        </button>
-      </div>
-
-      <div className="bg-white rounded-lg border border-[#E3D5BE] divide-y divide-[#E3D5BE]">
-        <div className="px-4 py-3 font-semibold text-[14px] text-[#2B1B12] flex items-center gap-2">
-          <Receipt className="w-4 h-4 text-[#6E1414]" />
-          Today&apos;s Expenses
+          <Kpi
+            title="Net Profit"
+            value={`₹${summary.net_profit.toLocaleString('en-IN')}`}
+            sub={`Gross: ₹${summary.gross_profit.toLocaleString('en-IN')}`}
+            accent={summary.net_profit >= 0 ? 'text-[#256044]' : 'text-[#AD3030]'}
+          />
         </div>
-        {list.length === 0 ? (
-          <p className="p-4 text-[13px] text-[#6B584C]">No expenses logged today.</p>
-        ) : (
-          list.map((e) => (
-            <div key={e.id} className="px-4 py-3 flex justify-between items-center text-[14px]">
-              <div>
-                <span className="font-semibold text-[#2B1B12]">{e.category}</span>
-                {e.note && <span className="text-[#6B584C]"> · {e.note}</span>}
-                {e.has_receipt && <span className="ml-2 text-[11px] text-[#6E1414]">📎 Receipt</span>}
-              </div>
-              <span className="font-bold tabular-nums">₹{Number(e.amount).toLocaleString('en-IN')}</span>
+      )}
+
+      {/* TAB 1: Upload & Extract */}
+      {tab === 'upload' && (
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files?.[0];
+            if (f) handleUploadExtract(f);
+          }}
+          className="bg-white rounded-xl border-2 border-dashed border-[#DEDFD8] p-10 text-center space-y-4"
+        >
+          <div className="w-12 h-12 rounded-full bg-[#EDF3E4] text-[#3D580B] mx-auto flex items-center justify-center">
+            <Sparkles className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-[17px] font-bold text-[#282824]">
+              {extracting ? 'Reading bill with Vision AI…' : 'Drop Vendor Bill (Image or PDF) here'}
+            </h2>
+            <p className="text-[13px] text-[#63635D] mt-1">
+              Auto-extracts vendor, date, GST, and line items, checks math &amp; duplicates, and maps to your stock.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3">
+            <label className="h-11 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer">
+              <Upload className="w-4 h-4" />
+              <span>Choose Image / PDF</span>
+              <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => e.target.files?.[0] && handleUploadExtract(e.target.files[0])} />
+            </label>
+            <label className="h-11 px-5 rounded-lg border border-[#DEDFD8] bg-[#F7F6F3] text-[#282824] text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer">
+              <Camera className="w-4 h-4" />
+              <span>Take Photo</span>
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && handleUploadExtract(e.target.files[0])} />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: Fast Manual Entry & Recurring */}
+      {tab === 'manual' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="bg-white rounded-xl border border-[#DEDFD8] p-5 space-y-4">
+            <h2 className="font-bold text-[16px] text-[#282824]">Fast Manual Entry</h2>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  className="px-3 py-1.5 rounded-full bg-[#EDF3E4] text-[#3D580B] text-[12px] font-semibold hover:bg-[#dfeac9]"
+                >
+                  + {p.label} (₹{p.amount})
+                </button>
+              ))}
             </div>
-          ))
-        )}
-      </div>
+
+            <div className="grid grid-cols-2 gap-3 text-[13px]">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Amount (₹)</label>
+                <input type="number" step="0.01" value={mAmount} onChange={(e) => setMAmount(e.target.value)} className="w-full h-10 px-3 border border-[#DEDFD8] rounded font-bold text-[16px] tabular-nums" placeholder="0.00" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Cost Type</label>
+                <select value={mCostType} onChange={(e) => { const ct = e.target.value as CostType; setMCostType(ct); setMCategory(ct === 'COGS' ? 'Vegetables' : 'LPG Gas'); }} className="w-full h-10 px-2 border border-[#DEDFD8] rounded bg-white">
+                  <option value="COGS">COGS (Direct Cost)</option>
+                  <option value="OPEX">OpEx (Operating)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Category</label>
+                <select value={mCategory} onChange={(e) => setMCategory(e.target.value)} className="w-full h-10 px-2 border border-[#DEDFD8] rounded bg-white">
+                  {catsForManual.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Payment Mode</label>
+                <select value={mPayment} onChange={(e) => setMPayment(e.target.value as BillPaymentMode)} className="w-full h-10 px-2 border border-[#DEDFD8] rounded bg-white">
+                  {(['CASH', 'UPI', 'BANK', 'CREDIT'] as BillPaymentMode[]).map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Date</label>
+                <input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} className="w-full h-10 px-2.5 border border-[#DEDFD8] rounded" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Vendor / Payee</label>
+                <input value={mVendor} onChange={(e) => setMVendor(e.target.value)} placeholder="Optional" className="w-full h-10 px-2.5 border border-[#DEDFD8] rounded" />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Notes</label>
+                <input value={mNotes} onChange={(e) => setMNotes(e.target.value)} placeholder="Optional" className="w-full h-10 px-2.5 border border-[#DEDFD8] rounded" />
+              </div>
+            </div>
+
+            <button
+              disabled={mBusy || !Number(mAmount)}
+              onClick={handleManualSave}
+              className="w-full h-11 rounded-md bg-[#3D580B] text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-40"
+            >
+              <Plus className="w-4 h-4" />
+              {mBusy ? 'Saving…' : 'Save Expense'}
+            </button>
+          </div>
+
+          <div className="bg-white rounded-xl border border-[#DEDFD8] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-[16px] text-[#282824]">Monthly Recurring Bills</h2>
+              <button onClick={generateRecurring} className="px-3 py-1.5 rounded border border-[#DEDFD8] bg-[#F7F6F3] text-[12px] font-semibold flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5" /> Generate Due Drafts
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-2 text-[13px]">
+              <input placeholder="Title (e.g. Shop Rent)" value={rTitle} onChange={(e) => setRTitle(e.target.value)} className="col-span-2 h-9 px-2.5 border border-[#DEDFD8] rounded" />
+              <select value={rCategory} onChange={(e) => setRCategory(e.target.value)} className="h-9 px-2 border border-[#DEDFD8] rounded bg-white">
+                {OPEX_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <input type="number" placeholder="₹ Amount" value={rAmount} onChange={(e) => setRAmount(e.target.value)} className="h-9 px-2 border border-[#DEDFD8] rounded" />
+              <input type="number" min={1} max={28} placeholder="Day (1-28)" value={rDay} onChange={(e) => setRDay(e.target.value)} className="h-9 px-2 border border-[#DEDFD8] rounded" />
+              <button disabled={!rTitle || !Number(rAmount)} onClick={handleAddRecurring} className="col-span-3 h-9 rounded bg-[#282824] text-white font-semibold disabled:opacity-40">
+                Add Monthly Recurring Rule
+              </button>
+            </div>
+            <div className="divide-y divide-[#DEDFD8] text-[13px]">
+              {recurring.map((r) => (
+                <div key={r.id} className="py-2 flex justify-between items-center">
+                  <div><b>{r.title}</b> <span className="text-[#63635D]">· {r.category} · Day {r.day_of_month}</span></div>
+                  <span className="font-bold tabular-nums">₹{r.amount.toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Filterable Expenses Ledger */}
+      {tab === 'ledger' && (
+        <div className="bg-white rounded-xl border border-[#DEDFD8] overflow-hidden">
+          <div className="p-3 border-b border-[#DEDFD8] bg-[#F7F6F3] flex flex-wrap gap-2 items-center text-[13px]">
+            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9 px-2 border border-[#DEDFD8] rounded bg-white" />
+            <span className="text-[#63635D]">to</span>
+            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9 px-2 border border-[#DEDFD8] rounded bg-white" />
+            <select value={filterCost} onChange={(e) => setFilterCost(e.target.value as '' | CostType)} className="h-9 px-2 border border-[#DEDFD8] rounded bg-white">
+              <option value="">All Cost Types</option>
+              <option value="COGS">COGS</option>
+              <option value="OPEX">OpEx</option>
+            </select>
+            <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className="h-9 px-2 border border-[#DEDFD8] rounded bg-white">
+              <option value="">All Categories</option>
+              {ALL_EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as '' | BillStatus)} className="h-9 px-2 border border-[#DEDFD8] rounded bg-white">
+              <option value="">All Status</option>
+              <option value="DRAFT">Draft (Needs Review)</option>
+              <option value="APPROVED">Approved</option>
+            </select>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="bg-[#F7F6F3] border-b border-[#DEDFD8] text-[11px] uppercase text-[#63635D]">
+                <tr>
+                  <th className="p-3">Date</th>
+                  <th className="p-3">Vendor / Title</th>
+                  <th className="p-3">Type</th>
+                  <th className="p-3">Category</th>
+                  <th className="p-3">Payment</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3 text-right">Amount</th>
+                  <th className="p-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DEDFD8]">
+                {bills.length === 0 ? (
+                  <tr><td colSpan={8} className="p-6 text-center text-[#63635D]">No bills match these filters. Upload a bill or use Fast Manual Entry.</td></tr>
+                ) : (
+                  bills.map((b) => (
+                    <tr key={b.id} className="hover:bg-[#F7F6F3]/60">
+                      <td className="p-3 tabular-nums">{b.bill_date}</td>
+                      <td className="p-3 font-medium">
+                        {b.vendor_name_raw || 'Manual Entry'}
+                        {b.has_math_mismatch && <span className="ml-2 text-[11px] text-[#AD3030]">⚠ Math</span>}
+                        {b.is_duplicate && <span className="ml-2 text-[11px] text-[#AD3030]">⚠ Dup</span>}
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${b.cost_type === 'COGS' ? 'bg-[#EDF3E4] text-[#3D580B]' : 'bg-[#EEF2FF] text-[#3730A3]'}`}>
+                          {b.cost_type}
+                        </span>
+                      </td>
+                      <td className="p-3">{b.category}</td>
+                      <td className="p-3">{b.payment_mode}</td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${b.status === 'APPROVED' ? 'bg-[#EAF5EE] text-[#256044]' : 'bg-[#FFF2D1] text-[#825400]'}`}>
+                          {b.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right font-bold tabular-nums">₹{b.total_amount.toLocaleString('en-IN')}</td>
+                      <td className="p-3 text-right">
+                        <button onClick={() => setReviewBill(b)} className="text-[#3D580B] font-semibold inline-flex items-center gap-1 hover:underline">
+                          <FileText className="w-3.5 h-3.5" />
+                          {b.status === 'DRAFT' ? 'Review' : 'View'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {reviewBill && (
+        <BillReviewModal
+          bill={reviewBill}
+          masterItems={masterItems}
+          onMasterItemCreated={(m) => setMasterItems((prev) => [...prev, m])}
+          onClose={() => setReviewBill(null)}
+          onConfirmed={() => {
+            setReviewBill(null);
+            loadAll();
+          }}
+          onShowToast={onShowToast}
+        />
+      )}
+    </div>
+  );
+}
+
+function Kpi({ title, value, sub, accent = 'text-[#282824]' }: { title: string; value: string; sub: string; accent?: string }) {
+  return (
+    <div className="bg-white rounded-xl border border-[#DEDFD8] p-4">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-[#63635D]">{title}</div>
+      <div className={`text-[22px] font-bold tabular-nums mt-0.5 ${accent}`}>{value}</div>
+      <div className="text-[12px] text-[#63635D]">{sub}</div>
     </div>
   );
 }

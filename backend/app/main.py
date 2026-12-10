@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .db import SessionLocal
 from .models import Outlet, SubStatus, User
-from .routers import admin, auth, menu, orders, public, reports, sync_state, whatsapp
+from .routers import admin, auth, bills, menu, orders, public, reports, sync_state, whatsapp
 from .security import decode_token
 from .services.hub import hub
 
@@ -24,7 +24,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Urban Crave POS API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-for r in (auth, menu, orders, reports, public, whatsapp, admin, sync_state):
+for r in (auth, menu, orders, reports, public, whatsapp, admin, sync_state, bills):
     app.include_router(r.router)
 
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)

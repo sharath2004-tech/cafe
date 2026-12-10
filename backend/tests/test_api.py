@@ -1,7 +1,7 @@
 import os
 import uuid
 
-os.environ["DATABASE_URL"] = "sqlite:///./test.db"
+os.environ["CAFE_DATABASE_URL"] = "sqlite:///./test.db"
 if os.path.exists("test.db"):
     os.remove("test.db")
 
@@ -101,3 +101,28 @@ def test_public_order_uses_server_prices_and_csv():
     oid = r.json()["order_id"]
     acc = client.post(f"/orders/{oid}/accept", headers=a)
     assert acc.status_code == 200 and acc.json()["kot"]["kot_no"] == 2  # 1 was used by earlier test
+
+
+def test_expenses_bill_capture_and_pnl():
+    a = login("owner_a")
+    mi = client.post("/expenses/master-items", headers=a, json={"name": "Cooking Oil", "base_unit": "ml"}).json()
+    ext = client.post("/expenses/extract", headers=a, files={"file": ("bill.jpg", b"\xff\xd8\xff\xe0test", "image/jpeg")})
+    assert ext.status_code == 200
+    bill_id = ext.json()["id"]
+    conf = client.post(f"/expenses/{bill_id}/confirm", headers=a, json={
+        "vendor_name": "Metro Cash", "bill_date": "2026-12-10", "invoice_number": "INV-1",
+        "cost_type": "COGS", "category": "Groceries", "subtotal": 2000, "tax_amount": 100, "total_amount": 2100,
+        "payment_mode": "UPI", "line_items": [{
+            "raw_text": "Sunflower Oil Tin", "master_item_id": mi["id"], "quantity": 1, "unit": "tin",
+            "unit_price": 2000, "line_total": 2000, "unit_multiplier": 15000, "remember_alias": True,
+        }],
+    })
+    assert conf.status_code == 200 and conf.json()["status"] == "APPROVED"
+    items = client.get("/expenses/master-items", headers=a).json()
+    assert items[0]["current_stock_qty"] == 15000
+    assert client.post("/expenses/manual", headers=a, json={
+        "vendor_name": "Indane", "cost_type": "OPEX", "category": "LPG Gas", "amount": 1850, "payment_mode": "CASH"
+    }).status_code == 200
+    s = client.get("/expenses/summary?start_date=2026-12-01&end_date=2026-12-31&total_sales=10000", headers=a).json()
+    assert s["total_cogs"] == 2100 and s["total_opex"] == 1850
+    assert s["food_cost_pct"] == 21.0 and s["gross_profit"] == 7900 and s["net_profit"] == 6050

@@ -231,3 +231,121 @@ class OutletState(Base):
     data: Mapped[dict | list] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     __table_args__ = (UniqueConstraint("outlet_id", "key"),)
+
+
+class CostType(str, enum.Enum):
+    COGS = "COGS"
+    OPEX = "OPEX"
+
+
+class BaseUnit(str, enum.Enum):
+    g = "g"
+    ml = "ml"
+    pcs = "pcs"
+
+
+class BillPaymentMode(str, enum.Enum):
+    CASH = "CASH"
+    UPI = "UPI"
+    BANK = "BANK"
+    CREDIT = "CREDIT"
+
+
+class BillStatus(str, enum.Enum):
+    DRAFT = "DRAFT"
+    APPROVED = "APPROVED"
+
+
+class BillSource(str, enum.Enum):
+    OCR_UPLOAD = "OCR_UPLOAD"
+    MANUAL = "MANUAL"
+    RECURRING = "RECURRING"
+
+
+class Vendor(Base):
+    __tablename__ = "vendors"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    default_cost_type: Mapped[CostType] = mapped_column(Enum(CostType), default=CostType.COGS)
+    default_category: Mapped[str] = mapped_column(String(60), default="Dairy")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (UniqueConstraint("outlet_id", "name"),)
+
+
+class MasterItem(Base):
+    __tablename__ = "master_items"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    base_unit: Mapped[BaseUnit] = mapped_column(Enum(BaseUnit), default=BaseUnit.g)
+    current_stock_qty: Mapped[float] = mapped_column(Numeric(14, 3), default=0)
+    latest_unit_cost: Mapped[float] = mapped_column(Numeric(12, 4), default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    __table_args__ = (UniqueConstraint("outlet_id", "name"),)
+
+
+class VendorItemAlias(Base):
+    __tablename__ = "vendor_item_aliases"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    vendor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vendors.id"), index=True)
+    raw_bill_text: Mapped[str] = mapped_column(String(240))  # normalized lowercase
+    master_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("master_items.id"))
+    unit_multiplier: Mapped[float] = mapped_column(Numeric(12, 4), default=1)
+    __table_args__ = (UniqueConstraint("vendor_id", "raw_bill_text"),)
+
+
+class Bill(Base):
+    __tablename__ = "bills"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    vendor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vendors.id"), nullable=True, index=True)
+    vendor_name_raw: Mapped[str] = mapped_column(String(160), default="")
+    bill_date: Mapped[date] = mapped_column(Date, default=date.today, index=True)
+    invoice_number: Mapped[str] = mapped_column(String(80), default="")
+    cost_type: Mapped[CostType] = mapped_column(Enum(CostType), default=CostType.COGS)
+    category: Mapped[str] = mapped_column(String(60), default="Other")
+    subtotal: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    tax_amount: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    total_amount: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    payment_mode: Mapped[BillPaymentMode] = mapped_column(Enum(BillPaymentMode), default=BillPaymentMode.CASH)
+    image_url: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[BillStatus] = mapped_column(Enum(BillStatus), default=BillStatus.DRAFT, index=True)
+    entry_source: Mapped[BillSource] = mapped_column(Enum(BillSource), default=BillSource.MANUAL)
+    has_math_mismatch: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_duplicate: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[str] = mapped_column(String(400), default="")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    line_items: Mapped[list["BillLineItem"]] = relationship(back_populates="bill", cascade="all, delete-orphan")
+    __table_args__ = (Index("ix_bills_outlet_date", "outlet_id", "bill_date"),)
+
+
+class BillLineItem(Base):
+    __tablename__ = "bill_line_items"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bills.id"), index=True)
+    raw_text: Mapped[str] = mapped_column(String(240))
+    master_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("master_items.id"), nullable=True)
+    quantity: Mapped[float] = mapped_column(Numeric(12, 3), default=1)
+    unit: Mapped[str] = mapped_column(String(30), default="pcs")
+    unit_price: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    line_total: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    unit_multiplier: Mapped[float] = mapped_column(Numeric(12, 4), default=1)
+    confidence_score: Mapped[float] = mapped_column(Numeric(4, 3), default=1.0)
+    bill: Mapped[Bill] = relationship(back_populates="line_items")
+
+
+class RecurringExpense(Base):
+    __tablename__ = "recurring_expenses"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    cost_type: Mapped[CostType] = mapped_column(Enum(CostType), default=CostType.OPEX)
+    category: Mapped[str] = mapped_column(String(60), default="Rent")
+    amount: Mapped[float] = mapped_column(Numeric(12, 2))
+    day_of_month: Mapped[int] = mapped_column(Integer, default=1)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_generated_month: Mapped[str] = mapped_column(String(7), default="")  # YYYY-MM

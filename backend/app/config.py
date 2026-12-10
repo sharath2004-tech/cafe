@@ -21,5 +21,8 @@ class Settings(BaseSettings):
     wa_phone_number_id: str = ""
     wa_confirm_template: str = "order_confirmation"
 
+    gemini_api_key: str = ""
+    openai_api_key: str = ""
+
 
 settings = Settings()
