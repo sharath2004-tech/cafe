@@ -39,6 +39,18 @@ export function SuperAdminView({
   }
 
   const create = async () => {
+    if (!f.cafe_name.trim() || !f.owner_name.trim() || !f.owner_username.trim()) {
+      onShowToast('Cafe name, owner name, and owner username are required.', 'warning');
+      return;
+    }
+    if (!/^[a-z0-9-]{3,40}$/.test(f.slug)) {
+      onShowToast('URL slug must be 3–40 lowercase letters, numbers, or hyphens (e.g. urban-crave-2).', 'warning');
+      return;
+    }
+    if (!/^\d{4,6}$/.test(f.owner_pin)) {
+      onShowToast('Owner PIN must be 4 to 6 digits.', 'warning');
+      return;
+    }
     try {
       await api('/admin/outlets', {
         method: 'POST',

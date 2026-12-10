@@ -54,7 +54,13 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
   }
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
-    throw new Error(typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail ?? r.statusText));
+    const msg =
+      typeof e.detail === 'string'
+        ? e.detail
+        : Array.isArray(e.detail)
+        ? e.detail.map((d: any) => `${(d.loc || []).slice(-1)[0] || 'field'}: ${d.msg}`).join('; ')
+        : JSON.stringify(e.detail ?? r.statusText);
+    throw new Error(msg);
   }
   return r.headers.get('content-type')?.includes('json') ? r.json() : (r.text() as any);
 }
