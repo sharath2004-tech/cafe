@@ -12,6 +12,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Category, DiningTable, MenuItem, Outlet, OutletState, Role
 from ..security import Ctx, roles, tenant_ctx
+from ..services.storage_svc import save_file
 
 router = APIRouter(tags=["sync"])
 staff = roles(Role.OWNER, Role.CASHIER, Role.CAPTAIN)
@@ -65,11 +66,9 @@ async def upload_image(file: UploadFile = File(...), ctx: Ctx = Depends(manager)
     data = await file.read()
     if len(data) > 5_000_000:
         raise HTTPException(413, "Image must be under 5 MB")
-    folder = Path(settings.upload_dir) / str(ctx.outlet_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4()}{ext}"
-    (folder / name).write_bytes(data)
-    return {"url": f"/api/uploads/{ctx.outlet_id}/{name}"}
+    key = f"{ctx.outlet_id}/{uuid.uuid4()}{ext}"
+    url = save_file(key, data, file.content_type or "image/jpeg")
+    return {"url": url}
 
 
 class CatSync(BaseModel):

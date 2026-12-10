@@ -17,6 +17,7 @@ from ..models import (
 )
 from ..security import Ctx, roles
 from ..services.bill_ocr import extract_bill_with_vision
+from ..services.storage_svc import save_file
 
 router = APIRouter(prefix="/expenses", tags=["expenses-bills"])
 staff = roles(Role.OWNER, Role.CASHIER)
@@ -94,11 +95,8 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
     if len(raw) > 10_000_000:
         raise HTTPException(413, "File must be under 10 MB")
 
-    folder = Path(settings.upload_dir) / str(ctx.outlet_id) / "bills"
-    folder.mkdir(parents=True, exist_ok=True)
-    fname = f"{uuid.uuid4()}{ext}"
-    (folder / fname).write_bytes(raw)
-    image_url = f"/api/uploads/{ctx.outlet_id}/bills/{fname}"
+    key = f"{ctx.outlet_id}/bills/{uuid.uuid4()}{ext}"
+    image_url = save_file(key, raw, mime)
 
     ocr = await extract_bill_with_vision(raw, mime)
     vendor_name = (ocr.get("vendor_name") or "").strip()

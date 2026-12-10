@@ -24,5 +24,12 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openai_api_key: str = ""
 
+    # Cloudflare R2 / S3-compatible object storage (optional; falls back to local disk if unset)
+    s3_endpoint_url: str = ""      # e.g. https://<account_id>.r2.cloudflarestorage.com
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_bucket: str = ""
+    s3_public_url: str = ""        # e.g. https://pub-xxxx.r2.dev or https://cdn.yourdomain.com
+
 
 settings = Settings()

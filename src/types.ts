@@ -17,7 +17,10 @@ export type ActiveNav =
 
 export type NavTab = ActiveNav;
 
-export type Route = { kind: 'landing' } | { kind: 'app'; nav: ActiveNav; zReportToday?: boolean };
+export type Route =
+  | { kind: 'landing' }
+  | { kind: 'super_admin_login' }
+  | { kind: 'app'; nav: ActiveNav; zReportToday?: boolean };
 
 export type ServiceStatus =
   | 'draft'

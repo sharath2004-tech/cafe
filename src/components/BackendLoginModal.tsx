@@ -82,6 +82,15 @@ export function BackendLoginModal({ isOpen, onClose, onSuccess }: Props) {
         >
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        <div className="text-center pt-1">
+          <a
+            href="#/super-admin"
+            onClick={onClose}
+            className="text-[12px] text-[#6B584C] hover:text-[#2B1B12] underline"
+          >
+            Platform Super-Admin Login →
+          </a>
+        </div>
       </div>
     </div>
   );

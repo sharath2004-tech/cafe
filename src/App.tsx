@@ -32,6 +32,7 @@ import { IncomingOrdersBanner } from './components/IncomingOrdersBanner';
 import { ExpensesView } from './components/ExpensesView';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { SuperAdminView } from './components/SuperAdminView';
+import { SuperAdminLoginView } from './components/SuperAdminLoginView';
 import {
   BackendSession,
   fetchBackendMenu,
@@ -87,6 +88,9 @@ function parseHashRoute(): Route {
   }
   const clean = raw.replace(/^#\/?/, '');
   const [pathPart, queryPart] = clean.split('?');
+  if (pathPart === 'super-admin') {
+    return { kind: 'super_admin_login' };
+  }
   const seg = pathPart.split('/')[0] as ActiveNav;
   if (VALID_NAVS.has(seg)) {
     const params = new URLSearchParams(queryPart || '');
@@ -294,7 +298,28 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route.kind === 'landing') {
+    if (route.kind === 'super_admin_login') {
+    if (cloudSession?.role === 'SUPER_ADMIN') {
+      return <SuperAdminView onShowToast={showToast} />;
+    }
+    return (
+      <>
+        <SuperAdminLoginView
+          onSuccess={(s) => {
+            setCloudSession(s);
+            navigateTo('admin');
+            showToast('Signed in as Platform Super-Admin', 'success');
+          }}
+          onBackToPos={() => {
+            window.location.hash = '#/';
+          }}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
+  if (route.kind === 'landing') {
       document.title = 'Urban Crave · The Kitchen';
     } else {
       if (!isNavAllowed(effectiveRole, route.nav)) {
@@ -596,12 +621,54 @@ export function App() {
           hydrateFromCloud().catch(() => undefined);
         }
         showToast(`Signed in to ${s.outlet?.name || 'Platform Admin'} (${s.role})`, 'success');
-        if (route.kind === 'landing') {
+        if (route.kind === 'super_admin_login') {
+    if (cloudSession?.role === 'SUPER_ADMIN') {
+      return <SuperAdminView onShowToast={showToast} />;
+    }
+    return (
+      <>
+        <SuperAdminLoginView
+          onSuccess={(s) => {
+            setCloudSession(s);
+            navigateTo('admin');
+            showToast('Signed in as Platform Super-Admin', 'success');
+          }}
+          onBackToPos={() => {
+            window.location.hash = '#/';
+          }}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
+  if (route.kind === 'landing') {
           navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
         }
       }}
     />
   );
+
+  if (route.kind === 'super_admin_login') {
+    if (cloudSession?.role === 'SUPER_ADMIN') {
+      return <SuperAdminView onShowToast={showToast} />;
+    }
+    return (
+      <>
+        <SuperAdminLoginView
+          onSuccess={(s) => {
+            setCloudSession(s);
+            navigateTo('admin');
+            showToast('Signed in as Platform Super-Admin', 'success');
+          }}
+          onBackToPos={() => {
+            window.location.hash = '#/';
+          }}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
 
   if (route.kind === 'landing') {
     return (
