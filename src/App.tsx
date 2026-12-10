@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import {
   ActiveNav,
   Customer,
@@ -299,27 +300,8 @@ export function App() {
 
   useEffect(() => {
     if (route.kind === 'super_admin_login') {
-    if (cloudSession?.role === 'SUPER_ADMIN') {
-      return <SuperAdminView onShowToast={showToast} />;
-    }
-    return (
-      <>
-        <SuperAdminLoginView
-          onSuccess={(s) => {
-            setCloudSession(s);
-            navigateTo('admin');
-            showToast('Signed in as Platform Super-Admin', 'success');
-          }}
-          onBackToPos={() => {
-            window.location.hash = '#/';
-          }}
-        />
-        <Toast toasts={toasts} onDismiss={removeToast} />
-      </>
-    );
-  }
-
-  if (route.kind === 'landing') {
+      document.title = 'Platform Super-Admin · Urban Crave';
+    } else if (route.kind === 'landing') {
       document.title = 'Urban Crave · The Kitchen';
     } else {
       if (!isNavAllowed(effectiveRole, route.nav)) {
@@ -335,6 +317,55 @@ export function App() {
     }, 20);
     return () => window.clearTimeout(timer);
   }, [route, effectiveRole]);
+
+  const backStateRef = useRef({ route, isCloudLoginOpen, receiptOrder, effectiveRole, lastBackAt: 0 });
+  backStateRef.current = {
+    route,
+    isCloudLoginOpen,
+    receiptOrder,
+    effectiveRole,
+    lastBackAt: backStateRef.current.lastBackAt,
+  };
+
+  useEffect(() => {
+    let handle: { remove: () => Promise<void> } | null = null;
+    CapApp.addListener('backButton', () => {
+      const st = backStateRef.current;
+      if (st.isCloudLoginOpen) {
+        setIsCloudLoginOpen(false);
+        return;
+      }
+      if (st.receiptOrder) {
+        setReceiptOrder(null);
+        return;
+      }
+      if (st.route.kind === 'super_admin_login') {
+        window.location.hash = '#/';
+        return;
+      }
+      if (st.route.kind === 'app') {
+        const homeNav = DEFAULT_NAV_BY_ROLE[st.effectiveRole];
+        if (st.route.nav !== homeNav) {
+          window.location.hash = `#/${homeNav}`;
+        } else {
+          window.location.hash = '#/';
+        }
+        return;
+      }
+      const nowMs = Date.now();
+      if (nowMs - st.lastBackAt < 2000) {
+        CapApp.exitApp();
+      } else {
+        backStateRef.current.lastBackAt = nowMs;
+        showToast('Press back again to exit', 'info');
+      }
+    }).then((h) => {
+      handle = h;
+    });
+    return () => {
+      handle?.remove();
+    };
+  }, []);
 
   const navigateTo = (nav: ActiveNav) => {
     window.location.hash = `#/${nav}`;

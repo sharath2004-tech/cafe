@@ -519,7 +519,7 @@ export function Landing({
 
       {/* 5.2 Sticky Top Bar */}
       <header
-        className={`sticky top-0 z-30 h-16 px-5 md:px-6 lg:px-8 xl:px-10 transition-colors ${
+        className={`sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 xl:px-10 transition-colors ${
           scrolled ? 'border-b border-[#E3D5BE]' : 'border-b border-transparent'
         }`}
         style={{
@@ -537,9 +537,9 @@ export function Landing({
               alt="Urban Crave — The Kitchen"
               className="w-10 h-10 rounded-full border-2 border-[#B88635] object-cover shadow-sm"
             />
-            <div className="flex flex-col leading-none">
-              <span>Urban Crave</span>
-              <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.14em] text-[#B88635] mt-0.5">
+            <div className="flex flex-col leading-none shrink-0">
+              <span className="whitespace-nowrap">Urban Crave</span>
+              <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.14em] text-[#B88635] mt-0.5 whitespace-nowrap">
                 The Kitchen
               </span>
             </div>
@@ -563,7 +563,7 @@ export function Landing({
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {cloudSession ? (
               <>
                 <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDF4E7] border border-[#B88635]/50 text-[12px] font-semibold text-[#6E1414]">
@@ -573,7 +573,7 @@ export function Landing({
                   type="button"
                   onClick={onLogoutCloud}
                   title="Sign out"
-                  className="h-11 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[#6B584C] hover:text-[#2B1B12] hover:bg-[#F2E9D8] flex items-center gap-1.5 text-[13px] font-medium"
+                  className="h-10 sm:h-11 px-2.5 sm:px-3 rounded-lg border border-[#E3D5BE] bg-white text-[#6B584C] hover:text-[#2B1B12] hover:bg-[#F2E9D8] flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap"
                 >
                   <LogOut className="w-4 h-4" />
                   <span className="hidden md:inline">Sign out</span>
@@ -583,23 +583,24 @@ export function Landing({
               <button
                 type="button"
                 onClick={onOpenCloudLogin}
-                className="h-11 px-4 rounded-lg border border-[#B88635] bg-[#FDFBF7] text-[#2B1B12] font-sans font-semibold text-[14px] hover:bg-[#FDF4E7] flex items-center gap-2"
+                className="h-10 sm:h-11 px-3 sm:px-4 rounded-lg border border-[#B88635] bg-[#FDFBF7] text-[#2B1B12] font-sans font-semibold text-[13px] sm:text-[14px] hover:bg-[#FDF4E7] flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Lock className="w-4 h-4 text-[#6E1414]" />
-                <span>Staff Sign In</span>
+                <Lock className="w-4 h-4 text-[#6E1414] shrink-0" />
+                <span className="sm:hidden">Sign In</span>
+                <span className="hidden sm:inline">Staff Sign In</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => onNavigate(primaryNav)}
-              className="h-11 px-5 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 shadow-sm"
+              className="h-10 sm:h-11 px-3 sm:px-5 rounded-lg bg-[#6E1414] text-white font-sans font-semibold text-[13px] sm:text-[15px] hover:bg-[#550E0E] active:bg-[#3F0A0A] flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2 shadow-sm whitespace-nowrap"
             >
               <span className="hidden md:inline">
                 {cloudSession ? `Open ${ROLE_LABELS[effectiveRole]}` : 'Open Register'}
               </span>
               <span className="md:hidden">Open POS</span>
-              <ArrowRight className="w-[18px] h-[18px]" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
