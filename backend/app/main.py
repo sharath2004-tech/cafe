@@ -52,7 +52,10 @@ async def ws_endpoint(ws: WebSocket, token: str):
     oid = uuid.UUID(outlet_id)
     with SessionLocal() as db:
         u, o = db.get(User, uuid.UUID(data["sub"])), db.get(Outlet, oid)
-        if not u or not u.active or o.subscription_status == SubStatus.SUSPENDED:
+        if not u or not u.active or not o:
+            await ws.close(code=4401)
+            return
+        if o.subscription_status == SubStatus.SUSPENDED:
             await ws.close(code=4403)
             return
     await hub.join(oid, ws)

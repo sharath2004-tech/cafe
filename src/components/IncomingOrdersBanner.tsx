@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, BackendSession, wsUrl } from '../lib/backend';
+import { api, BackendSession, setSession, wsUrl } from '../lib/backend';
 import { buildKot } from '../lib/escpos';
 import { isPrinterReady, printBytes } from '../lib/printer';
 import type { Order, RestaurantSettings } from '../types';
@@ -62,8 +62,12 @@ export function IncomingOrdersBanner({
       ws.onopen = () => {
         ping = window.setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000);
       };
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         window.clearInterval(ping);
+        if (ev.code === 4401 || ev.code === 4403) {
+          setSession(null);
+          return;
+        }
         if (!stop) window.setTimeout(connect, 3000);
       };
     };
