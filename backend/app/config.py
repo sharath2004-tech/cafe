@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     openai_api_key: str = ""
+    google_client_id: str = ""
 
     # Cloudflare R2 / S3-compatible object storage (optional; falls back to local disk if unset)
     s3_endpoint_url: str = ""      # e.g. https://<account_id>.r2.cloudflarestorage.com

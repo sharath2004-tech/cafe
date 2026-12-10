@@ -261,7 +261,7 @@ export function Navigation({
     ));
 
   return (
-    <div className="flex-1 flex flex-col w-full h-screen overflow-hidden">
+    <div className="flex-1 flex flex-col w-full h-screen overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       {/* 56px Top Bar */}
       <header className="h-[56px] bg-[#FFFFFF] border-b border-[#E3D5BE] px-4 flex items-center justify-between z-20 shrink-0 select-none no-print">
         <div className="flex items-center gap-3">
@@ -388,17 +388,41 @@ export function Navigation({
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* Desktop & Tablet Sidebar */}
-        <aside className="hidden md:flex flex-col md:w-[72px] lg:w-[200px] bg-[#FFFFFF] border-r border-[#E3D5BE] py-2 px-2 shrink-0 overflow-y-auto no-print">
+        <aside className="hidden md:flex flex-col md:w-[76px] lg:w-[216px] bg-[#FFFFFF] border-r border-[#E3D5BE] py-3 px-2.5 shrink-0 overflow-y-auto no-print">
           <nav className="flex-1 flex flex-col" aria-label="Main navigation">
             {renderNavItems(false)}
           </nav>
         </aside>
 
         {/* Main View Container */}
-        <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#FAF6EE]">
+        <main key={activeNav} className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#FAF6EE] view-enter">
           {children}
         </main>
       </div>
+
+      {/* Mobile Bottom Quick-Nav Bar (Petpooja-style) */}
+      <nav className="md:hidden h-[58px] bg-white border-t border-[#E3D5BE] flex items-center justify-around px-1 shrink-0 no-print" aria-label="Quick navigation">
+        {NAV_GROUPS.flatMap((g) => g.items)
+          .filter((it) => (!allowedNavs || allowedNavs.includes(it.id)) && ['register', 'tables', 'orders', 'kitchen', 'expenses'].includes(it.id))
+          .slice(0, 5)
+          .map((it) => {
+            const Icon = it.icon;
+            const active = activeNav === it.id;
+            return (
+              <button
+                key={it.id}
+                type="button"
+                onClick={() => handleNavClick(it.id)}
+                className={`flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  active ? 'text-[#6E1414]' : 'text-[#6B584C]'
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${active ? 'scale-110 transition-transform' : ''}`} />
+                <span className="truncate max-w-[64px]">{it.label}</span>
+              </button>
+            );
+          })}
+      </nav>
 
       {/* Mobile Drawer */}
       {mobileDrawerOpen && (

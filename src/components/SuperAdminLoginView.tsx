@@ -53,7 +53,7 @@ export function SuperAdminLoginView({
         <div className="space-y-3">
           <input
             className="w-full h-11 px-3 rounded-lg border border-[#E3D5BE] text-[14px]"
-            placeholder="Super-Admin username (e.g. admin)"
+            placeholder="Super-Admin Gmail or username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoCapitalize="none"

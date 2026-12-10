@@ -81,6 +81,8 @@ class User(Base):
     outlet_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("outlets.id"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(100))
     username: Mapped[str] = mapped_column(String(50), unique=True)
+    email: Mapped[str | None] = mapped_column(String(200), unique=True, nullable=True, index=True)
+    auth_provider: Mapped[str] = mapped_column(String(20), default="pin")
     pin_hash: Mapped[str] = mapped_column(String(100))
     role: Mapped[Role] = mapped_column(Enum(Role))
     active: Mapped[bool] = mapped_column(Boolean, default=True)

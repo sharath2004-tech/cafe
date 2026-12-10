@@ -30,6 +30,21 @@ body {
   background-color: #FAF6EE;
   color: #2B1B12;
   -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+}
+
+button, a, select, input {
+  touch-action: manipulation;
+}
+
+@keyframes viewFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.view-enter {
+  animation: viewFadeIn 180ms ease-out;
 }
 
 /* Fraunces for recipe titles, hero banners, headings, and restaurant branding */

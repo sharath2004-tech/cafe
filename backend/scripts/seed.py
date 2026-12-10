@@ -12,7 +12,7 @@ def seed_initial_data() -> None:
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         if not db.scalar(select(User).where(User.username == "admin")):
-            db.add(User(name="Platform Admin", username="admin", pin_hash=hash_pin("123456"), role=Role.SUPER_ADMIN))
+            db.add(User(name="Platform Admin", username="admin", email="admin@urbancrave.in", pin_hash=hash_pin("123456"), role=Role.SUPER_ADMIN))
 
         if not db.scalar(select(Outlet).where(Outlet.slug == "urban-crave")):
             org = Organization(name="Urban Crave Hospitality")
@@ -33,7 +33,7 @@ def seed_initial_data() -> None:
             db.add(o)
             db.flush()
 
-            db.add(User(outlet_id=o.id, name="Owner", username="owner", pin_hash=hash_pin("1234"), role=Role.OWNER))
+            db.add(User(outlet_id=o.id, name="Owner", username="owner", email="owner@urbancrave.in", pin_hash=hash_pin("1234"), role=Role.OWNER))
             db.add(User(outlet_id=o.id, name="Cashier", username="cashier", pin_hash=hash_pin("2222"), role=Role.CASHIER))
             db.add(User(outlet_id=o.id, name="Captain", username="captain", pin_hash=hash_pin("3333"), role=Role.CAPTAIN))
 
