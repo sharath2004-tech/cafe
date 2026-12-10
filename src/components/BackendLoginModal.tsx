@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, BackendSession, setSession } from '../lib/backend';
 import { KeyRound, Mail, Store, X } from 'lucide-react';
+import { ThinkingOrb } from './ThinkingOrb';
 
 interface Props {
   isOpen: boolean;
@@ -222,8 +223,9 @@ export function BackendLoginModal({ isOpen, onClose, onSuccess }: Props) {
             <button
               disabled={busy || !emailOrUser || pin.length < 4}
               onClick={submitCredentials}
-              className="w-full h-11 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold disabled:opacity-40 transition-colors"
+              className="w-full h-11 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-2"
             >
+              {busy && <ThinkingOrb state="thinking" size={22} />}
               {busy ? 'Signing in…' : 'Sign in'}
             </button>
 

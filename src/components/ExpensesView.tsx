@@ -15,6 +15,7 @@ import {
   RecurringExpenseRecord,
 } from './expenses/types';
 import { Camera, FileText, Plus, RefreshCw, Sparkles, Upload } from 'lucide-react';
+import { ThinkingOrb } from './ThinkingOrb';
 
 type Tab = 'ledger' | 'upload' | 'manual';
 
@@ -226,8 +227,14 @@ export function ExpensesView({
           }}
           className="bg-white rounded-xl border-2 border-dashed border-[#DEDFD8] p-10 text-center space-y-4"
         >
-          <div className="w-12 h-12 rounded-full bg-[#EDF3E4] text-[#3D580B] mx-auto flex items-center justify-center">
-            <Sparkles className="w-6 h-6" />
+          <div className="w-16 h-16 mx-auto flex items-center justify-center">
+            {extracting ? (
+              <ThinkingOrb state="searching" size={64} />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-[#EDF3E4] text-[#3D580B] flex items-center justify-center">
+                <Sparkles className="w-6 h-6" />
+              </div>
+            )}
           </div>
           <div>
             <h2 className="text-[17px] font-bold text-[#282824]">
