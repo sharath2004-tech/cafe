@@ -288,7 +288,8 @@ export function pushSettings(s: RestaurantSettings) {
 }
 
 export function pushCatalog(categories: Category[], menuItems: MenuItem[], modifierGroups: ModifierGroup[]) {
-  if (!getSession()?.outlet) return;
+  const s = getSession();
+  if (!s?.outlet || s.role === 'CUSTOMER') return;
   const catMap = new Map(categories.map((c) => [c.id, c.name]));
   const grpMap = new Map(modifierGroups.map((g) => [g.id, g]));
   api('/menu/sync', {
@@ -322,7 +323,8 @@ export function pushCatalog(categories: Category[], menuItems: MenuItem[], modif
 }
 
 export function pushTables(tables: RestaurantTable[]) {
-  if (!getSession()?.outlet) return;
+  const s = getSession();
+  if (!s?.outlet || s.role === 'CUSTOMER') return;
   api('/tables/sync', {
     method: 'PUT',
     json: tables.map((t) => ({

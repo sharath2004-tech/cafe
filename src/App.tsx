@@ -205,11 +205,13 @@ export function App() {
 
   useEffect(() => startAutoSync(() => settings, 10_000), [settings]);
   useEffect(() => {
-    if (cloudSession?.outlet) hydrateFromCloud().catch(() => undefined);
-  }, [cloudSession?.outlet?.id]);
+    if (cloudSession?.outlet && cloudSession.role !== 'CUSTOMER') {
+      hydrateFromCloud().catch(() => undefined);
+    }
+  }, [cloudSession?.outlet?.id, cloudSession?.role]);
 
   const syncFromBackend = async (session: BackendSession | null) => {
-    if (!session?.outlet) return;
+    if (!session?.outlet || session.role === 'CUSTOMER') return;
     try {
       await syncDirtyOrders(settings);
       const [menuRes, tablesRes] = await Promise.all([
@@ -282,10 +284,10 @@ export function App() {
   };
 
   useEffect(() => {
-    if (cloudSession?.outlet) {
+    if (cloudSession?.outlet && cloudSession.role !== 'CUSTOMER') {
       syncFromBackend(cloudSession);
     }
-  }, [cloudSession?.outlet?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cloudSession?.outlet?.id, cloudSession?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (
     message: string,
@@ -329,49 +331,10 @@ export function App() {
 
   useEffect(() => {
     if (route.kind === 'unified_login') {
-    return (
-      <>
-        <UnifiedLoginPage
-          initialMode={route.mode ?? 'login'}
-          redirectPath={route.redirect}
-          pendingAddSlug={route.addSlug}
-          onAuthComplete={(s, targetHash) => {
-            setCloudSession(s);
-            if (s.outlet && s.role !== 'CUSTOMER') hydrateFromCloud().catch(() => undefined);
-            showToast(`Welcome, ${s.name}`, 'success');
-            window.location.hash = targetHash;
-          }}
-        />
-        <Toast toasts={toasts} onDismiss={removeToast} />
-      </>
-    );
-  }
-
-  if (
-    route.kind === 'storefront_menu' &&
-    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug))
-  ) {
-    return (
-      <>
-        <StorefrontMenuPage
-          menuItems={menuItems}
-          session={cloudSession}
-          initialAddSlug={route.addSlug}
-          openCartInitially={Boolean(route.openCart)}
-          onLogout={handleLogoutCloud}
-        />
-        <Toast toasts={toasts} onDismiss={removeToast} />
-      </>
-    );
-  }
-
-  // Strict React Route Guard: Customers cannot access POS/KDS/Admin portals
-  if (cloudSession?.role === 'CUSTOMER' && route.kind === 'app') {
-    window.location.hash = '#/menu';
-    return null;
-  }
-
-  if (route.kind === 'super_admin_login') {
+      document.title = 'Sign In · Urban Crave';
+    } else if (route.kind === 'storefront_menu') {
+      document.title = 'Menu · Urban Crave';
+    } else if (route.kind === 'super_admin_login') {
       document.title = 'Platform Super-Admin · Urban Crave';
     } else if (route.kind === 'auth') {
       document.title = 'Sign In · Urban Crave';
