@@ -811,6 +811,13 @@ export function App() {
               onBumpLines={handleBumpLines}
               onUnbumpLines={unbumpLines}
               onShowToast={showToast}
+              onToggleItemStock={(item, available) => {
+                saveMenuItem({ ...item, available });
+                showToast(
+                  `${item.name} marked ${available ? 'In Stock' : 'Out of Stock'}`,
+                  available ? 'success' : 'warning'
+                );
+              }}
               onNavigateRegister={() => navigateTo('register')}
             />
           )}

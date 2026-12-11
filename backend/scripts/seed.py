@@ -27,6 +27,15 @@ def ensure_columns() -> None:
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_u ON users(email)"))
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_u ON users(phone)"))
         conn.execute(text("UPDATE users SET email_verified = TRUE WHERE (auth_provider IS NULL OR auth_provider IN ('pin','google')) AND (email_verified IS NULL OR email_verified = FALSE)"))
+        for tbl, col, ddl in [
+            ("menu_items", "storage_provider", "VARCHAR(20) DEFAULT 'local'"),
+            ("menu_items", "object_key", "VARCHAR(300) DEFAULT ''"),
+            ("bills", "storage_provider", "VARCHAR(20) DEFAULT 'local'"),
+            ("bills", "object_key", "VARCHAR(300) DEFAULT ''"),
+            ("kots", "status", "VARCHAR(20) DEFAULT 'PENDING'"),
+        ]:
+            if tbl in insp.get_table_names() and col not in {c["name"] for c in insp.get_columns(tbl)}:
+                conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col} {ddl}"))
 
 
 def seed_initial_data() -> None:
@@ -58,6 +67,7 @@ def seed_initial_data() -> None:
             db.add(User(outlet_id=o.id, name="Owner", username="owner", email="owner@urbancrave.in", email_verified=True, pin_hash=hash_pin("1234"), role=Role.OWNER))
             db.add(User(outlet_id=o.id, name="Cashier", username="cashier", email_verified=True, pin_hash=hash_pin("2222"), role=Role.CASHIER))
             db.add(User(outlet_id=o.id, name="Captain", username="captain", email_verified=True, pin_hash=hash_pin("3333"), role=Role.CAPTAIN))
+            db.add(User(outlet_id=o.id, name="Kitchen Chef", username="kitchen", email_verified=True, pin_hash=hash_pin("4444"), role=Role.KITCHEN))
 
             continental = Category(outlet_id=o.id, name="Continental", color="#6E1414", sort=1)
             italian = Category(outlet_id=o.id, name="Italian", color="#B88635", sort=2)

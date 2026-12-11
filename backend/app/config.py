@@ -40,7 +40,13 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     twilio_from_number: str = ""
 
-    # Cloudflare R2 / S3-compatible object storage (optional; falls back to local disk if unset)
+    # Pluggable file storage: "cloudinary" | "r2" | "local"
+    storage_provider: str = "cloudinary"
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+
+    # Cloudflare R2 / S3-compatible object storage
     s3_endpoint_url: str = ""      # e.g. https://<account_id>.r2.cloudflarestorage.com
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""

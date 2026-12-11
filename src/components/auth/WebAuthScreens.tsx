@@ -277,7 +277,27 @@ export function WebAuthScreens({
             </>
           ) : (
             <>
-              <AuthInput id="pin-user" label="Username or Email" value={username} onChange={setUsername} error={errors.username} leftIcon={<KeyRound className="w-4 h-4" />} placeholder="owner / cashier / captain" />
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  ['cashier', 'Cashier / POS'],
+                  ['kitchen', 'Kitchen / Chef'],
+                  ['owner', 'Admin / Owner'],
+                ] as const).map(([u, lbl]) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => setUsername(u)}
+                    className={`h-10 px-2 rounded-lg border text-[12px] font-semibold transition-colors ${
+                      username === u
+                        ? 'bg-[#FDF4E7] dark:bg-[#2A201C] border-[#6E1414] text-[#6E1414] dark:text-[#D4AF63]'
+                        : 'bg-white dark:bg-[#14110F] border-[#E3D5BE] dark:border-[#342B24] text-[#6B584C] dark:text-[#B8ADA1]'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <AuthInput id="pin-user" label="Username or Email" value={username} onChange={setUsername} error={errors.username} leftIcon={<KeyRound className="w-4 h-4" />} placeholder="owner / cashier / kitchen" />
               <PasswordInput id="pin-code" label="Counter PIN (4–6 digits)" value={pin} onChange={(v) => setPin(v.replace(/\D/g, '').slice(0, 6))} error={errors.pin} placeholder="••••" onEnter={submitLogin} />
             </>
           )}

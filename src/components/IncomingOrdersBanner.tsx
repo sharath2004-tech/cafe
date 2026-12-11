@@ -58,6 +58,17 @@ export function IncomingOrdersBanner({
         if (event === 'order.accepted' || (event === 'order.updated' && data.status !== 'PENDING_ACCEPT')) {
           setList((l) => l.filter((x) => x.id !== data.id));
         }
+        if (event === 'kds.ready') {
+          chime();
+          const label = data.table_label ? `Table ${data.table_label}` : data.bill_no || `KOT #${data.kot_no}`;
+          cbRef.current.onShowToast(`Kitchen Ready: ${label} is ready for pickup!`, 'success');
+        }
+        if (event === 'menu.stock_changed') {
+          cbRef.current.onShowToast(
+            `${data.name} marked ${data.available ? 'Back in Stock' : 'OUT OF STOCK (86)'} by Kitchen`,
+            data.available ? 'info' : 'warning'
+          );
+        }
       };
       ws.onopen = () => {
         ping = window.setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000);

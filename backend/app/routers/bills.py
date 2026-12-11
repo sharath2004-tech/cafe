@@ -17,7 +17,7 @@ from ..models import (
 )
 from ..security import Ctx, roles
 from ..services.bill_ocr import extract_bill_with_vision
-from ..services.storage_svc import save_file
+from ..services.storage_svc import get_storage
 
 router = APIRouter(prefix="/expenses", tags=["expenses-bills"])
 staff = roles(Role.OWNER, Role.CASHIER)
@@ -96,7 +96,8 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
         raise HTTPException(413, "File must be under 10 MB")
 
     key = f"{ctx.outlet_id}/bills/{uuid.uuid4()}{ext}"
-    image_url = save_file(key, raw, mime)
+    stored = get_storage().upload_file(key, raw, mime)
+    image_url = stored.url
 
     ocr = await extract_bill_with_vision(raw, mime)
     vendor_name = (ocr.get("vendor_name") or "").strip()
@@ -139,6 +140,8 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
         total_amount=total_amount,
         payment_mode=BillPaymentMode.CASH,
         image_url=image_url,
+        storage_provider=stored.storage_provider,
+        object_key=stored.object_key,
         status=BillStatus.DRAFT,
         entry_source=BillSource.OCR_UPLOAD,
         has_math_mismatch=has_math_mismatch,

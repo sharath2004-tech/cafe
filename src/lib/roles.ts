@@ -1,7 +1,7 @@
 import type { ActiveNav, Operator } from '../types';
 import type { BackendSession } from './backend';
 
-export type EffectiveRole = 'SUPER_ADMIN' | 'OWNER' | 'CASHIER' | 'CAPTAIN';
+export type EffectiveRole = 'SUPER_ADMIN' | 'OWNER' | 'CASHIER' | 'CAPTAIN' | 'KITCHEN';
 
 export const ALLOWED_NAVS_BY_ROLE: Record<EffectiveRole, ActiveNav[]> = {
   SUPER_ADMIN: ['admin'],
@@ -39,6 +39,7 @@ export const ALLOWED_NAVS_BY_ROLE: Record<EffectiveRole, ActiveNav[]> = {
     'reservations',
     'customers',
   ],
+  KITCHEN: ['kitchen'],
 };
 
 export const DEFAULT_NAV_BY_ROLE: Record<EffectiveRole, ActiveNav> = {
@@ -46,6 +47,7 @@ export const DEFAULT_NAV_BY_ROLE: Record<EffectiveRole, ActiveNav> = {
   OWNER: 'register',
   CASHIER: 'register',
   CAPTAIN: 'tables',
+  KITCHEN: 'kitchen',
 };
 
 export const ROLE_LABELS: Record<EffectiveRole, string> = {
@@ -53,6 +55,7 @@ export const ROLE_LABELS: Record<EffectiveRole, string> = {
   OWNER: 'Owner / Manager',
   CASHIER: 'Cashier',
   CAPTAIN: 'Captain / Server',
+  KITCHEN: 'Kitchen / Chef',
 };
 
 export function getEffectiveRole(

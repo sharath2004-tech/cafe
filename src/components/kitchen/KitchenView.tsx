@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChefHat, ListOrdered, Undo2, X } from 'lucide-react';
+import { Ban, ChefHat, ListOrdered, Moon, Sun, Undo2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   MenuItem,
@@ -23,6 +23,7 @@ interface KitchenViewProps {
   onBumpLines: (orderId: string, lineIds: string[]) => void;
   onUnbumpLines: (orderId: string, lineIds: string[]) => void;
   onShowToast: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+  onToggleItemStock?: (item: MenuItem, available: boolean) => void;
   onNavigateRegister: () => void;
 }
 
@@ -34,6 +35,7 @@ export function KitchenView({
   onBumpLines,
   onUnbumpLines,
   onShowToast,
+  onToggleItemStock,
   onNavigateRegister,
 }: KitchenViewProps) {
   const now = useNow(1000);
@@ -41,6 +43,8 @@ export function KitchenView({
   const [stationFilter, setStationFilter] = useState<'all' | Station>('all');
   const [allDayDrawerOpen, setAllDayDrawerOpen] = useState(false);
   const [recallOpen, setRecallOpen] = useState(false);
+  const [stockModalOpen, setStockModalOpen] = useState(false);
+  const [darkKds, setDarkKds] = useState(true);
 
   const modGroupMap = useMemo(
     () => new Map(modifierGroups.map((g) => [g.id, { minRequired: g.minRequired }])),
@@ -126,23 +130,45 @@ export function KitchenView({
   };
 
   return (
-    <div className="flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto">
+    <div className={`flex-1 flex flex-col p-4 lg:p-6 max-w-[1440px] w-full mx-auto overflow-y-auto transition-colors ${darkKds ? 'bg-[#121212] text-[#F5EFE6]' : ''}`}>
       {/* Header */}
-      <div className="pb-4 border-b border-[#E3D5BE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className={`pb-4 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${darkKds ? 'border-[#2E2A27]' : 'border-[#E3D5BE]'}`}>
         <div>
           <h1
             id="view-title"
             tabIndex={-1}
-            className="font-serif font-semibold text-[24px] leading-tight text-[#2B1B12] focus:outline-none"
+            className={`font-serif font-semibold text-[24px] leading-tight focus:outline-none ${darkKds ? 'text-[#FAF6EE]' : 'text-[#2B1B12]'}`}
           >
             Kitchen display
           </h1>
-          <p className="mt-1 text-[13px] text-[#6B584C]">
+          <p className={`mt-1 text-[13px] ${darkKds ? 'text-[#B8ADA1]' : 'text-[#6B584C]'}`}>
             Tickets from the register, by station. Tap an item when it is up; bump the ticket when it is done.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setDarkKds((d) => !d)}
+            className={`h-11 px-3 rounded-lg border text-[13px] font-semibold flex items-center gap-1.5 ${
+              darkKds ? 'bg-[#1E1C1A] border-[#38332E] text-[#D4AF63]' : 'bg-white border-[#E3D5BE] text-[#2B1B12]'
+            }`}
+            title="Toggle KDS dark/light mode"
+          >
+            {darkKds ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <span>{darkKds ? 'Light' : 'Dark'}</span>
+          </button>
+
+          {onToggleItemStock && (
+            <button
+              type="button"
+              onClick={() => setStockModalOpen(true)}
+              className="h-11 px-3.5 rounded-lg border border-[#AD3030]/50 bg-[#AD3030]/15 text-[#FCA5A5] hover:bg-[#AD3030]/25 text-[13px] font-semibold flex items-center gap-1.5"
+            >
+              <Ban className="w-4 h-4" />
+              <span>Out of Stock (86)</span>
+            </button>
+          )}
           <button
             type="button"
             aria-pressed={allDayDrawerOpen}
@@ -414,6 +440,57 @@ export function KitchenView({
           )}
         </div>
       </Modal>
+
+      {/* Quick Out-of-Stock (86) Modal */}
+      {onToggleItemStock && (
+        <Modal
+          open={stockModalOpen}
+          onClose={() => setStockModalOpen(false)}
+          titleId="kds-stock-title"
+          maxWidthClass="max-w-lg"
+        >
+          <div className="p-4 border-b border-[#E3D5BE] flex items-center justify-between">
+            <h2 id="kds-stock-title" className="font-serif font-semibold text-[18px] text-[#2B1B12]">
+              Quick Out-of-Stock (86) Toggle
+            </h2>
+            <button
+              type="button"
+              onClick={() => setStockModalOpen(false)}
+              aria-label="Close out of stock modal"
+              className="w-10 h-10 -mr-2 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#FAF6EE]"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-4 max-h-[65vh] overflow-y-auto divide-y divide-[#E3D5BE]">
+            {menuItems.filter((m) => !m.archived).length === 0 ? (
+              <p className="py-4 text-[13px] text-[#6B584C]">No menu items available yet.</p>
+            ) : (
+              menuItems
+                .filter((m) => !m.archived)
+                .map((m) => (
+                  <div key={m.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[14px] font-semibold text-[#2B1B12]">{m.name}</div>
+                      <div className="text-[12px] text-[#6B584C]">{m.code}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleItemStock(m, !m.available)}
+                      className={`h-10 px-3.5 rounded-lg text-[12px] font-bold transition-colors ${
+                        m.available
+                          ? 'bg-[#EAF5EE] text-[#256044] border border-[#256044]/30 hover:bg-[#FDECEC] hover:text-[#AD3030]'
+                          : 'bg-[#FDECEC] text-[#AD3030] border border-[#AD3030]/40'
+                      }`}
+                    >
+                      {m.available ? 'In Stock — Tap to 86' : 'OUT OF STOCK'}
+                    </button>
+                  </div>
+                ))
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

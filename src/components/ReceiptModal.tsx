@@ -1,6 +1,6 @@
 import { Order, RestaurantSettings } from '../types';
 import { formatCents, formatDateTime } from '../storage';
-import { Printer, X, Zap } from 'lucide-react';
+import { Printer, Share2, X, Zap } from 'lucide-react';
 import { OrderTotals } from './OrderTotals';
 import { buildBill } from '../lib/escpos';
 import { printBytes } from '../lib/printer';
@@ -27,6 +27,34 @@ export function ReceiptModal({ order, settings, isOpen, onClose }: ReceiptModalP
     }
   };
 
+  const handleWhatsAppShare = () => {
+    const lines = order.lines
+      .filter((l) => !l.voided)
+      .map((l) => `${l.quantity}x ${l.nameSnapshot} - ${formatCents(l.lineTotalCents)}`)
+      .join('\n');
+    const msg = [
+      `*${settings.name}*`,
+      settings.receiptTaxId ? `GSTIN: ${settings.receiptTaxId}` : '',
+      `Bill: ${order.orderNumber}`,
+      '----------------',
+      lines,
+      '----------------',
+      `Subtotal: ${formatCents(order.subtotalCents)}`,
+      order.discountCents > 0 ? `Discount: -${formatCents(order.discountCents)}` : '',
+      `GST (${settings.taxRatePercent}%): ${formatCents(order.taxCents)}`,
+      `*Total: ${formatCents(order.totalDueCents)}*`,
+      '',
+      settings.receiptFooter || 'Thank you! Visit again.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const phone = (order.customerPhone || '').replace(/\D/g, '');
+    const url = phone
+      ? `https://wa.me/${phone.length === 10 ? '91' + phone : phone}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank', 'noopener');
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
       <div 
@@ -37,6 +65,14 @@ export function ReceiptModal({ order, settings, isOpen, onClose }: ReceiptModalP
         <div className="px-4 py-3 border-b border-[#E3D5BE] flex items-center justify-between no-print bg-[#FAF6EE]">
           <h3 className="font-semibold text-[16px] text-[#2B1B12]">Receipt Preview</h3>
           <div className="flex items-center gap-2">
+            <button
+              onClick={handleWhatsAppShare}
+              className="h-[36px] px-3 rounded-md bg-[#256044] text-white text-[13px] font-medium flex items-center gap-1.5 hover:bg-[#1d4c36] transition-colors"
+              title="Share bill on WhatsApp"
+            >
+              <Share2 className="w-4 h-4" />
+              WhatsApp
+            </button>
             <button
               onClick={handleThermalPrint}
               className="h-[36px] px-3 rounded-md bg-[#6E1414] text-white text-[13px] font-medium flex items-center gap-1.5 hover:bg-[#550E0E] transition-colors"

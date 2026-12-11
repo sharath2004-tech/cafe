@@ -23,6 +23,7 @@ class Role(str, enum.Enum):
     OWNER = "OWNER"
     CASHIER = "CASHIER"
     CAPTAIN = "CAPTAIN"
+    KITCHEN = "KITCHEN"
 
 
 class SubStatus(str, enum.Enum):
@@ -116,6 +117,8 @@ class MenuItem(Base):
     variants: Mapped[list] = mapped_column(JSON, default=list)  # [{name, price}]
     addons: Mapped[list] = mapped_column(JSON, default=list)    # [{name, price}]
     image_url: Mapped[str] = mapped_column(String(500), default="")
+    storage_provider: Mapped[str] = mapped_column(String(20), default="local")
+    object_key: Mapped[str] = mapped_column(String(300), default="")
     available: Mapped[bool] = mapped_column(Boolean, default=True)
     __table_args__ = (UniqueConstraint("outlet_id", "shortcode"),)
 
@@ -182,6 +185,7 @@ class Kot(Base):
     outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
     order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), index=True)
     kot_no: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), default="PENDING")  # PENDING | PREPARING | READY | SERVED
     printed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -316,6 +320,8 @@ class Bill(Base):
     total_amount: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     payment_mode: Mapped[BillPaymentMode] = mapped_column(Enum(BillPaymentMode), default=BillPaymentMode.CASH)
     image_url: Mapped[str] = mapped_column(String(500), default="")
+    storage_provider: Mapped[str] = mapped_column(String(20), default="local")
+    object_key: Mapped[str] = mapped_column(String(300), default="")
     status: Mapped[BillStatus] = mapped_column(Enum(BillStatus), default=BillStatus.DRAFT, index=True)
     entry_source: Mapped[BillSource] = mapped_column(Enum(BillSource), default=BillSource.MANUAL)
     has_math_mismatch: Mapped[bool] = mapped_column(Boolean, default=False)
