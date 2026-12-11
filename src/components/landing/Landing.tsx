@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, Flame, LogOut, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { ActiveNav, Category, MenuItem, Order, RestaurantSettings, Shift } from '../../types';
 import type { BackendSession } from '../../lib/backend';
 import { DEFAULT_NAV_BY_ROLE, EffectiveRole, ROLE_LABELS } from '../../lib/roles';
-import { OrderDialog } from './OrderDialog';
+import { MenuScrollShowcase, MenuShowcaseItem } from './MenuScrollShowcase';
+import { OrderDialog, QuickOrderDish } from './OrderDialog';
 import { PizzaTraveler } from './PizzaTraveler';
 
 interface LandingProps {
@@ -67,12 +68,37 @@ export function Landing({
 }: LandingProps) {
   const primaryNav = DEFAULT_NAV_BY_ROLE[effectiveRole];
   const [orderOpen, setOrderOpen] = useState(false);
+  const [selectedDish, setSelectedDish] = useState<QuickOrderDish | null>(null);
+  const [showcasePinned, setShowcasePinned] = useState(false);
+  const showcaseContainerRef = useRef<HTMLDivElement | null>(null);
   const liveMenu = menuItems.filter((m) => !m.archived && m.available).slice(0, 6);
 
+  const openQuickOrder = useCallback((dish?: QuickOrderDish | null) => {
+    setSelectedDish(dish ?? null);
+    setOrderOpen(true);
+  }, []);
+
+  const handleOrderShowcaseItem = useCallback((item: MenuShowcaseItem) => {
+    setSelectedDish({
+      title: item.title,
+      price: item.price,
+      tagline: item.tagline,
+      image: item.image,
+    });
+    setOrderOpen(true);
+  }, []);
+
+  const handleViewMenu = useCallback(() => {
+    document.getElementById('menu-deals')?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
   return (
-    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] font-sans antialiased overflow-x-hidden relative">
-      {/* Global Scroll-Choreographed Traveling Pizza (md+ only, pointer-events-none) */}
-      <PizzaTraveler />
+    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] font-sans antialiased overflow-x-clip relative">
+      {/* Global Scroll-Choreographed Traveling Pizza (md+ only, hands off cleanly to MenuScrollShowcase) */}
+      <PizzaTraveler
+        showcaseContainerRef={showcaseContainerRef}
+        hiddenDuringShowcase={showcasePinned}
+      />
 
       {/* Sticky Top Navbar */}
       <nav className="sticky top-0 left-0 right-0 z-40 bg-[#FAF6EC]/85 backdrop-blur-md border-b border-[#E3D5BE]">
@@ -90,6 +116,7 @@ export function Landing({
 
           <div className="hidden md:flex items-center gap-6 text-[14px] font-medium text-[#6B584C]">
             <a href="#story" className="hover:text-[#6E1414] transition-colors">Story</a>
+            <a href="#signature-showcase" className="hover:text-[#6E1414] transition-colors">Signatures</a>
             <a href="#craft" className="hover:text-[#6E1414] transition-colors">Ingredients</a>
             <a href="#menu-deals" className="hover:text-[#6E1414] transition-colors">Menu</a>
           </div>
@@ -160,7 +187,7 @@ export function Landing({
             {/* Mobile-only Hero Pizza (fixed traveler disabled < 768px) */}
             <div className="md:hidden py-2 flex justify-center">
               <img
-                src="/pizza.png"
+                src="/images/full-pizza.png"
                 alt="Wood-fired artisan pizza"
                 className="w-64 h-64 object-contain drop-shadow-[0_20px_28px_rgba(43,27,18,0.28)]"
               />
@@ -169,7 +196,7 @@ export function Landing({
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => setOrderOpen(true)}
+                onClick={() => openQuickOrder(null)}
                 className="h-12 px-6 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors"
               >
                 <span>Order Now</span>
@@ -242,6 +269,14 @@ export function Landing({
         </div>
       </section>
 
+      {/* SECTION 2.5: PINNED SCROLL-DRIVEN MENU SHOWCASE (5 signature dishes, left-side handoff) */}
+      <MenuScrollShowcase
+        containerRef={showcaseContainerRef}
+        onActiveChange={setShowcasePinned}
+        onOrderItem={handleOrderShowcaseItem}
+        onViewMenu={handleViewMenu}
+      />
+
       {/* SECTION 3 (38% – 58%): INGREDIENTS / CRAFT — Pizza centered, 4 callout cards around it */}
       <section id="craft" className="min-h-[92vh] flex items-center py-20 px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="max-w-7xl w-full mx-auto space-y-12">
@@ -303,7 +338,13 @@ export function Landing({
               <button
                 key={item.name}
                 type="button"
-                onClick={() => setOrderOpen(true)}
+                onClick={() =>
+                  openQuickOrder({
+                    title: item.name,
+                    price: Number(item.price.replace(/[^0-9]/g, '')) || 349,
+                    tagline: item.desc,
+                  })
+                }
                 className="text-left bg-white rounded-2xl border border-[#E3D5BE] p-5 flex flex-col justify-between gap-4 hover:border-[#6E1414] hover:shadow-md transition-all cursor-pointer"
               >
                 <div>
@@ -339,7 +380,7 @@ export function Landing({
             <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setOrderOpen(true)}
+                onClick={() => openQuickOrder(null)}
                 className="h-12 px-7 rounded-xl bg-white text-[#6E1414] font-bold text-[15px] hover:bg-[#FAF6EC] inline-flex items-center gap-2 shadow-md transition-colors"
               >
                 <span>Order Now</span>
@@ -395,6 +436,7 @@ export function Landing({
 
       <OrderDialog
         open={orderOpen}
+        initialDish={selectedDish}
         onClose={() => setOrderOpen(false)}
         onProceedToPos={() => onNavigate(primaryNav)}
       />
