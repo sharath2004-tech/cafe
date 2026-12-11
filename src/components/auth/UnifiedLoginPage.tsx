@@ -1,15 +1,11 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Eye,
-  EyeOff,
   KeyRound,
   Loader2,
   Lock,
   Mail,
-  Phone,
   ShieldCheck,
-  Smartphone,
   User as UserIcon,
 } from 'lucide-react';
 import { API_BASE, BackendSession, setSession } from '../../lib/backend';
@@ -20,19 +16,6 @@ interface UnifiedLoginPageProps {
   redirectPath?: string | null;
   pendingAddSlug?: string | null;
   onAuthComplete: (session: BackendSession, targetHash: string) => void;
-}
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: {
-          initialize: (cfg: { client_id: string; callback: (resp: { credential?: string }) => void }) => void;
-          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
-        };
-      };
-    };
-  }
 }
 
 function GoogleIcon() {
@@ -70,24 +53,24 @@ export function getPostLoginHash(role: BackendSession['role'], redirectPath?: st
 }
 
 export function UnifiedLoginPage({
-  initialMode = 'login',
   redirectPath,
   pendingAddSlug,
   onAuthComplete,
 }: UnifiedLoginPageProps) {
-  const [mode, setMode] = useState<'login' | 'otp' | 'signup'>(initialMode);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
+  const [tab, setTab] = useState<'email_otp' | 'staff_pin'>('email_otp');
 
-  // Mobile OTP state
-  const [otpPhone, setOtpPhone] = useState('');
+  // Email OTP state
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [isNewUser, setIsNewUser] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
   const [resendTimer, setResendTimer] = useState(0);
+
+  // Staff PIN state (Owner / Cashier / Kitchen counter devices)
+  const [staffIdentifier, setStaffIdentifier] = useState('');
+  const [staffPin, setStaffPin] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -116,10 +99,11 @@ export function UnifiedLoginPage({
   useEffect(() => {
     if (!googleClientId) return;
     const initGoogle = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      window.google.accounts.id.initialize({
+      const gsi = (window as any).google?.accounts?.id;
+      if (!gsi || !googleBtnRef.current) return;
+      gsi.initialize({
         client_id: googleClientId,
-        callback: async (resp) => {
+        callback: async (resp: { credential?: string }) => {
           if (!resp.credential) return;
           setError('');
           setLoading(true);
@@ -147,7 +131,7 @@ export function UnifiedLoginPage({
         },
       });
       googleBtnRef.current.innerHTML = '';
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
+      gsi.renderButton(googleBtnRef.current, {
         theme: 'outline',
         size: 'large',
         width: 360,
@@ -156,7 +140,7 @@ export function UnifiedLoginPage({
       });
     };
 
-    if (window.google?.accounts?.id) {
+    if ((window as any).google?.accounts?.id) {
       initGoogle();
       return;
     }
@@ -168,113 +152,97 @@ export function UnifiedLoginPage({
     document.head.appendChild(script);
   }, [googleClientId]);
 
-  const formatIndianPhone = (raw: string) => {
-    const digits = raw.replace(/[^\d+]/g, '');
-    return digits.startsWith('+') ? digits : `+91${digits}`;
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleRequestEmailOtp = async (e?: FormEvent) => {
+    e?.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const endpoint = mode === 'login' ? '/auth/login-password' : '/auth/register';
-      const body =
-        mode === 'login'
-          ? { email: email.trim(), password }
-          : {
-              name: name.trim(),
-              email: email.trim(),
-              password,
-              phone: phone.trim() ? formatIndianPhone(phone) : undefined,
-              cafe_slug: 'cafe-wheat',
-            };
-
-      const res = await fetch(`${API_BASE}${endpoint}`, {
+      const res = await fetch(`${API_BASE}/auth/email-otp/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ email: email.trim() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg =
           typeof data?.detail === 'string'
             ? data.detail
-            : data?.detail?.message ||
-              (Array.isArray(data?.detail) ? data.detail[0]?.msg : null) ||
-              'Authentication failed. Please check your details.';
+            : (Array.isArray(data?.detail) ? data.detail[0]?.msg : null) ||
+              'Enter a valid email address.';
         setError(msg);
         return;
       }
-      finalizeSession(data as BackendSession);
-    } catch {
-      setError('Unable to reach the server. Please check your connection and try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRequestOtp = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/auth/otp/request`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: formatIndianPhone(otpPhone) }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(typeof data?.detail === 'string' ? data.detail : 'Enter a valid 10-digit mobile number.');
-        return;
-      }
       setOtpSent(true);
+      setIsNewUser(Boolean(data?.is_new_user));
       setResendTimer(30);
       setDevCodeHint(data?.dev_code ?? null);
     } catch {
-      setError('Unable to send OTP right now.');
+      setError('Unable to reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e: FormEvent) => {
+  const handleVerifyEmailOtp = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/auth/otp/verify`, {
+      const res = await fetch(`${API_BASE}/auth/email-otp/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: formatIndianPhone(otpPhone), code: otpCode.trim() }),
+        body: JSON.stringify({
+          email: email.trim(),
+          code: otpCode.trim(),
+          name: name.trim() || undefined,
+          cafe_slug: 'cafe-wheat',
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof data?.detail === 'string' ? data.detail : 'Invalid OTP code.');
+        const msg =
+          typeof data?.detail === 'string'
+            ? data.detail
+            : (Array.isArray(data?.detail) ? data.detail[0]?.msg : null) ||
+              'Invalid or expired code.';
+        setError(msg);
         return;
       }
-      if (data?.needs_profile && data?.signup_token) {
-        const setup = await fetch(`${API_BASE}/auth/profile-setup`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            signup_token: data.signup_token,
-            name: `Guest ${otpPhone.replace(/\D/g, '').slice(-4)}`,
-            cafe_name: 'Cafe Wheat',
-          }),
-        });
-        const setupData = await setup.json().catch(() => ({}));
-        if (setup.ok && setupData?.token) {
-          finalizeSession(setupData as BackendSession);
-          return;
-        }
+      if (data?.token) {
+        finalizeSession(data as BackendSession);
+      } else {
+        setError('Unable to complete sign-in. Please try again.');
+      }
+    } catch {
+      setError('Unable to verify code right now.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStaffPinLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: staffIdentifier.trim(),
+          pin: staffPin.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.detail === 'string' ? data.detail : 'Invalid username or PIN.');
+        return;
       }
       if (data?.token) {
         finalizeSession(data as BackendSession);
       }
     } catch {
-      setError('Unable to verify OTP.');
+      setError('Unable to reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -301,13 +269,13 @@ export function UnifiedLoginPage({
         <div className="space-y-4">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-amber-200 text-[12px] font-semibold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5" />
-            Unified Role Portal
+            Passwordless Access
           </span>
           <h1 className="font-serif text-4xl font-bold leading-tight">
-            Sign in with Email, Mobile OTP, or Google.
+            Sign in with Email OTP, Google, or Staff PIN.
           </h1>
           <p className="text-white/75 text-[15px] leading-relaxed max-w-md">
-            Guests jump straight into Cafe Wheat&apos;s full menu &amp; cart, while cashiers, chefs, and cafe admins route directly to their POS workspace.
+            No passwords to remember. Guests go straight to the menu &amp; cart, while cafe owners, cashiers, and kitchen staff route directly to their POS workspace.
           </p>
         </div>
 
@@ -334,62 +302,55 @@ export function UnifiedLoginPage({
 
           {pendingAddSlug && (
             <div className="px-3.5 py-2.5 rounded-xl bg-[#FDF4E7] border border-[#E3D5BE] text-[13px] text-[#6E1414] font-medium">
-              Sign in or create a customer account to add your selected dish to the cart and view the full menu.
+              Sign in with Email OTP or Google to add your selected dish to the cart and view the full menu.
             </div>
           )}
 
-          {/* Mode Tabs: Sign In | Mobile OTP | Sign Up */}
-          <div className="grid grid-cols-3 p-1 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] gap-1">
+          {/* Mode Tabs: Email OTP | Staff PIN */}
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] gap-1">
             <button
               type="button"
-              onClick={() => { setMode('login'); setError(''); }}
-              className={`h-10 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
-                mode === 'login' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
+              onClick={() => { setTab('email_otp'); setError(''); }}
+              className={`h-10 rounded-lg text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                tab === 'email_otp' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
               }`}
             >
-              Email Login
+              <Mail className="w-3.5 h-3.5" />
+              Email OTP
             </button>
             <button
               type="button"
-              onClick={() => { setMode('otp'); setError(''); }}
-              className={`h-10 rounded-lg text-[12px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                mode === 'otp' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
+              onClick={() => { setTab('staff_pin'); setError(''); }}
+              className={`h-10 rounded-lg text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                tab === 'staff_pin' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5" />
-              Mobile OTP
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('signup'); setError(''); }}
-              className={`h-10 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
-                mode === 'signup' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
-              }`}
-            >
-              Sign Up
+              <KeyRound className="w-3.5 h-3.5" />
+              Staff PIN
             </button>
           </div>
 
-          {mode === 'otp' ? (
+          {tab === 'email_otp' ? (
             !otpSent ? (
-              <form onSubmit={handleRequestOtp} className="space-y-4">
+              <form onSubmit={handleRequestEmailOtp} className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                    Mobile Number (India)
+                    Email Address
                   </label>
-                  <div className="flex gap-2">
-                    <span className="h-12 px-3.5 rounded-xl border border-[#E3D5BE] bg-[#FAF6EC] text-[14px] font-bold text-[#2B1B12] inline-flex items-center">
-                      +91
-                    </span>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      type="tel"
+                      type="email"
                       required
-                      value={otpPhone}
-                      onChange={(e) => setOtpPhone(e.target.value)}
-                      placeholder="98765 43210"
-                      className="flex-1 h-12 px-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
                     />
                   </div>
+                  <p className="text-[12px] text-[#6B584C]">
+                    We&apos;ll send a 6-digit one-time code to sign you in instantly.
+                  </p>
                 </div>
 
                 {error && (
@@ -401,22 +362,24 @@ export function UnifiedLoginPage({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Send 6-Digit OTP</span>
+                  <span>Send 6-Digit Code</span>
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
                 <div className="flex items-center justify-between text-[12px] text-[#6B584C]">
-                  <span>OTP sent to <b>+91 {otpPhone.replace(/^\+91/, '')}</b></span>
+                  <span className="truncate pr-2">
+                    Code sent to <b>{email.trim()}</b>
+                  </span>
                   <button
                     type="button"
-                    onClick={() => { setOtpSent(false); setOtpCode(''); setDevCodeHint(null); }}
-                    className="font-bold text-[#6E1414] hover:underline cursor-pointer"
+                    onClick={() => { setOtpSent(false); setOtpCode(''); setDevCodeHint(null); setError(''); }}
+                    className="font-bold text-[#6E1414] hover:underline shrink-0 cursor-pointer"
                   >
-                    Edit number
+                    Change email
                   </button>
                 </div>
 
@@ -426,9 +389,27 @@ export function UnifiedLoginPage({
                   </div>
                 )}
 
+                {isNewUser && (
+                  <div className="space-y-1.5">
+                    <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
+                      Your Name
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Aarav Sharma"
+                        className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
                   <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                    6-Digit OTP
+                    6-Digit Verification Code
                   </label>
                   <div className="relative">
                     <KeyRound className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -437,6 +418,7 @@ export function UnifiedLoginPage({
                       inputMode="numeric"
                       maxLength={6}
                       required
+                      autoFocus
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="123456"
@@ -454,7 +436,7 @@ export function UnifiedLoginPage({
                 <button
                   type="submit"
                   disabled={loading || otpCode.length < 6}
-                  className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Verify &amp; Continue</span>
@@ -464,65 +446,28 @@ export function UnifiedLoginPage({
                   <button
                     type="button"
                     disabled={resendTimer > 0 || loading}
-                    onClick={handleRequestOtp}
+                    onClick={() => handleRequestEmailOtp()}
                     className="text-[12px] font-semibold text-[#6B584C] hover:text-[#2B1B12] disabled:opacity-50 cursor-pointer"
                   >
-                    {resendTimer > 0 ? `Resend OTP in ${resendTimer}s` : 'Resend OTP'}
+                    {resendTimer > 0 ? `Resend code in ${resendTimer}s` : 'Resend code'}
                   </button>
                 </div>
               </form>
             )
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'signup' && (
-                <>
-                  <div className="space-y-1.5">
-                    <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                      Full Name
-                    </label>
-                    <div className="relative">
-                      <UserIcon className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        required
-                        minLength={2}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Aarav Sharma"
-                        className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                      Mobile Number (Optional)
-                    </label>
-                    <div className="relative">
-                      <Phone className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 98765 43210"
-                        className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
+            <form onSubmit={handleStaffPinLogin} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                  Email Address
+                  Staff Username or Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <UserIcon className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type="email"
+                    type="text"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    value={staffIdentifier}
+                    onChange={(e) => setStaffIdentifier(e.target.value)}
+                    placeholder="kitchen / cashier / owner@cafe.in"
                     className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
                   />
                 </div>
@@ -530,28 +475,24 @@ export function UnifiedLoginPage({
 
               <div className="space-y-1.5">
                 <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                  Password
+                  Staff PIN (4–6 digits)
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type={showPw ? 'text' : 'password'}
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
                     required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'signup' ? 'Min 8 chars, 1 number, 1 symbol' : 'Enter your password'}
-                    className="w-full h-12 pl-10 pr-11 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
+                    value={staffPin}
+                    onChange={(e) => setStaffPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••"
+                    className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] font-mono tracking-[0.35em] text-[16px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw((v) => !v)}
-                    aria-label={showPw ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B584C] hover:text-[#2B1B12]"
-                  >
-                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
                 </div>
+                <p className="text-[12px] text-[#6B584C]">
+                  Quick counter sign-in for Owners, Cashiers, and Kitchen Display tablets.
+                </p>
               </div>
 
               {error && (
@@ -562,11 +503,11 @@ export function UnifiedLoginPage({
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || staffPin.length < 4}
                 className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{mode === 'login' ? 'Sign In' : 'Create Account & Order'}</span>
+                <span>Open Staff Workspace</span>
               </button>
             </form>
           )}

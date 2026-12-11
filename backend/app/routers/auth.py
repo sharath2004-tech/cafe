@@ -133,6 +133,66 @@ def login(p: LoginIn, request: Request, db: Session = Depends(get_db)):
     return _auth_payload(u, db)
 
 
+# ---------- email OTP (passwordless login & customer signup) ----------
+class EmailOtpRequestIn(BaseModel):
+    email: str
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+class EmailOtpVerifyIn(BaseModel):
+    email: str
+    code: str
+    name: str | None = None
+    cafe_slug: str = "cafe-wheat"
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+@router.post("/email-otp/request")
+async def email_otp_request(p: EmailOtpRequestIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"eotpreq:{client_ip(request)}", 10, 600)
+    rate_limit(f"eotpreq:{p.email}", 5, 600)
+    existing = db.scalar(select(User).where(User.email == p.email))
+    code = issue_otp(db, p.email, "login")
+    await deliver_code(p.email, code, "login")
+    return {"status": "sent", "is_new_user": existing is None, **_dev(code)}
+
+
+@router.post("/email-otp/verify")
+def email_otp_verify(p: EmailOtpVerifyIn, request: Request, db: Session = Depends(get_db)):
+    rate_limit(f"eotpver:{client_ip(request)}:{p.email}", 10, 600)
+    if not check_otp(db, p.email, "login", p.code):
+        raise HTTPException(400, "Invalid or expired OTP code. Please try again.")
+    u = db.scalar(select(User).where(User.email == p.email))
+    if u:
+        if not u.active:
+            raise HTTPException(403, "This account is disabled")
+        if not u.email_verified:
+            u.email_verified = True
+            db.commit()
+        return _auth_payload(u, db)
+    cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
+        select(Outlet).where(Outlet.slug == "cafe-wheat")
+    )
+    display_name = (p.name.strip() if p.name and p.name.strip() else p.email.split("@")[0])[:100]
+    u = User(
+        outlet_id=cafe.id if cafe else None,
+        name=display_name,
+        username=_unique_username(db, p.email.split("@")[0]),
+        email=p.email,
+        phone=None,
+        email_verified=True,
+        auth_provider="email_otp",
+        password_hash=None,
+        pin_hash=hash_pin(secrets.token_hex(8)),
+        role=Role.CUSTOMER,  # HARDCODED — public signup can NEVER choose staff/admin roles
+    )
+    db.add(u)
+    db.commit()
+    return _auth_payload(u, db)
+
+
 # ---------- email + password ----------
 class RegisterIn(BaseModel):
     name: str
