@@ -1448,6 +1448,10 @@ export function RegisterView({
         settings={settings}
         onClose={() => setIsPaymentOpen(false)}
         onRecordPayment={handleRecordPayment}
+        onKeepDue={(ord) => {
+          onCloseOrder(ord);
+          onShowToast(`Saved ${formatCents(Math.max(0, ord.totalDueCents - ord.amountPaidCents))} as Due under ${ord.customerName || 'customer'}. Send bill anytime from Customers.`, 'info');
+        }}
         onOpenReceipt={onOpenReceipt}
       />
 

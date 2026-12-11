@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Customer, Order } from '../types';
+import { Customer, Operator, Order, RestaurantSettings } from '../types';
 import { formatCents, formatDateTime } from '../storage';
 import { 
   Search, 
@@ -13,13 +13,19 @@ import {
   FileText, 
   Pencil, 
   ExternalLink,
-  ChevronRight
+  ChevronRight,
+  MessageCircle,
+  CheckCircle2,
+  Clock
 } from 'lucide-react';
 
 interface CustomersViewProps {
   customers: Customer[];
   orders: Order[];
+  settings?: RestaurantSettings;
+  activeOperator?: Operator;
   onSaveCustomer: (customer: Customer) => void;
+  onUpdateOrder?: (order: Order) => void;
   onStartOrderForCustomer: (customer: Customer) => void;
   onViewOrderDetail: (order: Order) => void;
   onShowToast: (msg: string, type: 'success' | 'warning' | 'error') => void;
@@ -28,7 +34,10 @@ interface CustomersViewProps {
 export function CustomersView({
   customers,
   orders,
+  settings,
+  activeOperator,
   onSaveCustomer,
+  onUpdateOrder,
   onStartOrderForCustomer,
   onViewOrderDetail,
   onShowToast,
@@ -51,13 +60,105 @@ export function CustomersView({
     return customers.find((c) => c.id === selectedCustomerId) || customers[0] || null;
   }, [customers, selectedCustomerId]);
 
-  // Customer orders
+  // Customer orders & due balance
   const customerOrders = useMemo(() => {
     if (!selectedCustomer) return [];
     return orders
       .filter((o) => o.customerId === selectedCustomer.id)
       .sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime());
   }, [orders, selectedCustomer]);
+
+  const dueByCustomerId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const o of orders) {
+      if (!o.customerId || o.serviceStatus === 'canceled') continue;
+      const due = Math.max(0, o.totalDueCents - o.amountPaidCents);
+      if (due > 0) map.set(o.customerId, (map.get(o.customerId) || 0) + due);
+    }
+    return map;
+  }, [orders]);
+
+  const selectedDueOrders = useMemo(
+    () => customerOrders.filter((o) => o.serviceStatus !== 'canceled' && o.totalDueCents > o.amountPaidCents),
+    [customerOrders]
+  );
+
+  const selectedTotalDueCents = selectedCustomer ? dueByCustomerId.get(selectedCustomer.id) || 0 : 0;
+
+  const sendWhatsAppBill = (customer: Customer, targetOrders: Order[]) => {
+    const digits = (customer.phone || '').replace(/\D/g, '');
+    if (digits.length < 10) {
+      onShowToast('Customer mobile number is required to send WhatsApp bill', 'error');
+      return;
+    }
+    const cafeName = settings?.name || 'Urban Crave';
+    const blocks = targetOrders.map((o) => {
+      const items = o.lines
+        .filter((l) => !l.voided)
+        .map((l) => `  • ${l.quantity}x ${l.nameSnapshot} — ${formatCents(l.lineTotalCents)}`)
+        .join('\n');
+      const due = Math.max(0, o.totalDueCents - o.amountPaidCents);
+      return [
+        `*Order ${o.orderNumber}* (${formatDateTime(o.openedAt)})`,
+        items || '  (No items)',
+        `  Bill Total: ${formatCents(o.totalDueCents)}${due > 0 ? ` | Due: *${formatCents(due)}*` : ' | Paid'}`,
+      ].join('\n');
+    });
+    const grandDue = targetOrders.reduce((s, o) => s + Math.max(0, o.totalDueCents - o.amountPaidCents), 0);
+    const grandTotal = targetOrders.reduce((s, o) => s + o.totalDueCents, 0);
+    const msg = [
+      `Hello *${customer.name}*,`,
+      `Here is your bill summary from *${cafeName}*:`,
+      '',
+      blocks.join('\n\n'),
+      '',
+      '----------------',
+      `Total Bill: *${formatCents(grandTotal)}*`,
+      grandDue > 0 ? `*Balance Due: ${formatCents(grandDue)}*` : 'Status: Paid',
+      grandDue > 0 && settings?.upiId ? `Pay via UPI: ${settings.upiId}` : '',
+      '',
+      'Thank you for visiting!',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const waPhone = digits.length === 10 ? `91${digits}` : digits;
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  };
+
+  const handleMarkOrderPaid = (ord: Order, method: 'cash' | 'card_demo') => {
+    if (!onUpdateOrder) return;
+    const due = Math.max(0, ord.totalDueCents - ord.amountPaidCents);
+    if (due <= 0) return;
+    const now = new Date().toISOString();
+    onUpdateOrder({
+      ...ord,
+      serviceStatus: 'closed',
+      closedAt: ord.closedAt || now,
+      paymentStatus: 'paid',
+      amountPaidCents: ord.totalDueCents,
+      payments: [
+        ...ord.payments,
+        {
+          id: `pay-${Date.now()}`,
+          timestamp: now,
+          shiftId: ord.shiftId,
+          method,
+          amountCents: due,
+          operatorId: activeOperator?.id || 'owner',
+          operatorName: activeOperator?.name || 'Owner',
+        },
+      ],
+      timeline: [
+        ...ord.timeline,
+        {
+          timestamp: now,
+          description: `Due settled via ${method === 'cash' ? 'Cash' : 'UPI'} (${formatCents(due)})`,
+          operatorName: activeOperator?.name || 'Owner',
+        },
+      ],
+    });
+    onShowToast(`Due of ${formatCents(due)} marked paid via ${method === 'cash' ? 'Cash' : 'UPI'}`, 'success');
+  };
 
   // Filtered customer directory
   const filteredCustomers = useMemo(() => {
@@ -89,10 +190,15 @@ export function CustomersView({
     setIsModalOpen(true);
   };
 
-  // Save Customer
+  // Save Customer (Mobile number is compulsory)
   const handleSave = () => {
     if (!formName.trim()) {
       onShowToast('Customer name is required', 'error');
+      return;
+    }
+    const phoneDigits = formPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      onShowToast('Valid 10-digit mobile number is compulsory', 'error');
       return;
     }
 
@@ -238,18 +344,37 @@ export function CustomersView({
                 </div>
               </div>
 
-              {/* Start Order for Customer Button */}
-              <button
-                onClick={() => onStartOrderForCustomer(selectedCustomer)}
-                className="h-[40px] px-4 rounded-md bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center gap-2"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                Start order for customer
-              </button>
+              {/* Start Order & WhatsApp Due Buttons */}
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedTotalDueCents > 0 && (
+                  <button
+                    onClick={() => sendWhatsAppBill(selectedCustomer, selectedDueOrders)}
+                    className="h-[40px] px-4 rounded-md bg-[#256044] text-white text-[13px] font-semibold hover:bg-[#1d4c36] transition-colors flex items-center gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Send Due Bill on WhatsApp ({formatCents(selectedTotalDueCents)})
+                  </button>
+                )}
+                <button
+                  onClick={() => onStartOrderForCustomer(selectedCustomer)}
+                  className="h-[40px] px-4 rounded-md bg-[#6E1414] text-white text-[13px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center gap-2"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  Start order
+                </button>
+              </div>
             </div>
 
             {/* Metrics Strip */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className={`p-3 rounded-lg border ${selectedTotalDueCents > 0 ? 'bg-[#FDECEC] border-[#AD3030]/40' : 'bg-[#EAF5EE] border-[#256044]/30'}`}>
+                <span className={`text-[11px] font-bold uppercase tracking-wider block ${selectedTotalDueCents > 0 ? 'text-[#AD3030]' : 'text-[#256044]'}`}>
+                  Balance Due (Pay Later)
+                </span>
+                <span className={`text-[20px] font-bold tabular-nums ${selectedTotalDueCents > 0 ? 'text-[#AD3030]' : 'text-[#256044]'}`}>
+                  {formatCents(selectedTotalDueCents)}
+                </span>
+              </div>
               <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE]">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] block">
                   Total Spend
@@ -336,10 +461,34 @@ export function CustomersView({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {ord.serviceStatus !== 'canceled' && ord.totalDueCents > ord.amountPaidCents && (
+                            <span className="px-2 py-0.5 rounded bg-[#FDECEC] text-[#AD3030] border border-[#AD3030]/30 text-[11px] font-bold flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              DUE {formatCents(ord.totalDueCents - ord.amountPaidCents)}
+                            </span>
+                          )}
                           <span className="font-bold text-[15px] tabular-nums text-[#2B1B12]">
                             {formatCents(ord.totalDueCents)}
                           </span>
+                          <button
+                            onClick={() => sendWhatsAppBill(selectedCustomer, [ord])}
+                            className="h-[32px] px-2.5 rounded bg-[#256044] text-white text-[12px] font-medium hover:bg-[#1d4c36] flex items-center gap-1"
+                            title="Send itemized bill on WhatsApp"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            WhatsApp
+                          </button>
+                          {onUpdateOrder && ord.serviceStatus !== 'canceled' && ord.totalDueCents > ord.amountPaidCents && (
+                            <button
+                              onClick={() => handleMarkOrderPaid(ord, 'card_demo')}
+                              className="h-[32px] px-2.5 rounded border border-[#256044] text-[#256044] bg-[#EAF5EE] text-[12px] font-semibold hover:bg-[#d8efe1] flex items-center gap-1"
+                              title="Mark due as paid"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Mark Paid
+                            </button>
+                          )}
                           <button
                             onClick={() => onViewOrderDetail(ord)}
                             className="h-[32px] px-2.5 rounded border border-[#E3D5BE] bg-white text-[12px] font-medium text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center gap-1"
@@ -397,13 +546,15 @@ export function CustomersView({
 
               <div>
                 <label className="font-medium text-[#2B1B12] block mb-1">
-                  Phone Number
+                  Mobile Number * <span className="text-[11px] text-[#AD3030] font-normal">(Compulsory for Pay Later / WhatsApp bills)</span>
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  required
                   value={formPhone}
-                  onChange={(e) => setFormPhone(e.target.value)}
-                  placeholder="e.g. (555) 342-1982"
+                  onChange={(e) => setFormPhone(e.target.value.replace(/[^\d+\-\s]/g, ''))}
+                  placeholder="e.g. 9876543210"
                   className="h-[40px] px-3 w-full rounded border border-[#E3D5BE] text-[13px]"
                 />
               </div>

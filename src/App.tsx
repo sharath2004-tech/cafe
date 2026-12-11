@@ -897,7 +897,10 @@ export function App() {
             <CustomersView
               customers={customers}
               orders={orders}
+              settings={settings}
+              activeOperator={activeOperator}
               onSaveCustomer={(c) => saveCustomer(c)}
+              onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
               onStartOrderForCustomer={handleStartOrderForCustomer}
               onViewOrderDetail={(ord) => setReceiptOrder(ord)}
               onShowToast={showToast}

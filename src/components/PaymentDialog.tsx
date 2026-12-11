@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Order, Shift, Operator, RestaurantSettings, PaymentRecord } from '../types';
 import { formatCents } from '../storage';
 import QRCode from 'qrcode';
-import { CreditCard, DollarSign, Split, CheckCircle2, AlertTriangle, Printer, X } from 'lucide-react';
+import { CreditCard, DollarSign, Split, CheckCircle2, AlertTriangle, Printer, X, Clock } from 'lucide-react';
 
 interface PaymentDialogProps {
   isOpen: boolean;
@@ -12,6 +12,7 @@ interface PaymentDialogProps {
   settings: RestaurantSettings;
   onClose: () => void;
   onRecordPayment: (payments: PaymentRecord[]) => void;
+  onKeepDue?: (order: Order) => void;
   onOpenReceipt: (order: Order) => void;
 }
 
@@ -25,6 +26,7 @@ export function PaymentDialog({
   settings,
   onClose,
   onRecordPayment,
+  onKeepDue,
   onOpenReceipt,
 }: PaymentDialogProps) {
   const [activeTab, setActiveTab] = useState<PaymentTab>('card_demo');
@@ -492,6 +494,27 @@ export function PaymentDialog({
                   className="h-[48px] rounded-md bg-[#6E1414] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors"
                 >
                   Complete Split Payment
+                </button>
+              </div>
+            )}
+
+            {/* Pay Later / Keep Due (Khata) */}
+            {onKeepDue && currentRemainingCents > 0 && (
+              <div className="pt-3 border-t border-[#E3D5BE] flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!order.customerId) {
+                      setErrorMessage('Attach a customer (with mobile number) to this order first to keep it as Due (Pay Later).');
+                      return;
+                    }
+                    onKeepDue(order);
+                    onClose();
+                  }}
+                  className="h-[44px] w-full rounded-md border border-[#B88635] bg-[#FDF4E7] text-[#825400] hover:bg-[#FFF2D1] text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Clock className="w-4 h-4" />
+                  Pay Later — Keep {formatCents(currentRemainingCents)} as Due
                 </button>
               </div>
             )}
