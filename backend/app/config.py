@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = "Urban Crave <no-reply@urbancrave.in>"
+    brevo_api_key: str = ""
+    resend_api_key: str = ""
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from_number: str = ""

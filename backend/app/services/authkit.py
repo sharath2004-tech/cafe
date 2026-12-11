@@ -91,13 +91,57 @@ def _send_email_sync(to: str, subject: str, body: str):
         s.send_message(msg)
 
 
+def _parse_sender(raw: str) -> tuple[str, str]:
+    raw = (raw or "").strip()
+    if "<" in raw and ">" in raw:
+        name, addr = raw.split("<", 1)
+        return (name.strip().strip('"') or "Urban Crave", addr.split(">", 1)[0].strip())
+    return ("Urban Crave", raw or "no-reply@urbancrave.in")
+
+
 async def deliver_code(identifier: str, code: str, purpose: str):
     label = {"verify": "verify your email", "reset": "reset your password", "login": "sign in"}[purpose]
+    subject = "Your Urban Crave sign-in code"
     text = f"Your Urban Crave code to {label} is {code}. It expires in {OTP_TTL_MIN} minutes. Never share it with anyone."
     try:
-        if "@" in identifier and settings.smtp_host:
-            await anyio.to_thread.run_sync(_send_email_sync, identifier, "Your Urban Crave code", text)
-            return
+        if "@" in identifier:
+            # 1. Brevo HTTP API (port 443 — works on Render Free Tier where SMTP ports are blocked)
+            if settings.brevo_api_key:
+                sender_name, sender_email = _parse_sender(settings.smtp_from)
+                async with httpx.AsyncClient(timeout=15) as c:
+                    r = await c.post(
+                        "https://api.brevo.com/v3/smtp/email",
+                        headers={"api-key": settings.brevo_api_key, "Content-Type": "application/json"},
+                        json={
+                            "sender": {"name": sender_name, "email": sender_email},
+                            "to": [{"email": identifier}],
+                            "subject": subject,
+                            "textContent": text,
+                        },
+                    )
+                if r.status_code >= 400:
+                    log.error("Brevo OTP delivery failed (%s) for %s: %s", r.status_code, identifier, r.text)
+                return
+            # 2. Resend HTTP API (port 443 — works on Render Free Tier)
+            if settings.resend_api_key:
+                async with httpx.AsyncClient(timeout=15) as c:
+                    r = await c.post(
+                        "https://api.resend.com/emails",
+                        headers={"Authorization": f"Bearer {settings.resend_api_key}", "Content-Type": "application/json"},
+                        json={
+                            "from": settings.smtp_from,
+                            "to": [identifier],
+                            "subject": subject,
+                            "text": text,
+                        },
+                    )
+                if r.status_code >= 400:
+                    log.error("Resend OTP delivery failed (%s) for %s: %s", r.status_code, identifier, r.text)
+                return
+            # 3. Direct SMTP fallback (for local dev or paid servers with open port 587)
+            if settings.smtp_host:
+                await anyio.to_thread.run_sync(_send_email_sync, identifier, subject, text)
+                return
         if identifier.startswith("+") and settings.twilio_account_sid:
             async with httpx.AsyncClient(timeout=15) as c:
                 await c.post(
