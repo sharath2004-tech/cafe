@@ -20,10 +20,18 @@ def new_id():
 
 class Role(str, enum.Enum):
     SUPER_ADMIN = "SUPER_ADMIN"
+    CAFE_ADMIN = "CAFE_ADMIN"
     OWNER = "OWNER"
     CASHIER = "CASHIER"
     CAPTAIN = "CAPTAIN"
     KITCHEN = "KITCHEN"
+    CUSTOMER = "CUSTOMER"
+
+
+class ApplicationStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
 
 
 class SubStatus(str, enum.Enum):
@@ -62,6 +70,8 @@ class Outlet(Base):
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     address: Mapped[str] = mapped_column(String(400), default="")
+    city: Mapped[str] = mapped_column(String(100), default="")
+    owner_email: Mapped[str] = mapped_column(String(200), default="")
     phone: Mapped[str] = mapped_column(String(20), default="")
     gstin: Mapped[str] = mapped_column(String(15), default="")
     fssai: Mapped[str] = mapped_column(String(14), default="")
@@ -89,9 +99,25 @@ class User(Base):
     auth_provider: Mapped[str] = mapped_column(String(20), default="pin")
     pin_hash: Mapped[str] = mapped_column(String(100))
     role: Mapped[Role] = mapped_column(Enum(Role))
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class CafeApplication(Base):
+    __tablename__ = "cafe_applications"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    cafe_name: Mapped[str] = mapped_column(String(200))
+    owner_name: Mapped[str] = mapped_column(String(120))
+    owner_email: Mapped[str] = mapped_column(String(200), index=True)
+    owner_phone: Mapped[str] = mapped_column(String(20), default="")
+    city: Mapped[str] = mapped_column(String(100), default="")
+    table_count: Mapped[int] = mapped_column(Integer, default=10)
+    status: Mapped[ApplicationStatus] = mapped_column(Enum(ApplicationStatus), default=ApplicationStatus.PENDING)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class Category(Base):

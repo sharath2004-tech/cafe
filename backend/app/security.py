@@ -106,9 +106,27 @@ def tenant_ctx(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)) -
 
 
 def roles(*allowed: Role):
+    expanded = set(allowed)
+    if Role.OWNER in expanded or Role.CAFE_ADMIN in expanded:
+        expanded.update({Role.OWNER, Role.CAFE_ADMIN})
+
     def dep(ctx: Ctx = Depends(tenant_ctx)) -> Ctx:
-        if ctx.user.role not in allowed and ctx.user.role != Role.SUPER_ADMIN:
+        if ctx.user.role not in expanded and ctx.user.role != Role.SUPER_ADMIN:
             raise HTTPException(403, "Insufficient role")
+        return ctx
+    return dep
+
+
+def require_role(*allowed: Role):
+    """Strict RBAC dependency guard. Enforces role + cafe_id tenant isolation for cafe roles."""
+    expanded = set(allowed)
+    if Role.OWNER in expanded or Role.CAFE_ADMIN in expanded:
+        expanded.update({Role.OWNER, Role.CAFE_ADMIN})
+    needs_tenant = not (expanded <= {Role.SUPER_ADMIN, Role.CUSTOMER})
+
+    def dep(ctx: Ctx = Depends(tenant_ctx if needs_tenant else current_ctx)) -> Ctx:
+        if ctx.user.role not in expanded:
+            raise HTTPException(403, "Access denied for your role")
         return ctx
     return dep
 

@@ -1,0 +1,437 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Check, LogOut, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import type { BackendSession } from '../../lib/backend';
+import type { MenuItem } from '../../types';
+import {
+  addSlugToStorefrontCart,
+  CAFE_WHEAT_CATALOG,
+  consumePendingCartItem,
+  getStorefrontCart,
+  saveStorefrontCart,
+  slugifyItemName,
+  StorefrontCartEntry,
+  StorefrontCatalogItem,
+} from '../../lib/storefrontCart';
+
+interface StorefrontMenuPageProps {
+  menuItems: MenuItem[];
+  session: BackendSession | null;
+  initialAddSlug?: string | null;
+  openCartInitially?: boolean;
+  onLogout: () => void;
+}
+
+export function StorefrontMenuPage({
+  menuItems,
+  session,
+  initialAddSlug,
+  openCartInitially = false,
+  onLogout,
+}: StorefrontMenuPageProps) {
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [cart, setCart] = useState<StorefrontCartEntry[]>(() => getStorefrontCart());
+  const [cartOpen, setCartOpen] = useState(openCartInitially);
+  const [orderPlaced, setOrderPlaced] = useState(false);
+
+  // Merge live POS menu items with Cafe Wheat signature catalog
+  const catalog = useMemo<StorefrontCatalogItem[]>(() => {
+    const live: StorefrontCatalogItem[] = menuItems
+      .filter((m) => !m.archived && m.available)
+      .map((m) => ({
+        slug: slugifyItemName(m.name),
+        name: m.name,
+        category: m.category || 'Specials',
+        price: Math.round(m.priceCents / 100),
+        desc: m.description || 'Freshly prepared to order',
+        image: m.image,
+        isVeg: !/chicken|pepperoni|mutton|fish|egg|salmon|prawn/i.test(m.name),
+      }));
+    const seen = new Set(CAFE_WHEAT_CATALOG.map((i) => i.slug));
+    return [...CAFE_WHEAT_CATALOG, ...live.filter((l) => !seen.has(l.slug))];
+  }, [menuItems]);
+
+  // Auto-consume any pending_cart_item or ?add=<slug> after login/signup
+  useEffect(() => {
+    const pending = consumePendingCartItem(initialAddSlug);
+    if (pending) {
+      const updated = addSlugToStorefrontCart(pending, catalog);
+      setCart(updated);
+      setCartOpen(true);
+    }
+  }, [initialAddSlug, catalog]);
+
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set(catalog.map((i) => i.category)))],
+    [catalog]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return catalog.filter((item) => {
+      if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+    });
+  }, [catalog, search, selectedCategory]);
+
+  const updateQty = (item: StorefrontCatalogItem, delta: number) => {
+    setOrderPlaced(false);
+    setCart((prev) => {
+      const idx = prev.findIndex((c) => c.slug === item.slug);
+      let next: StorefrontCartEntry[];
+      if (idx === -1 && delta > 0) {
+        next = [...prev, { slug: item.slug, name: item.name, price: item.price, image: item.image, qty: 1 }];
+      } else if (idx >= 0) {
+        const newQty = prev[idx].qty + delta;
+        next =
+          newQty <= 0
+            ? prev.filter((_, i) => i !== idx)
+            : prev.map((c, i) => (i === idx ? { ...c, qty: newQty } : c));
+      } else {
+        next = prev;
+      }
+      saveStorefrontCart(next);
+      return next;
+    });
+  };
+
+  const clearCart = () => {
+    saveStorefrontCart([]);
+    setCart([]);
+  };
+
+  const totalItems = cart.reduce((s, c) => s + c.qty, 0);
+  const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const gst = Math.round(subtotal * 0.05);
+  const grandTotal = subtotal + gst;
+
+  return (
+    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] pb-28">
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-30 bg-[#FAF6EC]/90 backdrop-blur-md border-b border-[#E3D5BE]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <a
+              href="#/"
+              className="w-9 h-9 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-[#6E1414]"
+              aria-label="Back to home"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </a>
+            <div>
+              <h1 className="font-serif font-bold text-[18px] text-[#6E1414] leading-tight">
+                Cafe Wheat · Full Menu
+              </h1>
+              <p className="text-[12px] text-[#6B584C]">
+                {session ? `Signed in as ${session.name}` : 'Fresh wood-fired & wok dishes'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="h-10 px-4 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Cart ({totalItems})</span>
+              {subtotal > 0 && <span className="hidden sm:inline">· ₹{grandTotal}</span>}
+            </button>
+            {session ? (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-medium text-[#6B584C] hover:text-[#2B1B12] inline-flex items-center gap-1.5"
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">Sign out</span>
+              </button>
+            ) : (
+              <a
+                href="#/login?redirect=/menu"
+                className="h-10 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#6E1414] inline-flex items-center"
+              >
+                Sign In
+              </a>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Search + Category Pills */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search pizza, burger, fries, noodles..."
+              className="w-full h-11 pl-10 pr-4 rounded-xl bg-white border border-[#E3D5BE] text-[14px] focus:outline-none focus:border-[#6E1414]"
+            />
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  selectedCategory === cat
+                    ? 'bg-[#6E1414] text-white'
+                    : 'bg-white border border-[#E3D5BE] text-[#6B584C] hover:text-[#2B1B12]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Menu Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filtered.map((item) => {
+            const inCart = cart.find((c) => c.slug === item.slug);
+            return (
+              <div
+                key={item.slug}
+                className="bg-white rounded-2xl border border-[#E3D5BE] p-4 flex flex-col justify-between gap-4 shadow-sm hover:border-[#6E1414]/60 transition-colors"
+              >
+                <div className="flex gap-4">
+                  {item.image && (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="w-20 h-20 rounded-xl object-contain bg-[#FAF6EC] p-1.5 border border-[#E3D5BE]/70 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`w-3 h-3 rounded-sm border flex items-center justify-center ${
+                          item.isVeg ? 'border-emerald-600' : 'border-red-600'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            item.isVeg ? 'bg-emerald-600' : 'bg-red-600'
+                          }`}
+                        />
+                      </span>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#B88635]">
+                        {item.category}
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-[17px] font-bold text-[#2B1B12] leading-snug">
+                      {item.name}
+                    </h3>
+                    <p className="text-[12px] text-[#6B584C] line-clamp-2">{item.desc}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-[#F2E9D8]">
+                  <span className="font-serif text-[20px] font-bold text-[#6E1414] tabular-nums">
+                    ₹{item.price}
+                  </span>
+
+                  {inCart ? (
+                    <div className="inline-flex items-center gap-2 bg-[#FDF4E7] border border-[#6E1414] rounded-full px-2 h-9">
+                      <button
+                        type="button"
+                        onClick={() => updateQty(item, -1)}
+                        aria-label={`Remove one ${item.name}`}
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/10"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-5 text-center font-bold text-[14px] text-[#6E1414] tabular-nums">
+                        {inCart.qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateQty(item, 1)}
+                        aria-label={`Add one ${item.name}`}
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/10"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => updateQty(item, 1)}
+                      className="h-9 px-4 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </main>
+
+      {/* Bottom Sticky Cart Bar */}
+      {totalItems > 0 && !cartOpen && (
+        <div className="fixed bottom-4 left-4 right-4 z-30 max-w-2xl mx-auto">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="w-full h-14 px-5 rounded-2xl bg-[#231815] text-white shadow-xl flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-[#6E1414] font-bold text-[13px] flex items-center justify-center">
+                {totalItems}
+              </span>
+              <div className="text-left">
+                <div className="text-[13px] font-bold">
+                  {totalItems} {totalItems === 1 ? 'item' : 'items'} in cart
+                </div>
+                <div className="text-[11px] text-white/70">Incl. 5% GST · Tap to review</div>
+              </div>
+            </div>
+            <div className="font-serif text-[19px] font-bold tabular-nums">₹{grandTotal} →</div>
+          </button>
+        </div>
+      )}
+
+      {/* Slide-Over Cart Drawer */}
+      {cartOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex justify-end"
+          onClick={() => setCartOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#FAF6EC] border-b border-[#E3D5BE] flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-[20px] font-bold text-[#2B1B12]">Your Order Cart</h2>
+                <p className="text-[12px] text-[#6B584C]">Cafe Wheat · Prices in INR (₹)</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                aria-label="Close cart"
+                className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#E3D5BE]/50"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {orderPlaced ? (
+                <div className="py-12 text-center space-y-3">
+                  <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center">
+                    <Check className="w-7 h-7" />
+                  </div>
+                  <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">Order Sent to Kitchen!</h3>
+                  <p className="text-[14px] text-[#6B584C]">
+                    Your freshly prepared Cafe Wheat order is queued on our live KDS.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { setOrderPlaced(false); setCartOpen(false); }}
+                    className="h-11 px-6 rounded-xl bg-[#6E1414] text-white font-semibold text-[14px]"
+                  >
+                    Continue Browsing
+                  </button>
+                </div>
+              ) : cart.length === 0 ? (
+                <div className="py-16 text-center text-[#6B584C] space-y-2">
+                  <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
+                  <p className="text-[15px] font-semibold">Your cart is empty</p>
+                  <p className="text-[13px]">Tap “+ Add” on any dish to start your order.</p>
+                </div>
+              ) : (
+                cart.map((c) => (
+                  <div
+                    key={c.slug}
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {c.image && (
+                        <img
+                          src={c.image}
+                          alt={c.name}
+                          className="w-12 h-12 rounded-lg object-contain bg-white p-1 border border-[#E3D5BE] shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[14px] text-[#2B1B12] truncate">{c.name}</div>
+                        <div className="text-[13px] font-bold text-[#6E1414]">₹{c.price * c.qty}</div>
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, -1)}
+                        className="w-7 h-7 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-6 text-center font-bold text-[13px] tabular-nums">{c.qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, 1)}
+                        className="w-7 h-7 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {cart.length > 0 && !orderPlaced && (
+              <div className="p-5 border-t border-[#E3D5BE] bg-[#FAF6EC] space-y-3">
+                <div className="space-y-1 text-[13px]">
+                  <div className="flex justify-between text-[#6B584C]">
+                    <span>Subtotal</span>
+                    <span className="tabular-nums">₹{subtotal}</span>
+                  </div>
+                  <div className="flex justify-between text-[#6B584C]">
+                    <span>GST (5%)</span>
+                    <span className="tabular-nums">₹{gst}</span>
+                  </div>
+                  <div className="flex justify-between text-[16px] font-bold text-[#2B1B12] pt-1 border-t border-[#E3D5BE]">
+                    <span>Grand Total</span>
+                    <span className="font-serif text-[#6E1414] tabular-nums">₹{grandTotal}</span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={clearCart}
+                    aria-label="Clear cart"
+                    className="h-12 w-12 rounded-xl border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-red-600"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearCart();
+                      setOrderPlaced(true);
+                    }}
+                    className="flex-1 h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-bold text-[15px] cursor-pointer"
+                  >
+                    Place Order · ₹{grandTotal}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

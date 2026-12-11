@@ -17,9 +17,11 @@ export interface BackendOutlet {
 export interface BackendSession {
   token: string;
   refresh_token?: string;
-  role: 'SUPER_ADMIN' | 'OWNER' | 'CASHIER' | 'CAPTAIN' | 'KITCHEN';
+  role: 'SUPER_ADMIN' | 'CAFE_ADMIN' | 'OWNER' | 'CASHIER' | 'CAPTAIN' | 'KITCHEN' | 'CUSTOMER';
   name: string;
   email?: string | null;
+  cafe_id?: string | null;
+  must_change_password?: boolean;
   outlet: BackendOutlet | null;
 }
 

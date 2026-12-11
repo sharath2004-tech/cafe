@@ -1,6 +1,15 @@
-import { useEffect, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { api, getSession } from '../lib/backend';
-import { Download, TrendingUp } from 'lucide-react';
+import { Download, TrendingUp, UserPlus, Users } from 'lucide-react';
+
+interface CafeStaffRow {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: 'CASHIER' | 'KITCHEN';
+  is_active: boolean;
+}
 
 export function OwnerDashboardView({
   onShowToast,
@@ -9,11 +18,56 @@ export function OwnerDashboardView({
 }) {
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState('');
+  const [staff, setStaff] = useState<CafeStaffRow[]>([]);
+  const [staffName, setStaffName] = useState('');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [staffRole, setStaffRole] = useState<'CASHIER' | 'KITCHEN'>('CASHIER');
+  const [addingStaff, setAddingStaff] = useState(false);
   const session = getSession();
 
   const load = () => {
     if (!session?.outlet) return;
     api('/dashboard').then(setD).catch((e) => setErr(e.message));
+    api('/auth/staff').then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch(() => undefined);
+  };
+
+  const handleAddStaff = async (e: FormEvent) => {
+    e.preventDefault();
+    setAddingStaff(true);
+    try {
+      await api('/auth/staff', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: staffName.trim(),
+          email: staffEmail.trim(),
+          password: staffPassword,
+          role: staffRole,
+        }),
+      });
+      setStaffName('');
+      setStaffEmail('');
+      setStaffPassword('');
+      onShowToast(`Added ${staffRole} staff account`, 'success');
+      load();
+    } catch (e: any) {
+      onShowToast(e?.message || 'Failed to add staff', 'error');
+    } finally {
+      setAddingStaff(false);
+    }
+  };
+
+  const toggleStaffActive = async (row: CafeStaffRow) => {
+    try {
+      await api(`/auth/staff/${row.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: !row.is_active }),
+      });
+      onShowToast(`${row.name} ${row.is_active ? 'deactivated' : 'activated'}`, 'info');
+      load();
+    } catch (e: any) {
+      onShowToast(e?.message || 'Failed to update staff', 'error');
+    }
   };
 
   useEffect(() => {
@@ -120,6 +174,87 @@ export function OwnerDashboardView({
             </div>
           ))
         )}
+      </div>
+
+      {/* Cafe Admin Staff Management (strictly CASHIER & KITCHEN scoped to this cafe_id) */}
+      <div className="bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">
+        <div className="px-4 py-3 bg-[#FAF6EE] border-b border-[#E3D5BE] flex items-center gap-2 font-semibold text-[14px]">
+          <Users className="w-4 h-4 text-[#6E1414]" />
+          <span>Cafe Staff Accounts (Cashier &amp; Kitchen)</span>
+        </div>
+        <form onSubmit={handleAddStaff} className="p-4 grid grid-cols-1 sm:grid-cols-5 gap-2.5 border-b border-[#E3D5BE]">
+          <input
+            type="text"
+            required
+            placeholder="Full Name"
+            value={staffName}
+            onChange={(e) => setStaffName(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] text-[13px]"
+          />
+          <input
+            type="email"
+            required
+            placeholder="staff@cafe.in"
+            value={staffEmail}
+            onChange={(e) => setStaffEmail(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] text-[13px]"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            placeholder="Temp Password"
+            value={staffPassword}
+            onChange={(e) => setStaffPassword(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] text-[13px]"
+          />
+          <select
+            value={staffRole}
+            onChange={(e) => setStaffRole(e.target.value as 'CASHIER' | 'KITCHEN')}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold"
+          >
+            <option value="CASHIER">CASHIER</option>
+            <option value="KITCHEN">KITCHEN</option>
+          </select>
+          <button
+            type="submit"
+            disabled={addingStaff}
+            className="h-10 px-3 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+          >
+            <UserPlus className="w-4 h-4" />
+            Add Staff
+          </button>
+        </form>
+        <div className="divide-y divide-[#E3D5BE]">
+          {staff.length === 0 ? (
+            <p className="p-4 text-[13px] text-[#6B584C]">No Cashier or Kitchen accounts added yet.</p>
+          ) : (
+            staff.map((row) => (
+              <div key={row.id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-[13px]">
+                <div>
+                  <span className="font-semibold text-[#2B1B12]">{row.name}</span>
+                  <span className="text-[#6B584C] ml-2">{row.email}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FDF4E7] text-[#6E1414] border border-[#E3D5BE]">
+                    {row.role}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => toggleStaffActive(row)}
+                    className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold border ${
+                      row.is_active
+                        ? 'border-[#E3D5BE] text-[#6B584C] hover:text-red-600'
+                        : 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {row.is_active ? 'Disable' : 'Enable'}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_client_id: str = ""
 
+    # Super Admin seed credentials (set SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in env)
+    super_admin_email: str = "admin@urbancrave.in"
+    super_admin_password: str = "Admin@1234"
+
     # Auth
     access_token_minutes: int = 60
     refresh_token_days: int = 30

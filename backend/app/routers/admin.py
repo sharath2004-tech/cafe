@@ -1,6 +1,7 @@
 import re
+import secrets
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,8 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Organization, Outlet, Role, SubStatus, User
-from ..security import Ctx, hash_pin, super_admin
+from ..models import ApplicationStatus, CafeApplication, Organization, Outlet, Role, SubStatus, User
+from ..security import Ctx, hash_password, hash_pin, super_admin
 
 router = APIRouter(prefix="/admin", tags=["super-admin"])
 
@@ -69,3 +70,81 @@ def update_subscription(outlet_id: uuid.UUID, p: SubUpdate, ctx: Ctx = Depends(s
         o.subscription_expires_on = p.expires_on
     db.commit()
     return {"ok": True}
+
+
+class ApplicationIn(BaseModel):
+    cafe_name: str
+    owner_name: str
+    owner_email: str
+    owner_phone: str = ""
+    city: str = ""
+    table_count: int = 10
+
+
+class ApplicationReviewIn(BaseModel):
+    decision: Literal["APPROVED", "REJECTED"]
+    temp_password: str = "Cafe@1234"
+
+
+@router.post("/applications")
+def submit_application(p: ApplicationIn, db: Session = Depends(get_db)):
+    app_row = CafeApplication(
+        cafe_name=p.cafe_name.strip(),
+        owner_name=p.owner_name.strip(),
+        owner_email=p.owner_email.strip().lower(),
+        owner_phone=p.owner_phone.strip(),
+        city=p.city.strip(),
+        table_count=max(1, min(200, p.table_count)),
+        status=ApplicationStatus.PENDING,
+    )
+    db.add(app_row)
+    db.commit()
+    return {"id": str(app_row.id), "status": app_row.status.value}
+
+
+@router.get("/applications")
+def list_applications(ctx: Ctx = Depends(super_admin), db: Session = Depends(get_db)):
+    rows = db.scalars(select(CafeApplication).order_by(CafeApplication.created_at.desc())).all()
+    return [
+        {
+            "id": str(a.id), "cafe_name": a.cafe_name, "owner_name": a.owner_name,
+            "owner_email": a.owner_email, "owner_phone": a.owner_phone, "city": a.city,
+            "table_count": a.table_count, "status": a.status.value, "created_at": a.created_at,
+        }
+        for a in rows
+    ]
+
+
+@router.post("/applications/{app_id}/review")
+def review_application(app_id: uuid.UUID, p: ApplicationReviewIn, ctx: Ctx = Depends(super_admin), db: Session = Depends(get_db)):
+    app_row = db.get(CafeApplication, app_id)
+    if not app_row:
+        raise HTTPException(404, "Application not found")
+    app_row.status = ApplicationStatus(p.decision)
+    app_row.reviewed_by = ctx.user.id
+    created_slug = None
+    if p.decision == "APPROVED":
+        slug_base = re.sub(r"[^a-z0-9]+", "-", app_row.cafe_name.lower()).strip("-")[:32] or "cafe"
+        slug = slug_base
+        while db.scalar(select(Outlet).where(Outlet.slug == slug)):
+            slug = f"{slug_base}-{secrets.randbelow(1000)}"
+        org = Organization(name=app_row.cafe_name)
+        db.add(org); db.flush()
+        cafe = Outlet(
+            org_id=org.id, name=app_row.cafe_name, slug=slug, owner_email=app_row.owner_email,
+            city=app_row.city, phone=app_row.owner_phone, subscription_status=SubStatus.ACTIVE,
+            subscription_expires_on=date.today() + timedelta(days=365),
+        )
+        db.add(cafe); db.flush()
+        if not db.scalar(select(User).where(User.email == app_row.owner_email)):
+            db.add(User(
+                outlet_id=cafe.id, name=app_row.owner_name,
+                username=re.sub(r"[^a-z0-9_]", "", app_row.owner_email.split("@")[0])[:30] + f"_{secrets.randbelow(999)}",
+                email=app_row.owner_email, phone=app_row.owner_phone or None,
+                email_verified=True, auth_provider="password",
+                password_hash=hash_password(p.temp_password), pin_hash=hash_pin("1234"),
+                role=Role.CAFE_ADMIN, must_change_password=True,
+            ))
+        created_slug = slug
+    db.commit()
+    return {"ok": True, "status": app_row.status.value, "cafe_slug": created_slug}

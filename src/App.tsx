@@ -35,6 +35,8 @@ import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { SuperAdminView } from './components/SuperAdminView';
 import { SuperAdminLoginView } from './components/SuperAdminLoginView';
 import { AuthFlow } from './components/auth/AuthFlow';
+import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
+import { StorefrontMenuPage } from './components/landing/StorefrontMenuPage';
 import { authApi } from './components/auth/authApi';
 import {
   AUTH_EVENT,
@@ -92,6 +94,22 @@ function parseHashRoute(): Route {
   }
   const clean = raw.replace(/^#\/?/, '');
   const [pathPart, queryPart] = clean.split('?');
+  const params = new URLSearchParams(queryPart || '');
+  if (pathPart === 'login') {
+    return {
+      kind: 'unified_login',
+      mode: params.get('mode') === 'signup' ? 'signup' : 'login',
+      redirect: params.get('redirect'),
+      addSlug: params.get('add'),
+    };
+  }
+  if (pathPart === 'menu') {
+    return {
+      kind: 'storefront_menu',
+      addSlug: params.get('add'),
+      openCart: params.get('cart') === 'open',
+    };
+  }
   if (pathPart === 'super-admin') {
     return { kind: 'super_admin_login' };
   }
@@ -101,7 +119,6 @@ function parseHashRoute(): Route {
   }
   const seg = pathPart.split('/')[0] as ActiveNav;
   if (VALID_NAVS.has(seg)) {
-    const params = new URLSearchParams(queryPart || '');
     return {
       kind: 'app',
       nav: seg,
@@ -311,7 +328,50 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route.kind === 'super_admin_login') {
+    if (route.kind === 'unified_login') {
+    return (
+      <>
+        <UnifiedLoginPage
+          initialMode={route.mode ?? 'login'}
+          redirectPath={route.redirect}
+          pendingAddSlug={route.addSlug}
+          onAuthComplete={(s, targetHash) => {
+            setCloudSession(s);
+            if (s.outlet && s.role !== 'CUSTOMER') hydrateFromCloud().catch(() => undefined);
+            showToast(`Welcome, ${s.name}`, 'success');
+            window.location.hash = targetHash;
+          }}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
+  if (
+    route.kind === 'storefront_menu' &&
+    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug))
+  ) {
+    return (
+      <>
+        <StorefrontMenuPage
+          menuItems={menuItems}
+          session={cloudSession}
+          initialAddSlug={route.addSlug}
+          openCartInitially={Boolean(route.openCart)}
+          onLogout={handleLogoutCloud}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
+  // Strict React Route Guard: Customers cannot access POS/KDS/Admin portals
+  if (cloudSession?.role === 'CUSTOMER' && route.kind === 'app') {
+    window.location.hash = '#/menu';
+    return null;
+  }
+
+  if (route.kind === 'super_admin_login') {
       document.title = 'Platform Super-Admin · Urban Crave';
     } else if (route.kind === 'auth') {
       document.title = 'Sign In · Urban Crave';
@@ -694,6 +754,49 @@ export function App() {
     );
   }
 
+  if (route.kind === 'unified_login') {
+    return (
+      <>
+        <UnifiedLoginPage
+          initialMode={route.mode ?? 'login'}
+          redirectPath={route.redirect}
+          pendingAddSlug={route.addSlug}
+          onAuthComplete={(s, targetHash) => {
+            setCloudSession(s);
+            if (s.outlet && s.role !== 'CUSTOMER') hydrateFromCloud().catch(() => undefined);
+            showToast(`Welcome, ${s.name}`, 'success');
+            window.location.hash = targetHash;
+          }}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
+  if (
+    route.kind === 'storefront_menu' &&
+    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug))
+  ) {
+    return (
+      <>
+        <StorefrontMenuPage
+          menuItems={menuItems}
+          session={cloudSession}
+          initialAddSlug={route.addSlug}
+          openCartInitially={Boolean(route.openCart)}
+          onLogout={handleLogoutCloud}
+        />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
+  // Strict React Route Guard: Customers cannot access POS/KDS/Admin portals
+  if (cloudSession?.role === 'CUSTOMER' && route.kind === 'app') {
+    window.location.hash = '#/menu';
+    return null;
+  }
+
   if (route.kind === 'super_admin_login') {
     if (cloudSession?.role === 'SUPER_ADMIN') {
       return <SuperAdminView onShowToast={showToast} />;
@@ -739,10 +842,17 @@ export function App() {
     );
   }
 
+  const effectiveAppNav: ActiveNav =
+    route.kind === 'storefront_menu'
+      ? 'menu'
+      : route.nav === 'admin' && (effectiveRole === 'CAFE_ADMIN' || effectiveRole === 'OWNER')
+        ? 'dashboard'
+        : route.nav;
+
   return (
     <div className="min-h-screen flex bg-[#FAF6EE] text-[#2B1B12] font-sans antialiased selection:bg-[#FDF4E7] selection:text-[#6E1414]">
       <Navigation
-        activeNav={route.nav}
+        activeNav={effectiveAppNav}
         onSelectNav={navigateTo}
         allowedNavs={allowedNavs}
         restaurantName={settings.name}
@@ -765,7 +875,7 @@ export function App() {
         }}
       >
         <div className="flex-1 flex flex-col h-[calc(100vh-56px)] overflow-hidden">
-          {route.nav === 'register' && (
+          {effectiveAppNav === 'register' && (
             <RegisterView
               currentOrder={currentOrder}
               menuItems={menuItems}
@@ -788,7 +898,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'orders' && (
+          {effectiveAppNav === 'orders' && (
             <OrdersView
               orders={orders}
               operators={operators}
@@ -802,7 +912,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'kitchen' && (
+          {effectiveAppNav === 'kitchen' && (
             <KitchenView
               orders={orders}
               menuItems={menuItems}
@@ -822,7 +932,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'tables' && (
+          {effectiveAppNav === 'tables' && (
             <TablesView
               tables={tables}
               orders={orders}
@@ -838,7 +948,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'reservations' && (
+          {effectiveAppNav === 'reservations' && (
             <ReservationsView
               reservations={reservations}
               waitlist={waitlist}
@@ -854,7 +964,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'menu' && (
+          {effectiveAppNav === 'menu' && (
             <MenuView
               menuItems={menuItems}
               categories={categories}
@@ -868,7 +978,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'inventory' && (
+          {effectiveAppNav === 'inventory' && (
             <InventoryView
               menuItems={menuItems}
               stockLog={stockLog}
@@ -878,7 +988,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'discounts' && (
+          {effectiveAppNav === 'discounts' && (
             <DiscountsView
               discountRules={discountRules}
               categories={categories}
@@ -893,7 +1003,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'customers' && (
+          {effectiveAppNav === 'customers' && (
             <CustomersView
               customers={customers}
               orders={orders}
@@ -907,7 +1017,7 @@ export function App() {
             />
           )}
 
-          {route.nav === 'reports' && (
+          {effectiveAppNav === 'reports' && (
             <Suspense fallback={null}>
               <ReportsView
                 orders={orders}
@@ -916,12 +1026,12 @@ export function App() {
                 menuItems={menuItems}
                 categories={categories}
                 settings={settings}
-                initialZOpen={Boolean(route.zReportToday)}
+                initialZOpen={route.kind === 'app' && Boolean(route.zReportToday)}
               />
             </Suspense>
           )}
 
-          {route.nav === 'shifts' && (
+          {effectiveAppNav === 'shifts' && (
             <ShiftsView
               shifts={shifts}
               currentShift={currentShift}
@@ -936,11 +1046,11 @@ export function App() {
             />
           )}
 
-          {route.nav === 'expenses' && <ExpensesView onShowToast={showToast} />}
-          {route.nav === 'dashboard' && <OwnerDashboardView onShowToast={showToast} />}
-          {route.nav === 'admin' && <SuperAdminView onShowToast={showToast} />}
+          {effectiveAppNav === 'expenses' && <ExpensesView onShowToast={showToast} />}
+          {effectiveAppNav === 'dashboard' && <OwnerDashboardView onShowToast={showToast} />}
+          {effectiveAppNav === 'admin' && <SuperAdminView onShowToast={showToast} />}
 
-          {route.nav === 'settings' && (
+          {effectiveAppNav === 'settings' && (
             <SettingsView
               settings={settings}
               operators={operators}

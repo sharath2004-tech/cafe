@@ -1,26 +1,36 @@
 import type { ActiveNav, Operator } from '../types';
 import type { BackendSession } from './backend';
 
-export type EffectiveRole = 'SUPER_ADMIN' | 'OWNER' | 'CASHIER' | 'CAPTAIN' | 'KITCHEN';
+export type EffectiveRole =
+  | 'SUPER_ADMIN'
+  | 'CAFE_ADMIN'
+  | 'OWNER'
+  | 'CASHIER'
+  | 'CAPTAIN'
+  | 'KITCHEN'
+  | 'CUSTOMER';
+
+const CAFE_ADMIN_NAVS: ActiveNav[] = [
+  'dashboard',
+  'register',
+  'orders',
+  'kitchen',
+  'tables',
+  'reservations',
+  'menu',
+  'inventory',
+  'discounts',
+  'customers',
+  'expenses',
+  'reports',
+  'shifts',
+  'settings',
+];
 
 export const ALLOWED_NAVS_BY_ROLE: Record<EffectiveRole, ActiveNav[]> = {
   SUPER_ADMIN: ['admin'],
-  OWNER: [
-    'register',
-    'orders',
-    'kitchen',
-    'tables',
-    'reservations',
-    'menu',
-    'inventory',
-    'discounts',
-    'customers',
-    'dashboard',
-    'expenses',
-    'reports',
-    'shifts',
-    'settings',
-  ],
+  CAFE_ADMIN: CAFE_ADMIN_NAVS,
+  OWNER: CAFE_ADMIN_NAVS,
   CASHIER: [
     'register',
     'orders',
@@ -40,22 +50,27 @@ export const ALLOWED_NAVS_BY_ROLE: Record<EffectiveRole, ActiveNav[]> = {
     'customers',
   ],
   KITCHEN: ['kitchen'],
+  CUSTOMER: [],
 };
 
 export const DEFAULT_NAV_BY_ROLE: Record<EffectiveRole, ActiveNav> = {
   SUPER_ADMIN: 'admin',
-  OWNER: 'register',
+  CAFE_ADMIN: 'dashboard',
+  OWNER: 'dashboard',
   CASHIER: 'register',
   CAPTAIN: 'tables',
   KITCHEN: 'kitchen',
+  CUSTOMER: 'menu',
 };
 
 export const ROLE_LABELS: Record<EffectiveRole, string> = {
   SUPER_ADMIN: 'Super Admin',
+  CAFE_ADMIN: 'Cafe Admin',
   OWNER: 'Owner / Manager',
   CASHIER: 'Cashier',
   CAPTAIN: 'Captain / Server',
   KITCHEN: 'Kitchen / Chef',
+  CUSTOMER: 'Customer',
 };
 
 export function getEffectiveRole(

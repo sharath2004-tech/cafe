@@ -4,6 +4,7 @@ import { ArrowRight, Flame, LogOut, Sparkles, UtensilsCrossed } from 'lucide-rea
 import { ActiveNav, Category, MenuItem, Order, RestaurantSettings, Shift } from '../../types';
 import type { BackendSession } from '../../lib/backend';
 import { DEFAULT_NAV_BY_ROLE, EffectiveRole, ROLE_LABELS } from '../../lib/roles';
+import { addSlugToStorefrontCart, setPendingCartItem, slugifyItemName } from '../../lib/storefrontCart';
 import { MenuScrollShowcase, MenuShowcaseItem } from './MenuScrollShowcase';
 import { OrderDialog, QuickOrderDish } from './OrderDialog';
 import { PizzaTraveler } from './PizzaTraveler';
@@ -68,28 +69,34 @@ export function Landing({
 }: LandingProps) {
   const primaryNav = DEFAULT_NAV_BY_ROLE[effectiveRole];
   const [orderOpen, setOrderOpen] = useState(false);
-  const [selectedDish, setSelectedDish] = useState<QuickOrderDish | null>(null);
+  const [selectedDish] = useState<QuickOrderDish | null>(null);
   const [showcasePinned, setShowcasePinned] = useState(false);
   const showcaseContainerRef = useRef<HTMLDivElement | null>(null);
   const liveMenu = menuItems.filter((m) => !m.archived && m.available).slice(0, 6);
 
-  const openQuickOrder = useCallback((dish?: QuickOrderDish | null) => {
-    setSelectedDish(dish ?? null);
-    setOrderOpen(true);
-  }, []);
+  const handleOrderNow = useCallback(
+    (itemSlug: string) => {
+      const slug = itemSlug || 'wood-fired-pizza';
+      if (!cloudSession) {
+        setPendingCartItem(slug);
+        window.location.hash = `#/login?redirect=/menu&add=${encodeURIComponent(slug)}`;
+        return;
+      }
+      addSlugToStorefrontCart(slug);
+      window.location.hash = '#/menu?cart=open';
+    },
+    [cloudSession]
+  );
 
-  const handleOrderShowcaseItem = useCallback((item: MenuShowcaseItem) => {
-    setSelectedDish({
-      title: item.title,
-      price: item.price,
-      tagline: item.tagline,
-      image: item.image,
-    });
-    setOrderOpen(true);
-  }, []);
+  const handleOrderShowcaseItem = useCallback(
+    (item: MenuShowcaseItem) => {
+      handleOrderNow(item.id);
+    },
+    [handleOrderNow]
+  );
 
   const handleViewMenu = useCallback(() => {
-    document.getElementById('menu-deals')?.scrollIntoView({ behavior: 'smooth' });
+    window.location.hash = '#/menu';
   }, []);
 
   return (
@@ -137,24 +144,31 @@ export function Landing({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate(primaryNav)}
+                  onClick={() => {
+                    if (cloudSession.role === 'CUSTOMER') {
+                      window.location.hash = '#/menu';
+                    } else if (cloudSession.role === 'SUPER_ADMIN') {
+                      window.location.hash = '#/super-admin';
+                    } else {
+                      onNavigate(primaryNav);
+                    }
+                  }}
                   className="h-9 px-4 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <span>Open POS</span>
+                  <span>{cloudSession.role === 'CUSTOMER' ? 'Full Menu' : 'Open POS'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={onOpenCloudLogin}
-                  className="h-9 px-3.5 rounded-lg text-[14px] font-medium text-[#2B1B12] hover:bg-[#F2E9D8] transition-colors whitespace-nowrap"
+                <a
+                  href="#/login"
+                  className="h-9 px-3.5 rounded-lg text-[14px] font-medium text-[#2B1B12] hover:bg-[#F2E9D8] inline-flex items-center transition-colors whitespace-nowrap"
                 >
                   Login
-                </button>
+                </a>
                 <a
-                  href="#/auth/signup"
+                  href="#/login?mode=signup"
                   className="h-9 px-4 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap"
                 >
                   Sign Up
@@ -190,8 +204,8 @@ export function Landing({
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => openQuickOrder(null)}
-                className="h-12 px-6 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors"
+                onClick={() => handleOrderNow('wood-fired-pizza')}
+                className="h-12 px-6 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
               >
                 <span>Order Now</span>
                 <ArrowRight className="w-4 h-4" />
@@ -332,13 +346,7 @@ export function Landing({
               <button
                 key={item.name}
                 type="button"
-                onClick={() =>
-                  openQuickOrder({
-                    title: item.name,
-                    price: Number(item.price.replace(/[^0-9]/g, '')) || 349,
-                    tagline: item.desc,
-                  })
-                }
+                onClick={() => handleOrderNow(slugifyItemName(item.name))}
                 className="text-left bg-white rounded-2xl border border-[#E3D5BE] p-5 flex flex-col justify-between gap-4 hover:border-[#6E1414] hover:shadow-md transition-all cursor-pointer"
               >
                 <div>
@@ -374,14 +382,14 @@ export function Landing({
             <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => openQuickOrder(null)}
-                className="h-12 px-7 rounded-xl bg-white text-[#6E1414] font-bold text-[15px] hover:bg-[#FAF6EC] inline-flex items-center gap-2 shadow-md transition-colors"
+                onClick={() => handleOrderNow('wood-fired-pizza')}
+                className="h-12 px-7 rounded-xl bg-white text-[#6E1414] font-bold text-[15px] hover:bg-[#FAF6EC] inline-flex items-center gap-2 shadow-md transition-colors cursor-pointer"
               >
                 <span>Order Now</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <a
-                href="#/auth/login"
+                href="#/login"
                 className="h-12 px-6 rounded-xl border border-white/40 text-white font-semibold text-[15px] inline-flex items-center hover:bg-white/10 transition-colors"
               >
                 Staff &amp; Owner Login

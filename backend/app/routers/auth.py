@@ -8,11 +8,14 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from typing import Literal
+import uuid
+
 from ..config import settings
 from ..db import get_db
 from ..models import Organization, Outlet, Role, SubStatus, User
 from ..security import (Ctx, current_ctx, decode_signup_token, hash_password, hash_pin, make_signup_token,
-                        make_token, verify_password, verify_pin)
+                        make_token, require_role, verify_password, verify_pin)
 from ..services.authkit import (check_otp, client_ip, deliver_code, issue_otp, issue_refresh, rate_limit,
                                 revoke_all_refresh, revoke_refresh, rotate_refresh)
 
@@ -57,6 +60,8 @@ def _auth_payload(u: User, db: Session) -> dict:
         "role": u.role,
         "name": u.name,
         "email": u.email,
+        "cafe_id": str(u.outlet_id) if u.outlet_id else None,
+        "must_change_password": bool(u.must_change_password),
         "outlet": None if not outlet else {
             "id": str(outlet.id), "name": outlet.name, "slug": outlet.slug, "gstin": outlet.gstin,
             "fssai": outlet.fssai, "address": outlet.address, "phone": outlet.phone,
@@ -133,7 +138,8 @@ class RegisterIn(BaseModel):
     name: str
     email: str
     password: str
-    cafe_name: str = ""
+    phone: str | None = None
+    cafe_slug: str = "cafe-wheat"
 
     _e = field_validator("email")(lambda cls, v: _norm_email(v))
     _p = field_validator("password")(lambda cls, v: _check_password(v))
@@ -149,19 +155,33 @@ class RegisterIn(BaseModel):
 
 @router.post("/register")
 async def register(p: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    """Public customer registration — strictly hardcodes role=CUSTOMER on the backend."""
     rate_limit(f"reg:{client_ip(request)}", 10, 600)
     existing = db.scalar(select(User).where(User.email == p.email))
-    code = None
-    if existing is None:
-        _create_owner(db, name=p.name, cafe_name=p.cafe_name, email=p.email, phone=None,
-                      password_hash=hash_password(p.password), provider="password", verified=False)
-        code = issue_otp(db, p.email, "verify")
-    elif not existing.email_verified and existing.auth_provider == "password":
-        code = issue_otp(db, p.email, "verify")  # resume an unfinished sign-up
-    if code:
-        await deliver_code(p.email, code, "verify")
-    # Same response whether or not the email was already registered (prevents account enumeration)
-    return {"status": "verification_sent", **_dev(code)}
+    if existing is not None:
+        raise HTTPException(409, "An account with this email already exists. Please sign in.")
+    cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(select(Outlet).where(Outlet.slug == "cafe-wheat"))
+    phone = None
+    if p.phone and p.phone.strip():
+        try:
+            phone = _norm_phone(p.phone)
+        except ValueError:
+            phone = None
+    u = User(
+        outlet_id=cafe.id if cafe else None,
+        name=p.name,
+        username=_unique_username(db, p.email.split("@")[0]),
+        email=p.email,
+        phone=phone,
+        email_verified=True,
+        auth_provider="password",
+        password_hash=hash_password(p.password),
+        pin_hash=hash_pin(secrets.token_hex(8)),
+        role=Role.CUSTOMER,  # HARDCODED — public signup can NEVER choose staff/admin roles
+    )
+    db.add(u)
+    db.commit()
+    return _auth_payload(u, db)
 
 
 class VerifyIn(BaseModel):
@@ -206,6 +226,74 @@ class PasswordLoginIn(BaseModel):
     password: str
 
     _e = field_validator("email")(lambda cls, v: _norm_email(v))
+
+
+class StaffCreateIn(BaseModel):
+    name: str
+    email: str
+    password: str
+    phone: str | None = None
+    pin: str = "1234"
+    role: Literal["CASHIER", "KITCHEN"]
+
+    _e = field_validator("email")(lambda cls, v: _norm_email(v))
+    _p = field_validator("password")(lambda cls, v: _check_password(v))
+
+
+class StaffUpdateIn(BaseModel):
+    active: bool | None = None
+    role: Literal["CASHIER", "KITCHEN"] | None = None
+
+
+@router.get("/staff")
+def list_cafe_staff(ctx: Ctx = Depends(require_role(Role.CAFE_ADMIN, Role.OWNER)), db: Session = Depends(get_db)):
+    """List CASHIER & KITCHEN staff scoped strictly to the caller's cafe_id."""
+    rows = db.scalars(
+        select(User)
+        .where(User.outlet_id == ctx.outlet_id, User.role.in_([Role.CASHIER, Role.KITCHEN]))
+        .order_by(User.created_at.desc())
+    ).all()
+    return [
+        {"id": str(u.id), "name": u.name, "email": u.email, "phone": u.phone, "role": u.role.value, "is_active": u.active}
+        for u in rows
+    ]
+
+
+@router.post("/staff")
+def create_cafe_staff(p: StaffCreateIn, ctx: Ctx = Depends(require_role(Role.CAFE_ADMIN, Role.OWNER)), db: Session = Depends(get_db)):
+    """CAFE_ADMIN creates CASHIER or KITCHEN staff bound automatically to their cafe_id."""
+    if db.scalar(select(User).where(User.email == p.email)):
+        raise HTTPException(409, "Email already in use")
+    u = User(
+        outlet_id=ctx.outlet_id,
+        name=p.name.strip()[:100],
+        username=_unique_username(db, p.email.split("@")[0]),
+        email=p.email,
+        phone=p.phone.strip() if p.phone and p.phone.strip() else None,
+        email_verified=True,
+        auth_provider="password",
+        password_hash=hash_password(p.password),
+        pin_hash=hash_pin(p.pin if re.fullmatch(r"\d{4,6}", p.pin) else "1234"),
+        role=Role(p.role),
+        must_change_password=True,
+        active=True,
+    )
+    db.add(u)
+    db.commit()
+    return {"id": str(u.id), "name": u.name, "email": u.email, "role": u.role.value, "is_active": u.active}
+
+
+@router.patch("/staff/{user_id}")
+def update_cafe_staff(user_id: uuid.UUID, p: StaffUpdateIn, ctx: Ctx = Depends(require_role(Role.CAFE_ADMIN, Role.OWNER)), db: Session = Depends(get_db)):
+    u = db.get(User, user_id)
+    if not u or u.outlet_id != ctx.outlet_id or u.role not in (Role.CASHIER, Role.KITCHEN):
+        raise HTTPException(404, "Staff member not found in your cafe")
+    if p.active is not None:
+        u.active = p.active
+    if p.role is not None:
+        u.role = Role(p.role)
+    db.commit()
+    return {"ok": True, "id": str(u.id), "role": u.role.value, "is_active": u.active}
 
 
 @router.post("/login-password")
