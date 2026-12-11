@@ -1,7 +1,11 @@
-import { ArrowRight, LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { ArrowRight, Flame, LogOut, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { ActiveNav, Category, MenuItem, Order, RestaurantSettings, Shift } from '../../types';
 import type { BackendSession } from '../../lib/backend';
 import { DEFAULT_NAV_BY_ROLE, EffectiveRole, ROLE_LABELS } from '../../lib/roles';
+import { OrderDialog } from './OrderDialog';
+import { PizzaTraveler } from './PizzaTraveler';
 
 interface LandingProps {
   orderHistory: Order[];
@@ -17,22 +21,40 @@ interface LandingProps {
   onNavigate: (nav: ActiveNav) => void;
 }
 
-const FEATURES = [
-  { icon: '⏱️', title: 'Pre-Order Ahead', desc: 'Place your order 15 minutes in advance and skip the line' },
-  { icon: '🪑', title: 'Table Reservations', desc: 'Book your favorite table before you arrive' },
-  { icon: '📍', title: 'Real-Time Tracking', desc: 'Track your order status from kitchen to table' },
-  { icon: '☕', title: 'Premium Selection', desc: 'Handpicked coffee beans and fresh pastries daily' },
-  { icon: '👨‍🍳', title: 'Expert Chefs', desc: 'Prepared by our talented culinary team' },
-  { icon: '💬', title: 'Customer Support', desc: '24/7 support for all your dining needs' },
+const INGREDIENTS = [
+  {
+    title: '72-Hour Fermented Crust',
+    tag: '01 · CRUST',
+    desc: 'Cold-proofed Italian Tipo 00 flour hand-stretched for an airy, blistered cornicione.',
+    pos: 'md:col-start-1 md:row-start-1',
+  },
+  {
+    title: 'San Marzano Tomato Sauce',
+    tag: '02 · SAUCE',
+    desc: 'Crushed sun-ripened plum tomatoes seasoned simply with sea salt and cold-pressed olive oil.',
+    pos: 'md:col-start-3 md:row-start-1',
+  },
+  {
+    title: 'Fior di Latte & Burrata',
+    tag: '03 · CHEESE',
+    desc: 'Pulled fresh every morning for a delicate, milky melt at 480°C oven heat.',
+    pos: 'md:col-start-1 md:row-start-2',
+  },
+  {
+    title: 'Garden Basil & Truffle',
+    tag: '04 · TOPPINGS',
+    desc: 'Finished out of the fire with sweet aromatic basil leaves and extra-virgin drizzle.',
+    pos: 'md:col-start-3 md:row-start-2',
+  },
 ];
 
 const SHOWCASE_MENU = [
-  { name: 'Espresso', price: '₹120', desc: 'Rich and bold' },
-  { name: 'Cappuccino', price: '₹180', desc: 'Smooth and creamy' },
-  { name: 'Latte', price: '₹200', desc: 'Silky milk foam' },
-  { name: 'Croissant', price: '₹150', desc: 'Buttery and flaky' },
-  { name: 'Pastries', price: '₹90', desc: 'Fresh daily' },
-  { name: 'Sandwich', price: '₹280', desc: 'Premium ingredients' },
+  { name: 'Wood-Fired Margherita', price: '₹360', desc: 'San Marzano tomato, fior di latte, fresh basil' },
+  { name: 'Truffle Burrata Pie', price: '₹490', desc: 'Creamy burrata, black truffle oil, cracked pepper' },
+  { name: 'Smoky Peri-Peri Paneer', price: '₹420', desc: 'Charred cottage cheese, pickled jalapeños, red onion' },
+  { name: 'Artisan Cappuccino', price: '₹180', desc: 'Double-shot estate espresso, velvety microfoam' },
+  { name: 'Herb Garlic Focaccia', price: '₹240', desc: 'Sea salt, rosemary, extra virgin olive oil dip' },
+  { name: 'Classic Tiramisu', price: '₹260', desc: 'Espresso-soaked savoiardi, whipped mascarpone' },
 ];
 
 export function Landing({
@@ -44,13 +66,16 @@ export function Landing({
   onNavigate,
 }: LandingProps) {
   const primaryNav = DEFAULT_NAV_BY_ROLE[effectiveRole];
-
+  const [orderOpen, setOrderOpen] = useState(false);
   const liveMenu = menuItems.filter((m) => !m.archived && m.available).slice(0, 6);
 
   return (
-    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] font-sans antialiased overflow-x-hidden relative">
+      {/* Global Scroll-Choreographed Traveling Pizza (md+ only, pointer-events-none) */}
+      <PizzaTraveler />
+
       {/* Sticky Top Navbar */}
-      <nav className="sticky top-0 left-0 right-0 z-50 bg-[#FAF6EC]/85 backdrop-blur-md border-b border-[#E3D5BE]">
+      <nav className="sticky top-0 left-0 right-0 z-40 bg-[#FAF6EC]/85 backdrop-blur-md border-b border-[#E3D5BE]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <a href="#/" className="flex items-center gap-2.5 shrink-0">
             <img
@@ -62,6 +87,12 @@ export function Landing({
               Urban Crave
             </span>
           </a>
+
+          <div className="hidden md:flex items-center gap-6 text-[14px] font-medium text-[#6B584C]">
+            <a href="#story" className="hover:text-[#6E1414] transition-colors">Story</a>
+            <a href="#craft" className="hover:text-[#6E1414] transition-colors">Ingredients</a>
+            <a href="#menu-deals" className="hover:text-[#6E1414] transition-colors">Menu</a>
+          </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {cloudSession ? (
@@ -107,163 +138,227 @@ export function Landing({
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="min-h-[calc(100vh-4rem)] flex items-center justify-center relative py-14 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6 text-center lg:text-left">
-            <div className="space-y-2">
-              <p className="text-[14px] uppercase tracking-[0.18em] font-semibold text-[#B88635]">
-                Welcome to
-              </p>
-              <h1 className="font-serif text-5xl md:text-6xl font-bold text-[#2B1B12] leading-tight">
-                Urban <span className="text-[#6E1414]">Crave</span>
-              </h1>
+      {/* SECTION 1 (0% – 18%): HERO — Pizza sits large on the RIGHT on md+, inline on mobile */}
+      <section className="min-h-[92vh] flex items-center relative py-14 px-4 sm:px-6 lg:px-8 z-10">
+        <div className="max-w-7xl w-full mx-auto grid grid-cols-1 md:grid-cols-12 gap-10 items-center">
+          <div className="md:col-span-6 space-y-6 text-center md:text-left">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E3D5BE] text-[12px] font-semibold uppercase tracking-[0.14em] text-[#6E1414]">
+              <Flame className="w-3.5 h-3.5 text-[#B88635]" />
+              <span>Wood-Fired · 480°C Stone Oven</span>
             </div>
 
-            <p className="text-[16px] sm:text-[18px] text-[#6B584C] leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Experience premium dining with seamless ordering, table reservations, and real-time order tracking.
-              Savor the best of Continental, Italian &amp; Chinese cuisine with our modern kitchen management system.
+            <h1 className="font-serif text-5xl sm:text-6xl font-bold text-[#2B1B12] leading-[1.08]">
+              Crafted in Fire.
+              <br />
+              Served at <span className="text-[#6E1414]">Urban Crave.</span>
+            </h1>
+
+            <p className="text-[16px] sm:text-[18px] text-[#6B584C] leading-relaxed max-w-xl mx-auto md:mx-0">
+              Hand-stretched 72-hour dough, Continental &amp; Italian classics, and a lightning-fast kitchen POS built for every table.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+            {/* Mobile-only Hero Pizza (fixed traveler disabled < 768px) */}
+            <div className="md:hidden py-2 flex justify-center">
+              <img
+                src="/pizza.png"
+                alt="Wood-fired artisan pizza"
+                className="w-64 h-64 object-contain drop-shadow-[0_20px_28px_rgba(43,27,18,0.28)]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => onNavigate(primaryNav)}
+                onClick={() => setOrderOpen(true)}
                 className="h-12 px-6 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors"
               >
                 <span>Order Now</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <a
-                href="#/auth/signup"
-                className="h-12 px-6 rounded-xl border border-[#B88635] bg-white hover:bg-[#FDF4E7] text-[#2B1B12] font-semibold text-[15px] inline-flex items-center transition-colors"
+              <button
+                type="button"
+                onClick={() => onNavigate(primaryNav)}
+                className="h-12 px-6 rounded-xl border border-[#B88635] bg-white hover:bg-[#FDF4E7] text-[#2B1B12] font-semibold text-[15px] inline-flex items-center gap-2 transition-colors"
               >
-                Join as Chef
-              </a>
+                <UtensilsCrossed className="w-4 h-4 text-[#6E1414]" />
+                <span>Open POS Register</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 pt-4 max-w-md mx-auto lg:mx-0 border-t border-[#E3D5BE]">
+            <div className="grid grid-cols-3 gap-4 pt-4 max-w-md mx-auto md:mx-0 border-t border-[#E3D5BE]">
               <div>
                 <div className="font-serif text-[26px] font-bold text-[#6E1414]">500+</div>
                 <div className="text-[12px] text-[#6B584C]">Daily Orders</div>
               </div>
               <div>
-                <div className="font-serif text-[26px] font-bold text-[#6E1414]">50+</div>
-                <div className="text-[12px] text-[#6B584C]">Menu Items</div>
+                <div className="font-serif text-[26px] font-bold text-[#6E1414]">90s</div>
+                <div className="text-[12px] text-[#6B584C]">Wood-Fire Bake</div>
               </div>
               <div>
                 <div className="font-serif text-[26px] font-bold text-[#6E1414]">4.9★</div>
-                <div className="text-[12px] text-[#6B584C]">Customer Rating</div>
+                <div className="text-[12px] text-[#6B584C]">Guest Rating</div>
               </div>
             </div>
           </div>
 
-          <div className="flex justify-center">
-            <div className="w-full max-w-md bg-white rounded-3xl border border-[#E3D5BE] p-8 shadow-sm text-center space-y-5">
-              <img
-                src="/urban-crave-logo.jpg"
-                alt="Urban Crave"
-                className="w-32 h-32 rounded-full object-cover mx-auto ring-4 ring-[#B88635]/40 shadow"
-              />
-              <div>
-                <h2 className="font-serif text-[26px] font-bold text-[#2B1B12]">The Kitchen</h2>
-                <p className="text-[13px] uppercase tracking-[0.16em] text-[#B88635] font-semibold mt-1">
-                  Continental · Italian · Chinese
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-left pt-2">
-                <div className="p-3.5 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]">
-                  <div className="text-[11px] uppercase font-semibold text-[#6B584C]">Billing</div>
-                  <div className="text-[14px] font-bold mt-0.5">GST &amp; UPI QR</div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]">
-                  <div className="text-[11px] uppercase font-semibold text-[#6B584C]">Kitchen</div>
-                  <div className="text-[14px] font-bold mt-0.5">Live KDS &amp; KOT</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* Right spacer column on md+ where PizzaTraveler floats */}
+          <div className="hidden md:block md:col-span-6 h-[420px]" aria-hidden="true" />
         </div>
       </section>
 
-      {/* Why Choose Us */}
-      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-white/60 border-y border-[#E3D5BE]">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#2B1B12] mb-3">Why Choose Us</h2>
-            <p className="text-[16px] text-[#6B584C]">Experience the future of cafe management</p>
+      {/* SECTION 2 (18% – 38%): STORY / ABOUT — Pizza glides to LEFT, text on RIGHT */}
+      <section id="story" className="min-h-[85vh] flex items-center py-20 px-4 sm:px-6 lg:px-8 bg-white/60 border-y border-[#E3D5BE] relative z-10">
+        <div className="max-w-7xl w-full mx-auto grid grid-cols-1 md:grid-cols-12 gap-10 items-center">
+          {/* Left spacer column on md+ for PizzaTraveler */}
+          <div className="hidden md:block md:col-span-6 h-[380px]" aria-hidden="true" />
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.5 }}
+            className="md:col-span-6 space-y-5"
+          >
+            <span className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#B88635]">
+              Our Story · The Kitchen
+            </span>
+            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#2B1B12] leading-tight">
+              Slow fermentation meets <span className="text-[#6E1414]">live kitchen speed.</span>
+            </h2>
+            <p className="text-[16px] text-[#6B584C] leading-relaxed">
+              Every dough ball rests for 72 hours before hitting our hand-built stone deck. While the crust blisters in ninety seconds, our unified POS, KDS, and table-QR ordering keep your dining floor effortless from first tap to final bill.
+            </p>
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="p-4 rounded-2xl bg-[#FAF6EC] border border-[#E3D5BE]">
+                <div className="font-serif text-[22px] font-bold text-[#6E1414]">72 hrs</div>
+                <div className="text-[13px] text-[#6B584C]">Cold-fermented dough</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-[#FAF6EC] border border-[#E3D5BE]">
+                <div className="font-serif text-[22px] font-bold text-[#6E1414]">3-Click</div>
+                <div className="text-[13px] text-[#6B584C]">POS billing &amp; instant KOT</div>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* SECTION 3 (38% – 58%): INGREDIENTS / CRAFT — Pizza centered, 4 callout cards around it */}
+      <section id="craft" className="min-h-[92vh] flex items-center py-20 px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="max-w-7xl w-full mx-auto space-y-12">
+          <div className="text-center max-w-2xl mx-auto">
+            <span className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#B88635]">
+              Anatomy of Perfection
+            </span>
+            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#2B1B12] mt-2">
+              Four elements. Zero shortcuts.
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {FEATURES.map((f) => (
-              <div
-                key={f.title}
-                className="bg-white rounded-2xl border border-[#E3D5BE] p-6 hover:shadow-md transition-shadow"
+          <div className="grid grid-cols-1 md:grid-cols-3 md:grid-rows-2 gap-6 items-center">
+            {INGREDIENTS.map((item, idx) => (
+              <motion.div
+                key={item.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.45, delay: idx * 0.08 }}
+                className={`${item.pos} bg-white/95 backdrop-blur-sm rounded-2xl border border-[#E3D5BE] p-6 shadow-sm space-y-2 relative z-30`}
               >
-                <div className="text-3xl mb-3">{f.icon}</div>
-                <h3 className="text-xl font-bold text-[#2B1B12] mb-2">{f.title}</h3>
-                <p className="text-[14px] text-[#6B584C] leading-relaxed">{f.desc}</p>
-              </div>
+                <div className="text-[11px] font-bold tracking-[0.16em] text-[#6E1414]">{item.tag}</div>
+                <h3 className="font-serif text-[20px] font-bold text-[#2B1B12]">{item.title}</h3>
+                <p className="text-[14px] text-[#6B584C] leading-relaxed">{item.desc}</p>
+              </motion.div>
             ))}
+
+            {/* Center column reserved on md+ for the centered traveling pizza */}
+            <div className="hidden md:block md:col-start-2 md:row-start-1 md:row-span-2 h-[380px]" aria-hidden="true" />
           </div>
         </div>
       </section>
 
-      {/* Our Menu */}
-      <section id="menu-showcase" className="py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#2B1B12] mb-3">Our Menu</h2>
-            <p className="text-[16px] text-[#6B584C]">Carefully curated selection of premium items</p>
+      {/* SECTION 4 (58% – 82%): MENU / DEALS — Pizza docks at right edge so cards remain 100% clickable */}
+      <section id="menu-deals" className="min-h-[85vh] flex items-center py-20 px-4 sm:px-6 lg:px-8 bg-white/60 border-y border-[#E3D5BE] relative z-30">
+        <div className="max-w-7xl w-full mx-auto">
+          <div className="max-w-2xl mb-10">
+            <span className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#B88635]">
+              Our Menu &amp; Combos
+            </span>
+            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#2B1B12] mt-2">
+              Fresh from the stone oven
+            </h2>
+            <p className="text-[15px] text-[#6B584C] mt-2">
+              Tap any dish to customize &amp; quick-order, or launch the full POS register.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:pr-24 lg:pr-32">
             {(liveMenu.length > 0
-              ? liveMenu.map((m) => ({ name: m.name, price: `₹${(m.priceCents / 100).toFixed(0)}`, desc: m.description || 'Freshly prepared' }))
+              ? liveMenu.map((m) => ({
+                  name: m.name,
+                  price: `₹${(m.priceCents / 100).toFixed(0)}`,
+                  desc: m.description || 'Freshly prepared to order',
+                }))
               : SHOWCASE_MENU
             ).map((item) => (
-              <div
+              <button
                 key={item.name}
-                className="bg-white rounded-2xl border border-[#E3D5BE] p-6 flex items-center justify-between gap-4 hover:border-[#B88635] transition-colors"
+                type="button"
+                onClick={() => setOrderOpen(true)}
+                className="text-left bg-white rounded-2xl border border-[#E3D5BE] p-5 flex flex-col justify-between gap-4 hover:border-[#6E1414] hover:shadow-md transition-all cursor-pointer"
               >
                 <div>
-                  <h3 className="text-lg font-bold text-[#2B1B12]">{item.name}</h3>
-                  <p className="text-[13px] text-[#6B584C] mt-0.5">{item.desc}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-serif text-[18px] font-bold text-[#2B1B12]">{item.name}</h3>
+                    <span className="font-serif text-[18px] font-bold text-[#6E1414] shrink-0">{item.price}</span>
+                  </div>
+                  <p className="text-[13px] text-[#6B584C] mt-1.5 leading-relaxed">{item.desc}</p>
                 </div>
-                <span className="font-serif text-xl font-bold text-[#6E1414] shrink-0">{item.price}</span>
-              </div>
+                <span className="text-[12px] font-semibold text-[#6E1414] inline-flex items-center gap-1">
+                  Customize &amp; Order <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Ready to Order CTA */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#6E1414] text-white">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold">Ready to Order?</h2>
-          <p className="text-[16px] text-[#FAF6EC]/85 max-w-xl mx-auto">
-            Join thousands of happy customers enjoying premium cafe experience
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate(primaryNav)}
-              className="h-12 px-6 rounded-xl bg-white text-[#6E1414] font-semibold text-[15px] hover:bg-[#FAF6EC] transition-colors"
-            >
-              Get Started
-            </button>
-            <a
-              href="#features"
-              className="h-12 px-6 rounded-xl border border-white/40 text-white font-semibold text-[15px] inline-flex items-center hover:bg-white/10 transition-colors"
-            >
-              Learn More
-            </a>
+      {/* SECTION 5 (82% – 100%): ORDER CTA BANNER — Pizza glides beside Order Now */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-[#6E1414] text-white relative z-10">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-7 space-y-5 relative z-30">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[#D4AF63] text-[12px] font-semibold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Hot &amp; Ready in 15 Minutes</span>
+            </div>
+            <h2 className="font-serif text-4xl sm:text-5xl font-bold leading-tight">
+              Hungry? Fire up your order now.
+            </h2>
+            <p className="text-[16px] text-[#FAF6EC]/85 max-w-lg">
+              Customize your wood-fired pizza in seconds or sign in to run your dining floor, KDS, and cloud billing.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setOrderOpen(true)}
+                className="h-12 px-7 rounded-xl bg-white text-[#6E1414] font-bold text-[15px] hover:bg-[#FAF6EC] inline-flex items-center gap-2 shadow-md transition-colors"
+              >
+                <span>Order Now</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <a
+                href="#/auth/login"
+                className="h-12 px-6 rounded-xl border border-white/40 text-white font-semibold text-[15px] inline-flex items-center hover:bg-white/10 transition-colors"
+              >
+                Staff &amp; Owner Login
+              </a>
+            </div>
           </div>
+          <div className="hidden md:block md:col-span-5 h-[260px]" aria-hidden="true" />
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-[#E3D5BE] py-12 px-4 sm:px-6 lg:px-8">
+      <footer className="bg-white border-t border-[#E3D5BE] py-12 px-4 sm:px-6 lg:px-8 relative z-30">
         <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-[14px]">
           <div className="space-y-2">
             <div className="font-serif text-lg font-bold text-[#6E1414]">Urban Crave</div>
@@ -272,16 +367,15 @@ export function Landing({
           <div className="space-y-2">
             <div className="font-bold text-[#2B1B12]">Quick Links</div>
             <ul className="space-y-1 text-[#6B584C]">
-              <li><a href="#features" className="hover:underline">About</a></li>
-              <li><a href="#menu-showcase" className="hover:underline">Menu</a></li>
-              <li><a href="#/auth/login" className="hover:underline">Staff Login</a></li>
+              <li><a href="#story" className="hover:underline">Our Story</a></li>
+              <li><a href="#craft" className="hover:underline">Ingredients</a></li>
+              <li><a href="#menu-deals" className="hover:underline">Menu</a></li>
             </ul>
           </div>
           <div className="space-y-2">
-            <div className="font-bold text-[#2B1B12]">Support</div>
+            <div className="font-bold text-[#2B1B12]">POS Portals</div>
             <ul className="space-y-1 text-[#6B584C]">
-              <li><a href="#features" className="hover:underline">Help Center</a></li>
-              <li><a href="#features" className="hover:underline">FAQ</a></li>
+              <li><a href="#/auth/login" className="hover:underline">Cashier &amp; Kitchen Login</a></li>
               <li><a href="#/super-admin" className="hover:underline">Platform Super-Admin</a></li>
             </ul>
           </div>
@@ -298,6 +392,12 @@ export function Landing({
           © 2026 Urban Crave - The Kitchen. All rights reserved.
         </div>
       </footer>
+
+      <OrderDialog
+        open={orderOpen}
+        onClose={() => setOrderOpen(false)}
+        onProceedToPos={() => onNavigate(primaryNav)}
+      />
     </div>
   );
 }
