@@ -430,10 +430,25 @@ def profile_setup(p: ProfileIn, db: Session = Depends(get_db)):
 def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: str | None):
     u = db.scalar(select(User).where(User.email == email))
     if not u:
-        if not cafe_name:
-            return {"needs_onboarding": True, "email": email, "name": name}
-        u = _create_owner(db, name=name, cafe_name=cafe_name, email=email, phone=None,
-                          password_hash=None, provider=provider, verified=True)
+        if cafe_name and cafe_name.strip():
+            u = _create_owner(db, name=name, cafe_name=cafe_name, email=email, phone=None,
+                              password_hash=None, provider=provider, verified=True)
+        else:
+            cafe = db.scalar(select(Outlet).where(Outlet.slug == "cafe-wheat"))
+            u = User(
+                outlet_id=cafe.id if cafe else None,
+                name=(name or email.split("@")[0]).strip()[:100],
+                username=_unique_username(db, email.split("@")[0]),
+                email=email,
+                phone=None,
+                email_verified=True,
+                auth_provider=provider,
+                password_hash=None,
+                pin_hash=hash_pin(secrets.token_hex(8)),
+                role=Role.CUSTOMER,
+            )
+            db.add(u)
+            db.commit()
     if not u.active:
         raise HTTPException(403, "User disabled")
     if not u.email_verified:

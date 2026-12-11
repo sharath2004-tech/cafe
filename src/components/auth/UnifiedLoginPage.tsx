@@ -136,6 +136,8 @@ export function UnifiedLoginPage({
             }
             if (data?.token) {
               finalizeSession(data as BackendSession);
+            } else {
+              setError(typeof data?.detail === 'string' ? data.detail : 'Google sign-in did not return a session token.');
             }
           } catch {
             setError('Unable to complete Google sign-in.');
