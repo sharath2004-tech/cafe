@@ -27,8 +27,13 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 for r in (auth, menu, orders, reports, public, whatsapp, admin, sync_state, bills, kds):
     app.include_router(r.router)
 
-Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+upload_path = Path(settings.upload_dir)
+try:
+    upload_path.mkdir(parents=True, exist_ok=True)
+except OSError:
+    upload_path = Path("/tmp/uploads")
+    upload_path.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(upload_path)), name="uploads")
 
 
 @app.get("/health")

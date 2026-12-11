@@ -1,11 +1,26 @@
-from pydantic import Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = Field(default="sqlite:///./urbancrave.db", validation_alias="CAFE_DATABASE_URL")
+    database_url: str = Field(
+        default="sqlite:///./urbancrave.db",
+        validation_alias=AliasChoices("CAFE_DATABASE_URL", "DATABASE_URL"),
+    )
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        if not v or not isinstance(v, str):
+            return "sqlite:///./urbancrave.db"
+        url = v.strip()
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://"):]
+        if url.startswith(("postgresql://", "postgresql+", "sqlite://")):
+            return url
+        return "sqlite:///./urbancrave.db"
     jwt_secret: str = "CHANGE_ME"
     jwt_expire_hours: int = 16
     public_web_url: str = "http://localhost:3000"
