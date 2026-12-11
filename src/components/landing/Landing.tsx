@@ -418,8 +418,8 @@ export function Landing({
           <div className="space-y-2">
             <div className="font-bold text-[#2B1B12]">POS Portals</div>
             <ul className="space-y-1 text-[#6B584C]">
-              <li><a href="#/auth/login" className="hover:underline">Cashier &amp; Kitchen Login</a></li>
-              <li><a href="#/super-admin" className="hover:underline">Platform Super-Admin</a></li>
+              <li><a href="#/login" className="hover:underline">Staff &amp; Owner Login</a></li>
+              <li><a href="#/menu" className="hover:underline">Full Online Menu</a></li>
             </ul>
           </div>
           <div className="space-y-2">
