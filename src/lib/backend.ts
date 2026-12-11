@@ -50,7 +50,10 @@ if (typeof window !== 'undefined') {
 export const setRemember = (remember: boolean) => localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
 const DIRTY_KEY = 'counter_pos_dirty_orders_v1';
 const UUID_MAP_KEY = 'counter_pos_uuid_map_v1';
-const BASE = (import.meta as any).env?.VITE_API_URL ?? '/api';
+export const API_BASE: string =
+  (import.meta as any).env?.VITE_API_URL ||
+  ((import.meta as any).env?.PROD ? 'https://cafe-3nim.onrender.com' : '/api');
+const BASE = API_BASE;
 
 export const getSession = (): BackendSession | null => {
   try { return JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null'); } catch { return null; }

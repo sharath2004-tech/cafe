@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { api, getSession } from '../lib/backend';
+import { api, API_BASE, getSession } from '../lib/backend';
 import { Download, TrendingUp, UserPlus, Users } from 'lucide-react';
 
 interface CafeStaffRow {
@@ -79,8 +79,7 @@ export function OwnerDashboardView({
   const exportCsv = async () => {
     if (!session) return;
     const month = new Date().toISOString().slice(0, 7);
-    const base = (import.meta as any).env?.VITE_API_URL ?? '/api';
-    const r = await fetch(`${base}/export/sales.csv?month=${month}`, {
+    const r = await fetch(`${API_BASE}/export/sales.csv?month=${month}`, {
       headers: { Authorization: `Bearer ${session.token}` },
     });
     if (!r.ok) {

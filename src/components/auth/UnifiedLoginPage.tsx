@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Loader2, Lock, Mail, Phone, ShieldCheck, User as UserIcon } from 'lucide-react';
-import { BackendSession, setSession } from '../../lib/backend';
+import { API_BASE, BackendSession, setSession } from '../../lib/backend';
 import { addSlugToStorefrontCart, consumePendingCartItem } from '../../lib/storefrontCart';
 
 interface UnifiedLoginPageProps {
@@ -48,7 +48,7 @@ export function UnifiedLoginPage({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const apiBase = ((import.meta as any).env?.VITE_API_URL as string | undefined) ?? '/api';
+  const apiBase = API_BASE;
 
   const finalizeSession = (session: BackendSession) => {
     setSession(session);
