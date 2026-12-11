@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, LogOut, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
-import type { BackendSession } from '../../lib/backend';
+import { API_BASE, type BackendSession } from '../../lib/backend';
 import type { MenuItem } from '../../types';
 import {
   addSlugToStorefrontCart,
@@ -14,6 +14,7 @@ import {
 } from '../../lib/storefrontCart';
 
 interface StorefrontMenuPageProps {
+  cafeSlug?: string;
   menuItems: MenuItem[];
   session: BackendSession | null;
   initialAddSlug?: string | null;
@@ -21,35 +22,98 @@ interface StorefrontMenuPageProps {
   onLogout: () => void;
 }
 
+interface RemotePublicOutlet {
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+}
+
 export function StorefrontMenuPage({
+  cafeSlug = 'cafe-wheat',
   menuItems,
   session,
   initialAddSlug,
   openCartInitially = false,
   onLogout,
 }: StorefrontMenuPageProps) {
+  const activeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
+  const isDefaultCafe = activeSlug === 'cafe-wheat';
+  const [remoteOutlet, setRemoteOutlet] = useState<RemotePublicOutlet | null>(null);
+  const [remoteItems, setRemoteItems] = useState<StorefrontCatalogItem[]>([]);
+  const [cafeNotFound, setCafeNotFound] = useState(false);
+  const [loadingMenu, setLoadingMenu] = useState(!isDefaultCafe);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cart, setCart] = useState<StorefrontCartEntry[]>(() => getStorefrontCart());
   const [cartOpen, setCartOpen] = useState(openCartInitially);
   const [orderPlaced, setOrderPlaced] = useState(false);
 
-  // Merge live POS menu items with Cafe Wheat signature catalog
+  // Fetch live multi-tenant menu from backend for this cafe slug
+  useEffect(() => {
+    let cancelled = false;
+    setCafeNotFound(false);
+    setLoadingMenu(!isDefaultCafe);
+    fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/menu`)
+      .then(async (res) => {
+        if (!res.ok) {
+          if (res.status === 404 && !isDefaultCafe && !cancelled) {
+            setCafeNotFound(true);
+            setRemoteOutlet(null);
+            setRemoteItems([]);
+          }
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!data || cancelled) return;
+        if (data.outlet) {
+          setRemoteOutlet(data.outlet);
+        }
+        const catById = new Map<string, string>(
+          (data.categories || []).map((c: { id: string; name: string }) => [c.id, c.name])
+        );
+        const mapped: StorefrontCatalogItem[] = (data.items || []).map((i: any) => ({
+          slug: slugifyItemName(i.name),
+          name: i.name,
+          category: catById.get(i.category_id) || 'Specials',
+          price: Math.round(Number(i.price) || 0),
+          desc: 'Freshly prepared to order',
+          image: i.image_url || undefined,
+          isVeg: i.is_veg !== false,
+        }));
+        setRemoteItems(mapped);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoadingMenu(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSlug, isDefaultCafe]);
+
+  // Merge live backend menu (and Cafe Wheat signature catalog for default cafe)
   const catalog = useMemo<StorefrontCatalogItem[]>(() => {
-    const live: StorefrontCatalogItem[] = menuItems
-      .filter((m) => !m.archived && m.available)
-      .map((m) => ({
-        slug: slugifyItemName(m.name),
-        name: m.name,
-        category: m.category || 'Specials',
-        price: Math.round(m.priceCents / 100),
-        desc: m.description || 'Freshly prepared to order',
-        image: m.image,
-        isVeg: !/chicken|pepperoni|mutton|fish|egg|salmon|prawn/i.test(m.name),
-      }));
+    if (!isDefaultCafe) {
+      return remoteItems;
+    }
+    const live: StorefrontCatalogItem[] = (remoteItems.length > 0
+      ? remoteItems
+      : menuItems
+          .filter((m) => !m.archived && m.available)
+          .map((m) => ({
+            slug: slugifyItemName(m.name),
+            name: m.name,
+            category: m.category || 'Specials',
+            price: Math.round(m.priceCents / 100),
+            desc: m.description || 'Freshly prepared to order',
+            image: m.image,
+            isVeg: !/chicken|pepperoni|mutton|fish|egg|salmon|prawn/i.test(m.name),
+          })));
     const seen = new Set(CAFE_WHEAT_CATALOG.map((i) => i.slug));
     return [...CAFE_WHEAT_CATALOG, ...live.filter((l) => !seen.has(l.slug))];
-  }, [menuItems]);
+  }, [isDefaultCafe, remoteItems, menuItems]);
+
+  const cafeDisplayName = remoteOutlet?.name || (isDefaultCafe ? 'Cafe Wheat' : activeSlug.replace(/-/g, ' '));
 
   // Auto-consume any pending_cart_item or ?add=<slug> after login/signup
   useEffect(() => {
@@ -120,11 +184,13 @@ export function StorefrontMenuPage({
               <ArrowLeft className="w-4 h-4" />
             </a>
             <div>
-              <h1 className="font-serif font-bold text-[18px] text-[#6E1414] leading-tight">
-                Cafe Wheat · Full Menu
+              <h1 className="font-serif font-bold text-[18px] text-[#6E1414] leading-tight capitalize">
+                {cafeDisplayName} · Full Menu
               </h1>
               <p className="text-[12px] text-[#6B584C]">
-                {session ? `Signed in as ${session.name}` : 'Fresh wood-fired & wok dishes'}
+                {session
+                  ? `Signed in as ${session.name}`
+                  : remoteOutlet?.address || 'Fresh wood-fired & wok dishes'}
               </p>
             </div>
           </div>
@@ -150,7 +216,7 @@ export function StorefrontMenuPage({
               </button>
             ) : (
               <a
-                href="#/login?redirect=/menu"
+                href={`#/login?redirect=${encodeURIComponent(isDefaultCafe ? '/menu' : `/c/${activeSlug}`)}&cafe=${encodeURIComponent(activeSlug)}`}
                 className="h-10 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#6E1414] inline-flex items-center"
               >
                 Sign In
@@ -193,6 +259,28 @@ export function StorefrontMenuPage({
         </div>
 
         {/* Menu Grid */}
+        {cafeNotFound ? (
+          <div className="bg-white rounded-2xl border border-[#E3D5BE] p-10 text-center space-y-3">
+            <h2 className="font-serif text-2xl font-bold text-[#2B1B12]">Cafe not found</h2>
+            <p className="text-[14px] text-[#6B584C]">
+              We couldn&apos;t find an active menu for <code>/{activeSlug}</code>.
+            </p>
+            <a
+              href="#/menu"
+              className="inline-flex h-10 px-5 rounded-xl bg-[#6E1414] text-white text-[13px] font-bold items-center"
+            >
+              Browse Cafe Wheat Menu
+            </a>
+          </div>
+        ) : loadingMenu ? (
+          <div className="bg-white rounded-2xl border border-[#E3D5BE] p-10 text-center text-[14px] text-[#6B584C]">
+            Loading {cafeDisplayName}&apos;s menu...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#E3D5BE] p-10 text-center text-[14px] text-[#6B584C]">
+            No menu items published for {cafeDisplayName} yet.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((item) => {
             const inCart = cart.find((c) => c.slug === item.slug);
@@ -275,6 +363,7 @@ export function StorefrontMenuPage({
             );
           })}
         </div>
+        )}
       </main>
 
       {/* Bottom Sticky Cart Bar */}

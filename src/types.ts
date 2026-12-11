@@ -19,8 +19,9 @@ export type NavTab = ActiveNav;
 
 export type Route =
   | { kind: 'landing' }
-  | { kind: 'unified_login'; mode?: 'login' | 'signup'; redirect?: string | null; addSlug?: string | null }
-  | { kind: 'storefront_menu'; addSlug?: string | null; openCart?: boolean }
+  | { kind: 'partner' }
+  | { kind: 'unified_login'; mode?: 'login' | 'signup'; redirect?: string | null; addSlug?: string | null; cafeSlug?: string | null }
+  | { kind: 'storefront_menu'; cafeSlug?: string | null; addSlug?: string | null; openCart?: boolean }
   | { kind: 'auth'; screen?: 'login' | 'signup' | 'forgot' | 'mobile' }
   | { kind: 'super_admin_login' }
   | { kind: 'app'; nav: ActiveNav; zReportToday?: boolean };

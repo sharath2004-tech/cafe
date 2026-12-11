@@ -37,6 +37,7 @@ import { SuperAdminLoginView } from './components/SuperAdminLoginView';
 import { AuthFlow } from './components/auth/AuthFlow';
 import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
 import { StorefrontMenuPage } from './components/landing/StorefrontMenuPage';
+import { PartnerApplyPage } from './components/landing/PartnerApplyPage';
 import { authApi } from './components/auth/authApi';
 import {
   AUTH_EVENT,
@@ -95,17 +96,31 @@ function parseHashRoute(): Route {
   const clean = raw.replace(/^#\/?/, '');
   const [pathPart, queryPart] = clean.split('?');
   const params = new URLSearchParams(queryPart || '');
+  if (pathPart === 'partner') {
+    return { kind: 'partner' };
+  }
   if (pathPart === 'login') {
     return {
       kind: 'unified_login',
       mode: params.get('mode') === 'signup' ? 'signup' : 'login',
       redirect: params.get('redirect'),
       addSlug: params.get('add'),
+      cafeSlug: params.get('cafe'),
+    };
+  }
+  if (pathPart.startsWith('c/')) {
+    const slug = pathPart.slice(2).split('/')[0]?.trim().toLowerCase() || 'cafe-wheat';
+    return {
+      kind: 'storefront_menu',
+      cafeSlug: slug,
+      addSlug: params.get('add'),
+      openCart: params.get('cart') === 'open',
     };
   }
   if (pathPart === 'menu') {
     return {
       kind: 'storefront_menu',
+      cafeSlug: params.get('cafe') || 'cafe-wheat',
       addSlug: params.get('add'),
       openCart: params.get('cart') === 'open',
     };
@@ -330,7 +345,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route.kind === 'unified_login') {
+    if (route.kind === 'partner') {
+      document.title = 'Register Your Cafe · CravePOS';
+    } else if (route.kind === 'unified_login') {
       document.title = 'Sign In · Urban Crave';
     } else if (route.kind === 'storefront_menu') {
       document.title = 'Menu · Urban Crave';
@@ -717,6 +734,15 @@ export function App() {
     );
   }
 
+  if (route.kind === 'partner') {
+    return (
+      <>
+        <PartnerApplyPage />
+        <Toast toasts={toasts} onDismiss={removeToast} />
+      </>
+    );
+  }
+
   if (route.kind === 'unified_login') {
     return (
       <>
@@ -724,6 +750,7 @@ export function App() {
           initialMode={route.mode ?? 'login'}
           redirectPath={route.redirect}
           pendingAddSlug={route.addSlug}
+          cafeSlug={route.cafeSlug}
           onAuthComplete={(s, targetHash) => {
             setCloudSession(s);
             if (s.outlet && s.role !== 'CUSTOMER') hydrateFromCloud().catch(() => undefined);
@@ -738,11 +765,12 @@ export function App() {
 
   if (
     route.kind === 'storefront_menu' &&
-    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug))
+    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug) || (route.cafeSlug && route.cafeSlug !== 'cafe-wheat'))
   ) {
     return (
       <>
         <StorefrontMenuPage
+          cafeSlug={route.cafeSlug || 'cafe-wheat'}
           menuItems={menuItems}
           session={cloudSession}
           initialAddSlug={route.addSlug}

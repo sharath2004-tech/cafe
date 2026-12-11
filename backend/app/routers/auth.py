@@ -487,14 +487,16 @@ def profile_setup(p: ProfileIn, db: Session = Depends(get_db)):
 
 
 # ---------- social ----------
-def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: str | None):
+def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: str | None, cafe_slug: str = "cafe-wheat"):
     u = db.scalar(select(User).where(User.email == email))
     if not u:
         if cafe_name and cafe_name.strip():
             u = _create_owner(db, name=name, cafe_name=cafe_name, email=email, phone=None,
                               password_hash=None, provider=provider, verified=True)
         else:
-            cafe = db.scalar(select(Outlet).where(Outlet.slug == "cafe-wheat"))
+            cafe = db.scalar(select(Outlet).where(Outlet.slug == cafe_slug)) or db.scalar(
+                select(Outlet).where(Outlet.slug == "cafe-wheat")
+            )
             u = User(
                 outlet_id=cafe.id if cafe else None,
                 name=(name or email.split("@")[0]).strip()[:100],
@@ -520,6 +522,7 @@ def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: 
 class GoogleIn(BaseModel):
     id_token: str
     cafe_name: str | None = None
+    cafe_slug: str = "cafe-wheat"
 
 
 async def _verify_google_token(id_token: str) -> dict:
@@ -540,7 +543,7 @@ async def google_login(p: GoogleIn, db: Session = Depends(get_db)):
     info = await _verify_google_token(p.id_token)
     email = info["email"].strip().lower()
     name = (info.get("name") or email.split("@")[0]).strip()
-    return _social_login(db, email, name, "google", p.cafe_name)
+    return _social_login(db, email, name, "google", p.cafe_name, p.cafe_slug)
 
 
 class GithubIn(BaseModel):

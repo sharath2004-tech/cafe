@@ -15,6 +15,7 @@ interface UnifiedLoginPageProps {
   initialMode?: 'login' | 'signup';
   redirectPath?: string | null;
   pendingAddSlug?: string | null;
+  cafeSlug?: string | null;
   onAuthComplete: (session: BackendSession, targetHash: string) => void;
 }
 
@@ -55,8 +56,10 @@ export function getPostLoginHash(role: BackendSession['role'], redirectPath?: st
 export function UnifiedLoginPage({
   redirectPath,
   pendingAddSlug,
+  cafeSlug,
   onAuthComplete,
 }: UnifiedLoginPageProps) {
+  const activeCafeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
   const [tab, setTab] = useState<'email_otp' | 'staff_pin'>('email_otp');
 
   // Email OTP state
@@ -111,7 +114,7 @@ export function UnifiedLoginPage({
             const res = await fetch(`${API_BASE}/auth/google`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id_token: resp.credential }),
+              body: JSON.stringify({ id_token: resp.credential, cafe_slug: activeCafeSlug }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
@@ -195,7 +198,7 @@ export function UnifiedLoginPage({
           email: email.trim(),
           code: otpCode.trim(),
           name: name.trim() || undefined,
-          cafe_slug: 'cafe-wheat',
+          cafe_slug: activeCafeSlug,
         }),
       });
       const data = await res.json().catch(() => ({}));
