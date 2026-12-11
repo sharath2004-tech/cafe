@@ -184,14 +184,8 @@ export function Landing({
               Hand-stretched 72-hour dough, Continental &amp; Italian classics, and a lightning-fast kitchen POS built for every table.
             </p>
 
-            {/* Mobile-only Hero Pizza (fixed traveler disabled < 768px) */}
-            <div className="md:hidden py-2 flex justify-center">
-              <img
-                src="/images/full-pizza.png"
-                alt="Wood-fired artisan pizza"
-                className="w-64 h-64 object-contain drop-shadow-[0_20px_28px_rgba(43,27,18,0.28)]"
-              />
-            </div>
+            {/* Mobile Hero Pizza spacer (fixed PizzaTraveler floats here and travels on scroll) */}
+            <div className="md:hidden h-[220px]" aria-hidden="true" />
 
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
               <button
