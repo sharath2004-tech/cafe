@@ -117,6 +117,9 @@ function parseHashRoute(): Route {
       openCart: params.get('cart') === 'open',
     };
   }
+  if (pathPart === 'pos-menu') {
+    return { kind: 'app', nav: 'menu' };
+  }
   if (pathPart === 'menu') {
     return {
       kind: 'storefront_menu',
@@ -222,85 +225,7 @@ export function App() {
   useEffect(() => {
     if (cloudSession?.outlet && cloudSession.role !== 'CUSTOMER') {
       hydrateFromCloud().catch(() => undefined);
-    }
-  }, [cloudSession?.outlet?.id, cloudSession?.role]);
-
-  const syncFromBackend = async (session: BackendSession | null) => {
-    if (!session?.outlet || session.role === 'CUSTOMER') return;
-    try {
-      await syncDirtyOrders(settings);
-      const [menuRes, tablesRes] = await Promise.all([
-        fetchBackendMenu(),
-        fetchBackendTables(),
-      ]);
-      if (menuRes.categories?.length) {
-        const existingCatIds = new Set(categories.map((c) => c.id));
-        const newCats = menuRes.categories
-          .filter((c) => !existingCatIds.has(c.id))
-          .map((c, idx) => ({
-            id: c.id,
-            name: c.name,
-            sortOrder: c.sort ?? idx,
-            visible: true,
-          }));
-        if (newCats.length > 0) {
-          saveCategoriesBatch([...categories, ...newCats]);
-        }
-      }
-      if (menuRes.items?.length) {
-        const existingItemIds = new Set(menuItems.map((m) => m.id));
-        for (const item of menuRes.items) {
-          if (!existingItemIds.has(item.id)) {
-            saveMenuItem({
-              id: item.id,
-              code: item.shortcode || item.name.slice(0, 3).toUpperCase(),
-              name: item.name,
-              category: item.category_id,
-              description: '',
-              priceCents: Math.round(item.price * 100),
-              taxCategory: 'standard',
-              taxRatePercent: item.tax_rate ?? settings.taxRatePercent,
-              isVeg: item.is_veg,
-              station: 'grill',
-              available: item.available,
-              archived: false,
-              ingredientsAllergens: '',
-              modifierGroupIds: [],
-              trackStock: false,
-              stockOnHand: 50,
-              lowStockAt: 5,
-              imageUrl: null,
-            });
-          }
-        }
-      }
-      if (tablesRes?.length) {
-        const existingTableNums = new Set(tables.map((t) => String(t.number)));
-        const newTables = tablesRes
-          .filter((t) => !existingTableNums.has(t.label))
-          .map((t, idx) => ({
-            id: t.id,
-            number: Number(t.label) || tables.length + idx + 1,
-            name: `Table ${t.label}`,
-            seats: t.seats || 4,
-            area: (t.section === 'Patio' ? 'Patio' : 'Dining room') as 'Patio' | 'Dining room',
-            status: 'available' as const,
-            currentOrderId: null,
-            currentGuestCount: null,
-            seatedAt: null,
-          }));
-        if (newTables.length > 0) {
-          saveTablesBatch([...tables, ...newTables]);
-        }
-      }
-    } catch {
-      // Offline-first: keep local data if backend unreachable
-    }
-  };
-
-  useEffect(() => {
-    if (cloudSession?.outlet && cloudSession.role !== 'CUSTOMER') {
-      syncFromBackend(cloudSession);
+      syncDirtyOrders(settings).catch(() => undefined);
     }
   }, [cloudSession?.outlet?.id, cloudSession?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -422,7 +347,7 @@ export function App() {
   }, []);
 
   const navigateTo = (nav: ActiveNav) => {
-    window.location.hash = `#/${nav}`;
+    window.location.hash = nav === 'menu' ? '#/pos-menu' : `#/${nav}`;
   };
 
   // Keep current order in step with storage
@@ -858,10 +783,13 @@ export function App() {
         happyHourLive={happyHourLive}
         cloudLabel={cloudSession ? `${cloudSession.name} (${cloudSession.role})` : 'Cloud Login'}
         onOpenCloudLogin={() => {
-          if (cloudSession && confirm(`Signed in as ${cloudSession.name}. Sign out?`)) {
-            handleLogoutCloud();
-          } else if (!cloudSession) {
-            window.location.hash = '#/auth/login';
+          if (cloudSession) {
+            if (confirm(`Signed in as ${cloudSession.name} (${cloudSession.role}). Sign out to switch role?`)) {
+              handleLogoutCloud();
+              window.location.hash = '#/login';
+            }
+          } else {
+            window.location.hash = '#/login';
           }
         }}
       >

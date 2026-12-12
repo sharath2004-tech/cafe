@@ -44,7 +44,7 @@ export function KitchenView({
   const [allDayDrawerOpen, setAllDayDrawerOpen] = useState(false);
   const [recallOpen, setRecallOpen] = useState(false);
   const [stockModalOpen, setStockModalOpen] = useState(false);
-  const [darkKds, setDarkKds] = useState(true);
+  const [darkKds, setDarkKds] = useState(false);
 
   const modGroupMap = useMemo(
     () => new Map(modifierGroups.map((g) => [g.id, { minRequired: g.minRequired }])),

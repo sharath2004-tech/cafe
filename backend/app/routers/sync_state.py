@@ -15,8 +15,8 @@ from ..security import Ctx, roles, tenant_ctx
 from ..services.storage_svc import get_storage
 
 router = APIRouter(tags=["sync"])
-staff = roles(Role.OWNER, Role.CASHIER, Role.CAPTAIN)
-manager = roles(Role.OWNER, Role.CASHIER)
+staff = roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER, Role.CAPTAIN)
+manager = roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER)
 
 ALLOWED_STATE_KEYS = {
     "operators", "modifierGroups", "customers", "shifts",
@@ -48,7 +48,7 @@ def get_settings(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
 
 
 @router.put("/settings")
-def update_settings(p: SettingsIn, ctx: Ctx = Depends(roles(Role.OWNER)), db: Session = Depends(get_db)):
+def update_settings(p: SettingsIn, ctx: Ctx = Depends(roles(Role.OWNER, Role.CAFE_ADMIN)), db: Session = Depends(get_db)):
     o = db.get(Outlet, ctx.outlet_id)
     o.name, o.address, o.phone = p.name, p.address, p.phone
     o.gstin, o.fssai, o.upi_id = p.gstin, p.fssai, p.upi_id
@@ -112,9 +112,17 @@ def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Session = De
     existing_items = {m.shortcode: m for m in db.scalars(select(MenuItem).where(MenuItem.outlet_id == oid))}
     used_codes = set()
     for idx, it in enumerate(p.items):
-        code = "".join(ch for ch in it.shortcode.upper() if ch.isalnum())[:3].ljust(3, "X")
+        base = "".join(ch for ch in it.shortcode.upper() if ch.isalnum())[:3].ljust(3, "X")
+        code = base
+        attempt = 0
         while code in used_codes:
-            code = f"{code[:2]}{idx % 10}"
+            attempt += 1
+            suffix = str(attempt)
+            code = f"{base[:max(1, 3 - len(suffix))]}{suffix}"[:3]
+            if attempt > 99:
+                code = f"{(idx + attempt) % 1000:03d}"
+                if code not in used_codes:
+                    break
         used_codes.add(code)
         cat = existing_cats.get(it.category_name.lower())
         if not cat:

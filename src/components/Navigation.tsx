@@ -101,7 +101,6 @@ export function Navigation({
   children,
 }: NavigationProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [operatorDropdownOpen, setOperatorDropdownOpen] = useState(false);
   const now = useNow(30000);
 
   const currentDateFormatted = now.toLocaleDateString('en-US', {
@@ -296,16 +295,6 @@ export function Navigation({
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          {onOpenCloudLogin && (
-            <button
-              type="button"
-              onClick={onOpenCloudLogin}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[12px] font-medium text-[#2B1B12] hover:bg-[#EAE8E1]"
-            >
-              <Cloud className="w-3.5 h-3.5 text-[#6E1414]" />
-              <span>{cloudLabel || 'Cloud Login'}</span>
-            </button>
-          )}
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[12px]">
             <span
               className={`w-2 h-2 rounded-full ${
@@ -325,62 +314,21 @@ export function Navigation({
             <span>{currentDateFormatted}</span>
           </div>
 
-          {/* Operator Selector Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setOperatorDropdownOpen(!operatorDropdownOpen)}
-              className="h-[44px] px-2.5 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[#2B1B12] text-[13px] font-medium flex items-center gap-2 hover:bg-[#ecebe6] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
-              aria-expanded={operatorDropdownOpen}
-              aria-haspopup="true"
-            >
-              <span className="w-6 h-6 rounded-full bg-[#6E1414] text-white text-[11px] font-bold flex items-center justify-center">
-                {activeOperator.initials}
-              </span>
-              <span className="hidden sm:inline">{activeOperator.name}</span>
-              <ChevronDown className="w-4 h-4 text-[#6B584C]" />
-            </button>
-
-            {operatorDropdownOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setOperatorDropdownOpen(false)}
-                />
-                <div
-                  className="absolute right-0 mt-1.5 w-52 bg-white rounded-lg border border-[#E3D5BE] py-1 z-40"
-                  style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
-                >
-                  <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B584C] border-b border-[#E3D5BE]">
-                    Switch Operator
-                  </div>
-                  {operators
-                    .filter((o) => o.active)
-                    .map((op) => (
-                      <button
-                        key={op.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectOperator(op.id);
-                          setOperatorDropdownOpen(false);
-                        }}
-                        className={`w-full min-h-[44px] px-3 py-2 text-left text-[13px] flex items-center gap-2.5 hover:bg-[#FAF6EE] ${
-                          op.id === activeOperator.id
-                            ? 'bg-[#FDF4E7]/60 text-[#6E1414] font-semibold'
-                            : 'text-[#2B1B12]'
-                        }`}
-                      >
-                        <span className="w-6 h-6 rounded-full bg-[#2B1B12] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                          {op.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate">{op.name}</div>
-                          <div className="text-[11px] text-[#6B584C] capitalize">{op.role}</div>
-                        </div>
-                      </button>
-                    ))}
-                </div>
-              </>
+          {/* Locked Role Badge + Switch Role (requires re-login / PIN) */}
+          <div className="flex items-center gap-2">
+            <div className="h-[40px] px-3 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[#2B1B12] text-[12px] font-semibold flex items-center gap-2">
+              <Cloud className="w-3.5 h-3.5 text-[#6E1414] shrink-0" />
+              <span className="max-w-[160px] truncate">{cloudLabel || activeOperator.name}</span>
+            </div>
+            {onOpenCloudLogin && (
+              <button
+                type="button"
+                onClick={onOpenCloudLogin}
+                className="h-[40px] px-3 rounded-md bg-white border border-[#E3D5BE] text-[#6E1414] text-[12px] font-bold hover:bg-[#FDF4E7] transition-colors cursor-pointer"
+                title="Sign out to switch role (requires PIN or OTP)"
+              >
+                Switch Role
+              </button>
             )}
           </div>
         </div>
