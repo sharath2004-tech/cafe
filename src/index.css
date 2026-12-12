@@ -174,13 +174,88 @@ h1, h2, h3, .font-serif, .font-display, .font-fraunces {
   50%      { transform: scale(0.76); opacity: 0.35; }
 }
 
+/* Opening App Logo Splash Animation */
+@keyframes splashLogoPop {
+  0%   { opacity: 0; transform: scale(0.55) rotateY(-35deg); }
+  55%  { opacity: 1; transform: scale(1.06) rotateY(8deg); }
+  100% { opacity: 1; transform: scale(1) rotateY(0deg); }
+}
+
+@keyframes splashSheen {
+  0%   { transform: translateX(-140%) skewX(-22deg); }
+  100% { transform: translateX(240%) skewX(-22deg); }
+}
+
+@keyframes splashSteam {
+  0%   { opacity: 0; transform: translateY(10px) scaleX(0.9); }
+  45%  { opacity: 0.75; transform: translateY(-8px) scaleX(1.1); }
+  100% { opacity: 0; transform: translateY(-28px) scaleX(0.85); }
+}
+
+@keyframes splashTextRise {
+  0%   { opacity: 0; transform: translateY(14px); letter-spacing: 0.14em; }
+  100% { opacity: 1; transform: translateY(0); letter-spacing: 0.02em; }
+}
+
+@keyframes splashSubRise {
+  0%   { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes splashProgress {
+  0%   { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+.splash-logo-pop {
+  animation: splashLogoPop 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-sheen {
+  animation: splashSheen 1.25s ease-in-out 450ms forwards;
+}
+
+.splash-steam-1 {
+  animation: splashSteam 1.9s ease-in-out infinite;
+}
+.splash-steam-2 {
+  animation: splashSteam 1.9s ease-in-out 350ms infinite;
+}
+.splash-steam-3 {
+  animation: splashSteam 1.9s ease-in-out 700ms infinite;
+}
+
+.splash-text-rise {
+  opacity: 0;
+  animation: splashTextRise 700ms cubic-bezier(0.22, 1, 0.36, 1) 320ms forwards;
+}
+
+.splash-sub-rise {
+  opacity: 0;
+  animation: splashSubRise 650ms ease-out 560ms forwards;
+}
+
+.splash-progress-bar {
+  transform-origin: left center;
+  animation: splashProgress 1.65s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cafe-3d-stage,
   .cafe-3d-ring-outer,
   .cafe-3d-ring-inner,
   .cafe-3d-cube,
-  .cafe-3d-shadow {
+  .cafe-3d-shadow,
+  .splash-logo-pop,
+  .splash-sheen,
+  .splash-steam-1,
+  .splash-steam-2,
+  .splash-steam-3,
+  .splash-text-rise,
+  .splash-sub-rise,
+  .splash-progress-bar {
     animation: none;
+    opacity: 1;
   }
 }
 
