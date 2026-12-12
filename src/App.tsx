@@ -38,6 +38,7 @@ import { AuthFlow } from './components/auth/AuthFlow';
 import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
 import { StorefrontMenuPage } from './components/landing/StorefrontMenuPage';
 import { PartnerApplyPage } from './components/landing/PartnerApplyPage';
+import { CafeLoader3D } from './components/CafeLoader3D';
 import { authApi } from './components/auth/authApi';
 import {
   AUTH_EVENT,
@@ -737,7 +738,7 @@ export function App() {
   if (route.kind === 'landing') {
     return (
       <>
-        <Suspense fallback={null}>
+        <Suspense fallback={<CafeLoader3D fullScreen label="Warming up the kitchen…" />}>
           <Landing
             orderHistory={orderHistory}
             orders={orders}
@@ -764,6 +765,25 @@ export function App() {
       : route.nav === 'admin' && (effectiveRole === 'CAFE_ADMIN' || effectiveRole === 'OWNER')
         ? 'dashboard'
         : route.nav;
+
+  const salesCountByItem = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const seenOrders = new Set<string>();
+    for (const ord of [...orderHistory, ...orders]) {
+      if (seenOrders.has(ord.id) || ord.serviceStatus === 'canceled') continue;
+      seenOrders.add(ord.id);
+      for (const line of ord.lines) {
+        if (line.voided) continue;
+        const qty = line.quantity || 1;
+        if (line.menuItemId) {
+          counts[line.menuItemId] = (counts[line.menuItemId] || 0) + qty;
+        }
+        const nameKey = `name:${line.name.trim().toLowerCase()}`;
+        counts[nameKey] = (counts[nameKey] || 0) + qty;
+      }
+    }
+    return counts;
+  }, [orders, orderHistory]);
 
   return (
     <div className="min-h-screen flex bg-[#FAF6EE] text-[#2B1B12] font-sans antialiased selection:bg-[#FDF4E7] selection:text-[#6E1414]">
@@ -798,6 +818,7 @@ export function App() {
             <RegisterView
               currentOrder={currentOrder}
               menuItems={menuItems}
+              salesCountByItem={salesCountByItem}
               categories={categories}
               modifierGroups={modifierGroups}
               tables={tables}
@@ -937,7 +958,7 @@ export function App() {
           )}
 
           {effectiveAppNav === 'reports' && (
-            <Suspense fallback={null}>
+            <Suspense fallback={<CafeLoader3D label="Loading reports…" />}>
               <ReportsView
                 orders={orders}
                 orderHistory={orderHistory}
@@ -966,7 +987,13 @@ export function App() {
           )}
 
           {effectiveAppNav === 'expenses' && <ExpensesView onShowToast={showToast} />}
-          {effectiveAppNav === 'dashboard' && <OwnerDashboardView onShowToast={showToast} />}
+          {effectiveAppNav === 'dashboard' && (
+            <OwnerDashboardView
+              orders={orders}
+              orderHistory={orderHistory}
+              onShowToast={showToast}
+            />
+          )}
           {effectiveAppNav === 'admin' && <SuperAdminView onShowToast={showToast} />}
 
           {effectiveAppNav === 'settings' && (

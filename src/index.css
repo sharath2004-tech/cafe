@@ -82,6 +82,108 @@ h1, h2, h3, .font-serif, .font-display, .font-fraunces {
   display: none;
 }
 
+/* 3D Cafe Loading Animation */
+.cafe-3d-scene {
+  perspective: 900px;
+}
+
+.cafe-3d-stage {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  transform-style: preserve-3d;
+  animation: cafe3dFloat 2.4s ease-in-out infinite;
+}
+
+.cafe-3d-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2.5px solid transparent;
+  transform-style: preserve-3d;
+}
+
+.cafe-3d-ring-outer {
+  border-top-color: #6E1414;
+  border-right-color: rgba(110, 20, 20, 0.25);
+  animation: cafe3dOrbitA 1.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.cafe-3d-ring-inner {
+  inset: 10px;
+  border-bottom-color: #B88635;
+  border-left-color: rgba(184, 134, 53, 0.35);
+  animation: cafe3dOrbitB 1.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.cafe-3d-cube {
+  position: absolute;
+  inset: 26px;
+  transform-style: preserve-3d;
+  animation: cafe3dCubeSpin 3.2s linear infinite;
+}
+
+.cafe-3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  border: 1.5px solid rgba(212, 175, 99, 0.75);
+  background: linear-gradient(135deg, rgba(110, 20, 20, 0.92), rgba(74, 18, 18, 0.85));
+  box-shadow: inset 0 0 12px rgba(250, 246, 238, 0.18);
+  backface-visibility: visible;
+}
+
+.cafe-3d-face-front  { transform: translateZ(22px); }
+.cafe-3d-face-back   { transform: rotateY(180deg) translateZ(22px); }
+.cafe-3d-face-right  { transform: rotateY(90deg) translateZ(22px); }
+.cafe-3d-face-left   { transform: rotateY(-90deg) translateZ(22px); }
+.cafe-3d-face-top    { transform: rotateX(90deg) translateZ(22px); background: linear-gradient(135deg, #D4AF63, #B88635); }
+.cafe-3d-face-bottom { transform: rotateX(-90deg) translateZ(22px); background: #2B1B12; }
+
+.cafe-3d-shadow {
+  width: 64px;
+  height: 12px;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(43, 27, 18, 0.28) 0%, rgba(43, 27, 18, 0) 72%);
+  animation: cafe3dShadow 2.4s ease-in-out infinite;
+}
+
+@keyframes cafe3dOrbitA {
+  0%   { transform: rotateX(65deg) rotateY(15deg) rotateZ(0deg); }
+  100% { transform: rotateX(65deg) rotateY(15deg) rotateZ(360deg); }
+}
+
+@keyframes cafe3dOrbitB {
+  0%   { transform: rotateX(-60deg) rotateY(-25deg) rotateZ(360deg); }
+  100% { transform: rotateX(-60deg) rotateY(-25deg) rotateZ(0deg); }
+}
+
+@keyframes cafe3dCubeSpin {
+  0%   { transform: rotateX(-22deg) rotateY(0deg); }
+  50%  { transform: rotateX(22deg) rotateY(180deg); }
+  100% { transform: rotateX(-22deg) rotateY(360deg); }
+}
+
+@keyframes cafe3dFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-7px); }
+}
+
+@keyframes cafe3dShadow {
+  0%, 100% { transform: scale(1); opacity: 0.7; }
+  50%      { transform: scale(0.76); opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-3d-stage,
+  .cafe-3d-ring-outer,
+  .cafe-3d-ring-inner,
+  .cafe-3d-cube,
+  .cafe-3d-shadow {
+    animation: none;
+  }
+}
+
 /* Print Styles for clean monochrome receipts and Z-reports */
 @media print {
   @page {

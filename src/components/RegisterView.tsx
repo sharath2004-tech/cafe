@@ -53,6 +53,7 @@ import {
 interface RegisterViewProps {
   currentOrder: Order;
   menuItems: MenuItem[];
+  salesCountByItem?: Record<string, number>;
   categories: Category[];
   modifierGroups: ModifierGroup[];
   tables: RestaurantTable[];
@@ -74,6 +75,7 @@ interface RegisterViewProps {
 export function RegisterView({
   currentOrder,
   menuItems,
+  salesCountByItem = {},
   categories,
   modifierGroups,
   tables,
@@ -152,8 +154,13 @@ export function RegisterView({
     [menuItems]
   );
 
+  const getItemSalesCount = (item: MenuItem) =>
+    salesCountByItem[item.id] ??
+    salesCountByItem[`name:${item.name.trim().toLowerCase()}`] ??
+    0;
+
   const filteredItems = useMemo(() => {
-    return menuItems.filter((item) => {
+    const list = menuItems.filter((item) => {
       if (item.archived) return false;
       const matchesCat =
         selectedCategoryId === 'all' || item.category === selectedCategoryId;
@@ -165,7 +172,15 @@ export function RegisterView({
         item.description.toLowerCase().includes(q);
       return matchesCat && matchesSearch;
     });
-  }, [menuItems, selectedCategoryId, searchQuery]);
+
+    // Prioritize available & most-selling items at the top for fast selection
+    return [...list].sort((a, b) => {
+      if (a.available !== b.available) return a.available ? -1 : 1;
+      const diff = getItemSalesCount(b) - getItemSalesCount(a);
+      if (diff !== 0) return diff;
+      return a.name.localeCompare(b.name);
+    });
+  }, [menuItems, selectedCategoryId, searchQuery, salesCountByItem]);
 
   const activeLines = currentOrder.lines.filter((l) => !l.voided);
   const unsentLines = activeLines.filter((l) => !l.sent);

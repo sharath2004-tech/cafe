@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, LogOut, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
 import { API_BASE, type BackendSession } from '../../lib/backend';
+import { CafeLoader3D } from '../CafeLoader3D';
 import type { MenuItem } from '../../types';
 import {
   addSlugToStorefrontCart,
@@ -273,8 +274,8 @@ export function StorefrontMenuPage({
             </a>
           </div>
         ) : loadingMenu ? (
-          <div className="bg-white rounded-2xl border border-[#E3D5BE] p-10 text-center text-[14px] text-[#6B584C]">
-            Loading {cafeDisplayName}&apos;s menu...
+          <div className="bg-white rounded-2xl border border-[#E3D5BE]">
+            <CafeLoader3D label={`Loading ${cafeDisplayName}'s menu…`} sublabel="Fresh from the kitchen" />
           </div>
         ) : filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#E3D5BE] p-10 text-center text-[14px] text-[#6B584C]">

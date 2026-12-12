@@ -1,6 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { api, API_BASE, getSession } from '../lib/backend';
-import { Download, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { Clock, Download, Flame, TrendingUp, UserPlus, Users } from 'lucide-react';
+import type { Order } from '../types';
+import { CafeLoader3D } from './CafeLoader3D';
 
 interface CafeStaffRow {
   id: string;
@@ -12,8 +14,12 @@ interface CafeStaffRow {
 }
 
 export function OwnerDashboardView({
+  orders = [],
+  orderHistory = [],
   onShowToast,
 }: {
+  orders?: Order[];
+  orderHistory?: Order[];
   onShowToast: (msg: string, type?: 'success' | 'warning' | 'error' | 'info') => void;
 }) {
   const [d, setD] = useState<any>(null);
@@ -90,17 +96,81 @@ export function OwnerDashboardView({
     Object.assign(document.createElement('a'), { href: url, download: `sales-${month}.csv` }).click();
   };
 
+  const allOrders = useMemo(() => {
+    const map = new Map<string, Order>();
+    for (const o of [...orderHistory, ...orders]) {
+      if (o.serviceStatus !== 'canceled') {
+        map.set(o.id, o);
+      }
+    }
+    return Array.from(map.values());
+  }, [orders, orderHistory]);
+
+  // Peak customer hours (8 AM – 11 PM)
+  const hourlyTraffic = useMemo(() => {
+    const buckets: Array<{ hour: number; label: string; orders: number; guests: number; revenueCents: number }> = [];
+    for (let h = 8; h <= 23; h++) {
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      buckets.push({ hour: h, label: `${h12} ${suffix}`, orders: 0, guests: 0, revenueCents: 0 });
+    }
+    for (const ord of allOrders) {
+      const dt = new Date(ord.createdAt);
+      if (Number.isNaN(dt.getTime())) continue;
+      const hr = dt.getHours();
+      const idx = hr - 8;
+      if (idx >= 0 && idx < buckets.length) {
+        buckets[idx].orders += 1;
+        buckets[idx].guests += Math.max(1, Number(ord.guestCount) || 1);
+        buckets[idx].revenueCents += ord.totalDueCents || 0;
+      }
+    }
+    const maxOrders = Math.max(1, ...buckets.map((b) => b.orders));
+    const peak = buckets.reduce((best, cur) => (cur.orders > best.orders ? cur : best), buckets[0]);
+    return { buckets, maxOrders, peak };
+  }, [allOrders]);
+
+  // Most selling items across POS history + live orders
+  const topSellingDishes = useMemo(() => {
+    const byName = new Map<string, { name: string; qty: number; revenueCents: number }>();
+    for (const ord of allOrders) {
+      for (const line of ord.lines) {
+        if (line.voided) continue;
+        const key = line.name.trim();
+        if (!key) continue;
+        const cur = byName.get(key) || { name: key, qty: 0, revenueCents: 0 };
+        cur.qty += line.quantity || 1;
+        cur.revenueCents += line.lineTotalCents || line.unitPriceCents * (line.quantity || 1);
+        byName.set(key, cur);
+      }
+    }
+    return Array.from(byName.values())
+      .sort((a, b) => b.qty - a.qty || b.revenueCents - a.revenueCents)
+      .slice(0, 8);
+  }, [allOrders]);
+
   if (!session?.outlet) {
     return (
-      <div className="p-8 max-w-xl mx-auto text-center text-[#6B584C]">
-        Sign in as Outlet Owner (via Cloud POS Login in the sidebar) to view live cloud dashboard, net profit, and Tally CSV export.
+      <div className="flex-1 min-h-0 overflow-y-auto w-full">
+        <div className="p-8 max-w-xl mx-auto text-center text-[#6B584C]">
+          Sign in as Outlet Owner to view live cloud dashboard, peak hours, top sellers, and GST CSV export.
+        </div>
       </div>
     );
   }
-  if (!d) return <p className="p-6 text-[#6B584C]">{err || 'Loading live dashboard…'}</p>;
+  if (!d) {
+    return (
+      <div className="flex-1 min-h-0 overflow-y-auto w-full">
+        {err ? <p className="p-6 text-[#AD3030]">{err}</p> : <CafeLoader3D label="Loading live dashboard…" />}
+      </div>
+    );
+  }
+
+  const maxSoldQty = Math.max(1, topSellingDishes[0]?.qty || 1);
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-5">
+    <div className="flex-1 min-h-0 overflow-y-auto w-full">
+      <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5 pb-16">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-[#2B1B12] flex items-center gap-2">
@@ -158,6 +228,100 @@ export function OwnerDashboardView({
               ₹{Number(d.month.net_profit).toLocaleString('en-IN')}
             </span>
           </div>
+        </div>
+      </div>
+
+      {/* Peak Customer Hours & Most Selling Items */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-white rounded-xl border border-[#E3D5BE] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="font-semibold text-[14px] text-[#2B1B12] flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-[#6E1414]" />
+              <span>Peak Customer Hours</span>
+            </div>
+            {hourlyTraffic.peak.orders > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FDF4E7] border border-[#E3D5BE] text-[11px] font-bold text-[#6E1414]">
+                Busiest: {hourlyTraffic.peak.label} ({hourlyTraffic.peak.orders} orders · {hourlyTraffic.peak.guests} guests)
+              </span>
+            )}
+          </div>
+          {allOrders.length === 0 ? (
+            <p className="text-[13px] text-[#6B584C] py-6 text-center">
+              Customer rush-hour data will appear here as orders come in.
+            </p>
+          ) : (
+            <div className="flex items-end gap-1.5 h-36 pt-4">
+              {hourlyTraffic.buckets.map((b) => {
+                const pct = Math.round((b.orders / hourlyTraffic.maxOrders) * 100);
+                const isPeak = b.orders > 0 && b.hour === hourlyTraffic.peak.hour;
+                return (
+                  <div
+                    key={b.hour}
+                    className="flex-1 flex flex-col items-center gap-1 h-full justify-end group"
+                    title={`${b.label}: ${b.orders} orders, ${b.guests} guests`}
+                  >
+                    <span className="text-[10px] font-semibold tabular-nums text-[#6B584C] opacity-80">
+                      {b.orders > 0 ? b.orders : ''}
+                    </span>
+                    <div
+                      className={`w-full rounded-t transition-all ${
+                        isPeak
+                          ? 'bg-[#6E1414]'
+                          : b.orders > 0
+                          ? 'bg-[#D4AF63]'
+                          : 'bg-[#F2E9D8]'
+                      }`}
+                      style={{ height: `${Math.max(b.orders > 0 ? 12 : 4, pct)}%` }}
+                    />
+                    <span className="text-[9px] text-[#6B584C] whitespace-nowrap">
+                      {b.hour % 2 === 0 ? b.label.replace(' ', '') : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#E3D5BE] font-semibold text-[14px] text-[#2B1B12] flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-[#6E1414]" />
+              <span>Most Selling Dishes</span>
+            </span>
+            <span className="text-[11px] font-semibold text-[#6B584C]">Auto-prioritized in Register</span>
+          </div>
+          {topSellingDishes.length === 0 ? (
+            <p className="p-4 text-[13px] text-[#6B584C]">No dishes sold yet.</p>
+          ) : (
+            <div className="divide-y divide-[#E3D5BE]">
+              {topSellingDishes.map((item, idx) => {
+                const pct = Math.round((item.qty / maxSoldQty) * 100);
+                return (
+                  <div key={item.name} className="px-4 py-2.5 space-y-1">
+                    <div className="flex items-center justify-between text-[13px] gap-2">
+                      <span className="font-medium text-[#2B1B12] truncate">
+                        <span className="text-[#B88635] font-bold mr-1.5">#{idx + 1}</span>
+                        {item.name}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-[12px]">
+                        <b className="text-[#6E1414]">{item.qty} sold</b>
+                        <span className="text-[#6B584C] ml-2">
+                          ₹{Math.round(item.revenueCents / 100).toLocaleString('en-IN')}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#FAF6EE] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#6E1414]"
+                        style={{ width: `${Math.max(8, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -254,6 +418,7 @@ export function OwnerDashboardView({
             ))
           )}
         </div>
+      </div>
       </div>
     </div>
   );
