@@ -18,6 +18,7 @@ import { Capacitor } from '@capacitor/core';
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { API_BASE, BackendSession, setSession } from '../../lib/backend';
 import { getFirebaseAuth, isFirebasePhoneConfigured } from '../../lib/firebase';
+import { requestCustomerLocation } from '../../lib/location';
 import { addSlugToStorefrontCart, consumePendingCartItem } from '../../lib/storefrontCart';
 
 interface UnifiedLoginPageProps {
@@ -167,6 +168,10 @@ export function UnifiedLoginPage({
 
   const finalizeSession = (session: BackendSession) => {
     setSession(session);
+    if (session.role === 'CUSTOMER') {
+      // Prompt for GPS location right after customer sign-in (Swiggy/Zomato style)
+      requestCustomerLocation().catch(() => undefined);
+    }
     const pendingSlug = consumePendingCartItem(pendingAddSlug);
     if (session.role === 'CUSTOMER' && pendingSlug) {
       addSlugToStorefrontCart(pendingSlug);

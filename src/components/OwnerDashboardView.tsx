@@ -31,12 +31,18 @@ export function OwnerDashboardView({
   const [staffRole, setStaffRole] = useState<'CASHIER' | 'KITCHEN'>('CASHIER');
   const [addingStaff, setAddingStaff] = useState(false);
 
-  // Delivery Zone & Radius state (configurable per cafe)
+  // Delivery Zone, Charges & UPI state (configurable per cafe)
   const [outletSettingsCache, setOutletSettingsCache] = useState<any>(null);
   const [deliveryLat, setDeliveryLat] = useState('');
   const [deliveryLng, setDeliveryLng] = useState('');
   const [deliveryRadiusKm, setDeliveryRadiusKm] = useState(10);
   const [requireLocation, setRequireLocation] = useState(true);
+  const [cafeUpiId, setCafeUpiId] = useState('');
+  const [deliveryCharge, setDeliveryCharge] = useState(0);
+  const [extraCharge, setExtraCharge] = useState(0);
+  const [extraChargeLabel, setExtraChargeLabel] = useState('Packaging & Handling');
+  const [freeDeliveryAbove, setFreeDeliveryAbove] = useState(0);
+  const [allowCod, setAllowCod] = useState(true);
   const [savingZone, setSavingZone] = useState(false);
   const [detectingCafeLoc, setDetectingCafeLoc] = useState(false);
 
@@ -62,6 +68,24 @@ export function OwnerDashboardView({
         }
         if (typeof ui.require_location_for_delivery === 'boolean') {
           setRequireLocation(ui.require_location_for_delivery);
+        }
+        if (typeof s.upi_id === 'string') {
+          setCafeUpiId(s.upi_id);
+        }
+        if (ui.delivery_charge !== undefined && Number.isFinite(Number(ui.delivery_charge))) {
+          setDeliveryCharge(Number(ui.delivery_charge));
+        }
+        if (ui.extra_charge !== undefined && Number.isFinite(Number(ui.extra_charge))) {
+          setExtraCharge(Number(ui.extra_charge));
+        }
+        if (typeof ui.extra_charge_label === 'string' && ui.extra_charge_label.trim()) {
+          setExtraChargeLabel(ui.extra_charge_label);
+        }
+        if (ui.free_delivery_above !== undefined && Number.isFinite(Number(ui.free_delivery_above))) {
+          setFreeDeliveryAbove(Number(ui.free_delivery_above));
+        }
+        if (typeof ui.allow_cod === 'boolean') {
+          setAllowCod(ui.allow_cod);
         }
       })
       .catch(() => undefined);
@@ -118,7 +142,7 @@ export function OwnerDashboardView({
           phone: base.phone || '',
           gstin: base.gstin || '',
           fssai: base.fssai || '',
-          upi_id: base.upi_id || '',
+          upi_id: cafeUpiId.trim(),
           paper_width: base.paper_width === 58 ? 58 : 80,
           default_gst_rate: Number(base.default_gst_rate ?? 5),
           ui_settings: {
@@ -127,6 +151,11 @@ export function OwnerDashboardView({
             delivery_lng: lngNum,
             delivery_radius_km: radius,
             require_location_for_delivery: requireLocation,
+            delivery_charge: Math.max(0, Number(deliveryCharge) || 0),
+            extra_charge: Math.max(0, Number(extraCharge) || 0),
+            extra_charge_label: extraChargeLabel.trim() || 'Packaging & Handling',
+            free_delivery_above: Math.max(0, Number(freeDeliveryAbove) || 0),
+            allow_cod: allowCod,
           },
         },
       });
@@ -145,12 +174,12 @@ export function OwnerDashboardView({
     try {
       await api('/auth/staff', {
         method: 'POST',
-        body: JSON.stringify({
+        json: {
           name: staffName.trim(),
           email: staffEmail.trim(),
           password: staffPassword,
           role: staffRole,
-        }),
+        },
       });
       setStaffName('');
       setStaffEmail('');
@@ -168,7 +197,7 @@ export function OwnerDashboardView({
     try {
       await api(`/auth/staff/${row.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ active: !row.is_active }),
+        json: { active: !row.is_active },
       });
       onShowToast(`${row.name} ${row.is_active ? 'deactivated' : 'activated'}`, 'info');
       load();
@@ -231,7 +260,7 @@ export function OwnerDashboardView({
     return { buckets, maxOrders, peak };
   }, [allOrders]);
 
-  // Most selling items across POS history + live orders
+  // Most selling items across POS history + live orders (with fallback to backend cloud top_items)
   const topSellingDishes = useMemo(() => {
     const byName = new Map<string, { name: string; qty: number; revenueCents: number }>();
     for (const ord of allOrders) {
@@ -245,10 +274,21 @@ export function OwnerDashboardView({
         byName.set(key, cur);
       }
     }
+    if (byName.size === 0 && Array.isArray(d?.top_items)) {
+      for (const t of d.top_items) {
+        const key = String(t?.name || '').trim();
+        if (!key) continue;
+        byName.set(key, {
+          name: key,
+          qty: Number(t.qty) || 1,
+          revenueCents: Math.round((Number(t.revenue) || 0) * 100),
+        });
+      }
+    }
     return Array.from(byName.values())
       .sort((a, b) => b.qty - a.qty || b.revenueCents - a.revenueCents)
       .slice(0, 8);
-  }, [allOrders]);
+  }, [allOrders, d?.top_items]);
 
   if (!session?.outlet) {
     return (
@@ -271,7 +311,7 @@ export function OwnerDashboardView({
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto w-full">
-      <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5 pb-16">
+      <div className="p-4 lg:p-6 max-w-[1440px] w-full mx-auto space-y-5 pb-16">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-[#2B1B12] flex items-center gap-2">
@@ -448,7 +488,7 @@ export function OwnerDashboardView({
         <div className="px-4 py-3 bg-[#FAF6EE] border-b border-[#E3D5BE] flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 font-semibold text-[14px] text-[#2B1B12]">
             <MapPin className="w-4 h-4 text-[#6E1414]" />
-            <span>Delivery Zone &amp; Order Range</span>
+            <span>Delivery Zone, Extra Charges &amp; Direct UPI</span>
           </div>
           <button
             type="button"
@@ -514,6 +554,87 @@ export function OwnerDashboardView({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-[#E3D5BE]/70">
+            <div className="space-y-1 lg:col-span-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Owner UPI ID (Direct Customer Pay)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. urbancrave@upi"
+                value={cafeUpiId}
+                onChange={(e) => setCafeUpiId(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Delivery Charge (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={500}
+                value={deliveryCharge}
+                onChange={(e) => setDeliveryCharge(Number(e.target.value))}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Free Delivery Above (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                placeholder="0 = always"
+                value={freeDeliveryAbove}
+                onChange={(e) => setFreeDeliveryAbove(Number(e.target.value))}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Extra / Packing Fee (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={500}
+                value={extraCharge}
+                onChange={(e) => setExtraCharge(Number(e.target.value))}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Extra Charge Label
+              </label>
+              <input
+                type="text"
+                placeholder="Packaging & Handling"
+                value={extraChargeLabel}
+                onChange={(e) => setExtraChargeLabel(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE]"
+              />
+            </div>
+            <div className="flex items-end pb-2">
+              <label className="inline-flex items-center gap-2 text-[13px] text-[#2B1B12] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowCod}
+                  onChange={(e) => setAllowCod(e.target.checked)}
+                  className="w-4 h-4 accent-[#6E1414]"
+                />
+                <span>Allow <b>Cash on Delivery (COD)</b> (Cashier calls customer to confirm)</span>
+              </label>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
             <label className="inline-flex items-center gap-2 text-[13px] text-[#2B1B12] cursor-pointer">
               <input
@@ -529,7 +650,7 @@ export function OwnerDashboardView({
               disabled={savingZone}
               className="h-10 px-5 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-semibold cursor-pointer"
             >
-              {savingZone ? 'Saving…' : 'Save Delivery Zone'}
+              {savingZone ? 'Saving…' : 'Save Delivery & Payment Settings'}
             </button>
           </div>
         </div>

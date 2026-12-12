@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, LocateFixed, LogOut, MapPin, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Banknote, Check, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, Search, ShoppingBag, Smartphone, Trash2, X } from 'lucide-react';
+import QRCode from 'qrcode';
 import { API_BASE, type BackendSession } from '../../lib/backend';
+import { getSavedCustomerLocation, requestCustomerLocation, saveCustomerLocation } from '../../lib/location';
 import { CafeLoader3D } from '../CafeLoader3D';
 import type { MenuItem } from '../../types';
 import {
@@ -28,12 +30,18 @@ interface RemoteDeliveryConfig {
   lng: number | null;
   radius_km: number;
   require_location: boolean;
+  delivery_charge?: number;
+  extra_charge?: number;
+  extra_charge_label?: string;
+  free_delivery_above?: number;
+  allow_cod?: boolean;
 }
 
 interface RemotePublicOutlet {
   name: string;
   address?: string | null;
   phone?: string | null;
+  upi_id?: string | null;
   delivery?: RemoteDeliveryConfig;
 }
 
@@ -59,7 +67,7 @@ export function StorefrontMenuPage({
   const activeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
   const isDefaultCafe = activeSlug === 'cafe-wheat';
   const [remoteOutlet, setRemoteOutlet] = useState<RemotePublicOutlet | null>(null);
-  const [remoteItems, setRemoteItems] = useState<StorefrontCatalogItem[]>([]);
+  const [remoteItems, setRemoteItems] = useState<Array<StorefrontCatalogItem & { backendId?: string }>>([]);
   const [cafeNotFound, setCafeNotFound] = useState(false);
   const [loadingMenu, setLoadingMenu] = useState(!isDefaultCafe);
   const [search, setSearch] = useState('');
@@ -67,12 +75,31 @@ export function StorefrontMenuPage({
   const [cart, setCart] = useState<StorefrontCartEntry[]>(() => getStorefrontCart());
   const [cartOpen, setCartOpen] = useState(openCartInitially);
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [orderPlacedMethod, setOrderPlacedMethod] = useState<'UPI' | 'COD'>('UPI');
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
 
-  // Mandatory delivery location & geofence check
-  const [customerCoords, setCustomerCoords] = useState<{ lat: number; lng: number } | null>(null);
+  // Mandatory delivery location & geofence check (pre-populated from login prompt!)
+  const [customerCoords, setCustomerCoords] = useState<{ lat: number; lng: number } | null>(() => {
+    const saved = getSavedCustomerLocation();
+    return saved ? { lat: saved.lat, lng: saved.lng } : null;
+  });
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'COD'>('UPI');
+  const [upiRef, setUpiRef] = useState('');
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
+
+  // Auto-request GPS once on storefront load if customer is logged in and location not saved yet
+  useEffect(() => {
+    if (session?.role === 'CUSTOMER' && !customerCoords) {
+      requestCustomerLocation().then((loc) => {
+        if (loc) setCustomerCoords({ lat: loc.lat, lng: loc.lng });
+      });
+    }
+  }, [session?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch live multi-tenant menu from backend for this cafe slug
   useEffect(() => {
@@ -97,7 +124,8 @@ export function StorefrontMenuPage({
         const catById = new Map<string, string>(
           (data.categories || []).map((c: { id: string; name: string }) => [c.id, c.name])
         );
-        const mapped: StorefrontCatalogItem[] = (data.items || []).map((i: any) => ({
+        const mapped = (data.items || []).map((i: any) => ({
+          backendId: i.id,
           slug: slugifyItemName(i.name),
           name: i.name,
           category: catById.get(i.category_id) || 'Specials',
@@ -194,14 +222,50 @@ export function StorefrontMenuPage({
   const totalItems = cart.reduce((s, c) => s + c.qty, 0);
   const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
   const gst = Math.round(subtotal * 0.05);
-  const grandTotal = subtotal + gst;
 
   const deliveryCfg = remoteOutlet?.delivery || {
     lat: null,
     lng: null,
     radius_km: 10,
     require_location: true,
+    delivery_charge: 0,
+    extra_charge: 0,
+    extra_charge_label: 'Packaging & Handling',
+    free_delivery_above: 0,
+    allow_cod: true,
   };
+  const ownerUpiId = (remoteOutlet?.upi_id || '').trim();
+  const rawDeliveryCharge = Math.max(0, Number(deliveryCfg.delivery_charge) || 0);
+  const freeAbove = Math.max(0, Number(deliveryCfg.free_delivery_above) || 0);
+  const deliveryFee = freeAbove > 0 && subtotal >= freeAbove ? 0 : rawDeliveryCharge;
+  const extraFee = Math.max(0, Number(deliveryCfg.extra_charge) || 0);
+  const extraFeeLabel = deliveryCfg.extra_charge_label || 'Packaging & Handling';
+  const allowCod = deliveryCfg.allow_cod !== false;
+  const grandTotal = subtotal + gst + deliveryFee + extraFee;
+
+  const upiPayUri = ownerUpiId
+    ? `upi://pay?pa=${encodeURIComponent(ownerUpiId)}&pn=${encodeURIComponent(cafeDisplayName)}&am=${grandTotal}&cu=INR&tn=${encodeURIComponent(`${cafeDisplayName} Order`)}`
+    : '';
+
+  // Generate UPI QR code dynamically whenever grandTotal or ownerUpiId changes
+  useEffect(() => {
+    if (!upiPayUri || paymentMethod !== 'UPI' || !cartOpen || grandTotal <= 0) {
+      setUpiQrDataUrl(null);
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(upiPayUri, { width: 170, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setUpiQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setUpiQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [upiPayUri, paymentMethod, cartOpen, grandTotal]);
+
   const distanceKm = useMemo(() => {
     if (
       !customerCoords ||
@@ -215,7 +279,9 @@ export function StorefrontMenuPage({
 
   const isOutOfRange = distanceKm !== null && distanceKm > deliveryCfg.radius_km;
   const locationMissing = deliveryCfg.require_location && !customerCoords;
-  const canPlaceOrder = !locationMissing && !isOutOfRange;
+  const phoneDigits = customerPhone.replace(/[^\d+]/g, '');
+  const phoneValid = /^\+?\d{10,13}$/.test(phoneDigits);
+  const canPlaceOrder = !locationMissing && !isOutOfRange && phoneValid && !submittingOrder;
 
   const handleDetectCustomerLocation = () => {
     if (!navigator.geolocation) {
@@ -226,7 +292,8 @@ export function StorefrontMenuPage({
     setLocationError('');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCustomerCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        const saved = saveCustomerLocation(pos.coords.latitude, pos.coords.longitude);
+        setCustomerCoords({ lat: saved.lat, lng: saved.lng });
         setLocating(false);
       },
       () => {
@@ -235,6 +302,53 @@ export function StorefrontMenuPage({
       },
       { enableHighAccuracy: true, timeout: 12000 }
     );
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!canPlaceOrder) return;
+    setCheckoutError('');
+    setSubmittingOrder(true);
+    try {
+      // Map cart items to backend menu_item_id when available
+      const bySlug = new Map(remoteItems.map((i) => [i.slug, i.backendId]));
+      const backendLines = cart
+        .map((c) => {
+          const id = bySlug.get(c.slug);
+          return id ? { menu_item_id: id, qty: c.qty, variant: '', addons: [] } : null;
+        })
+        .filter(Boolean);
+
+      if (backendLines.length > 0) {
+        const res = await fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customer_name: session?.name || 'Guest Customer',
+            customer_phone: phoneDigits,
+            source: 'WEB',
+            lines: backendLines,
+            pay_online: false,
+            payment_method: paymentMethod,
+            upi_ref: upiRef.trim(),
+            customer_lat: customerCoords?.lat ?? null,
+            customer_lng: customerCoords?.lng ?? null,
+            delivery_address: deliveryAddress.trim(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setCheckoutError(typeof data?.detail === 'string' ? data.detail : 'Unable to place order right now.');
+          return;
+        }
+      }
+      setOrderPlacedMethod(paymentMethod);
+      clearCart();
+      setOrderPlaced(true);
+    } catch {
+      setCheckoutError('Unable to reach the cafe server. Please check your internet and try again.');
+    } finally {
+      setSubmittingOrder(false);
+    }
   };
 
   return (
@@ -488,9 +602,13 @@ export function StorefrontMenuPage({
                   <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center">
                     <Check className="w-7 h-7" />
                   </div>
-                  <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">Order Sent to Kitchen!</h3>
+                  <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">
+                    {orderPlacedMethod === 'COD' ? 'Order Sent · Awaiting Call Confirmation' : 'Order Sent to Cafe!'}
+                  </h3>
                   <p className="text-[14px] text-[#6B584C]">
-                    Your freshly prepared Cafe Wheat order is queued on our live KDS.
+                    {orderPlacedMethod === 'COD'
+                      ? `Our cashier at ${cafeDisplayName} will call you shortly to confirm your Cash on Delivery order before starting preparation.`
+                      : `Your ${cafeDisplayName} UPI order has been sent directly to the counter & kitchen.`}
                   </p>
                   <button
                     type="button"
@@ -548,7 +666,7 @@ export function StorefrontMenuPage({
             </div>
 
             {cart.length > 0 && !orderPlaced && (
-              <div className="p-5 border-t border-[#E3D5BE] bg-[#FAF6EC] space-y-3">
+              <div className="p-4 sm:p-5 border-t border-[#E3D5BE] bg-[#FAF6EC] space-y-3 max-h-[62vh] overflow-y-auto">
                 {/* Mandatory Delivery Location & Radius Check */}
                 <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -590,28 +708,143 @@ export function StorefrontMenuPage({
                   )}
 
                   <input
+                    type="tel"
+                    required
+                    value={customerPhone}
+                    onChange={(e) => { setCustomerPhone(e.target.value); setCheckoutError(''); }}
+                    placeholder="Mobile number (required for delivery / COD call)"
+                    className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
+                  />
+                  <input
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Flat / Street / Landmark (optional)"
+                    placeholder="Flat / Street / Landmark"
                     className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
                   />
                 </div>
 
-                <div className="space-y-1 text-[13px]">
+                {/* Payment Method: Direct UPI vs Cash on Delivery */}
+                <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
+                  <div className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12]">
+                    Payment Method
+                  </div>
+                  <div className={`grid gap-2 ${allowCod ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('UPI')}
+                      className={`h-10 px-3 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        paymentMethod === 'UPI'
+                          ? 'bg-[#6E1414] text-white border-[#6E1414]'
+                          : 'bg-[#FAF6EC] text-[#2B1B12] border-[#E3D5BE]'
+                      }`}
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      UPI Direct
+                    </button>
+                    {allowCod && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('COD')}
+                        className={`h-10 px-3 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                          paymentMethod === 'COD'
+                            ? 'bg-[#6E1414] text-white border-[#6E1414]'
+                            : 'bg-[#FAF6EC] text-[#2B1B12] border-[#E3D5BE]'
+                        }`}
+                      >
+                        <Banknote className="w-3.5 h-3.5" />
+                        Cash on Delivery
+                      </button>
+                    )}
+                  </div>
+
+                  {paymentMethod === 'UPI' ? (
+                    ownerUpiId ? (
+                      <div className="p-2.5 rounded-lg bg-[#FAF6EC] border border-[#E3D5BE] space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-[12px]">
+                          <span className="text-[#6B584C]">Pay directly to UPI ID:</span>
+                          <b className="font-mono text-[#6E1414] select-all">{ownerUpiId}</b>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          {upiQrDataUrl && (
+                            <img
+                              src={upiQrDataUrl}
+                              alt="UPI QR Code"
+                              className="w-24 h-24 rounded-lg border border-[#E3D5BE] bg-white p-1 shrink-0"
+                            />
+                          )}
+                          <div className="flex-1 space-y-1.5">
+                            <a
+                              href={upiPayUri}
+                              className="w-full h-9 px-3 rounded-lg bg-[#256044] hover:bg-[#1C4B35] text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              Pay ₹{grandTotal} in UPI App
+                            </a>
+                            <input
+                              type="text"
+                              value={upiRef}
+                              onChange={(e) => setUpiRef(e.target.value)}
+                              placeholder="UPI Ref / UTR (optional)"
+                              className="w-full h-8 px-2.5 rounded border border-[#E3D5BE] bg-white text-[12px]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-[12px] text-[#825400] bg-[#FFF2D1] p-2 rounded-lg">
+                        Cafe UPI ID not set yet — owner can add it in Owner Dashboard settings.
+                      </div>
+                    )
+                  ) : (
+                    <div className="p-2.5 rounded-lg bg-[#FFF2D1] border border-[#825400]/25 text-[12px] text-[#825400] flex items-start gap-2">
+                      <Phone className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        <b>Cash on Delivery:</b> Cashier will call <b>{customerPhone || 'your number'}</b> to confirm your order before kitchen preparation starts.
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Detailed Order Pre-Check Summary */}
+                <div className="space-y-1 text-[13px] bg-white p-3 rounded-xl border border-[#E3D5BE]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] pb-1">
+                    Order Pre-Check Summary
+                  </div>
                   <div className="flex justify-between text-[#6B584C]">
-                    <span>Subtotal</span>
+                    <span>Items Subtotal ({totalItems})</span>
                     <span className="tabular-nums">₹{subtotal}</span>
                   </div>
                   <div className="flex justify-between text-[#6B584C]">
                     <span>GST (5%)</span>
                     <span className="tabular-nums">₹{gst}</span>
                   </div>
-                  <div className="flex justify-between text-[16px] font-bold text-[#2B1B12] pt-1 border-t border-[#E3D5BE]">
-                    <span>Grand Total</span>
+                  {(rawDeliveryCharge > 0 || freeAbove > 0) && (
+                    <div className="flex justify-between text-[#6B584C]">
+                      <span>Delivery Charge</span>
+                      <span className="tabular-nums font-semibold">
+                        {deliveryFee === 0 ? <span className="text-[#256044]">FREE</span> : `₹${deliveryFee}`}
+                      </span>
+                    </div>
+                  )}
+                  {extraFee > 0 && (
+                    <div className="flex justify-between text-[#6B584C]">
+                      <span>{extraFeeLabel}</span>
+                      <span className="tabular-nums">₹{extraFee}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-[16px] font-bold text-[#2B1B12] pt-1.5 border-t border-[#E3D5BE]">
+                    <span>Grand Total ({paymentMethod})</span>
                     <span className="font-serif text-[#6E1414] tabular-nums">₹{grandTotal}</span>
                   </div>
                 </div>
+
+                {checkoutError && (
+                  <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[12px] text-red-700 font-medium">
+                    {checkoutError}
+                  </div>
+                )}
+
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -624,18 +857,18 @@ export function StorefrontMenuPage({
                   <button
                     type="button"
                     disabled={!canPlaceOrder}
-                    onClick={() => {
-                      if (!canPlaceOrder) return;
-                      clearCart();
-                      setOrderPlaced(true);
-                    }}
+                    onClick={handlePlaceOrder}
                     className="flex-1 h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] cursor-pointer"
                   >
-                    {locationMissing
+                    {submittingOrder
+                      ? 'Sending Order…'
+                      : locationMissing
                       ? 'Detect Location to Order'
                       : isOutOfRange
                       ? `Out of ${deliveryCfg.radius_km} km Range`
-                      : `Place Order · ₹${grandTotal}`}
+                      : !phoneValid
+                      ? 'Enter 10-Digit Mobile Number'
+                      : `Confirm ${paymentMethod} Order · ₹${grandTotal}`}
                   </button>
                 </div>
               </div>

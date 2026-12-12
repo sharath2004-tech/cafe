@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, BackendSession, setSession, wsUrl } from '../lib/backend';
+import { api, BackendSession, getSession, setSession, wsUrl } from '../lib/backend';
 import { buildKot } from '../lib/escpos';
 import { isPrinterReady, printBytes } from '../lib/printer';
 import type { Order, RestaurantSettings } from '../types';
@@ -7,9 +7,13 @@ import type { Order, RestaurantSettings } from '../types';
 interface Incoming {
   id: string;
   customer_name: string;
+  customer_phone?: string;
   total: number;
   source: string;
   table: string | null;
+  payment_method?: 'UPI' | 'COD' | string;
+  delivery_address?: string;
+  upi_ref?: string;
   items: { name: string; qty: number }[];
 }
 
@@ -45,10 +49,18 @@ export function IncomingOrdersBanner({
   cbRef.current = { onAcceptOrder, onShowToast };
 
   useEffect(() => {
-    if (!session?.outlet) return;
-    let ws: WebSocket, stop = false, ping: number;
+    if (!session?.outlet || session.role === 'CUSTOMER') return;
+    let ws: WebSocket | null = null;
+    let stop = false;
+    let ping = 0;
+    let retryTimer = 0;
+    let failures = 0;
     const connect = () => {
-      ws = new WebSocket(wsUrl(session.token));
+      if (stop) return;
+      const freshToken = getSession()?.token || session.token;
+      if (!freshToken) return;
+      let opened = false;
+      ws = new WebSocket(wsUrl(freshToken));
       ws.onmessage = (m) => {
         const { event, data } = JSON.parse(m.data);
         if (event === 'order.new') {
@@ -71,7 +83,9 @@ export function IncomingOrdersBanner({
         }
       };
       ws.onopen = () => {
-        ping = window.setInterval(() => ws.readyState === 1 && ws.send('ping'), 25_000);
+        opened = true;
+        failures = 0;
+        ping = window.setInterval(() => ws && ws.readyState === 1 && ws.send('ping'), 25_000);
       };
       ws.onclose = (ev) => {
         window.clearInterval(ping);
@@ -79,16 +93,23 @@ export function IncomingOrdersBanner({
           setSession(null);
           return;
         }
-        if (!stop) window.setTimeout(connect, 3000);
+        if (stop) return;
+        if (!opened) {
+          failures += 1;
+          if (failures >= 4) return;
+        }
+        const delay = Math.min(30_000, 3000 * Math.pow(2, failures));
+        retryTimer = window.setTimeout(connect, delay);
       };
     };
     connect();
     return () => {
       stop = true;
       window.clearInterval(ping);
+      window.clearTimeout(retryTimer);
       ws?.close();
     };
-  }, [session?.token, session?.outlet?.id]);
+  }, [session?.token, session?.outlet?.id, session?.role]);
 
   const accept = async (inc: Incoming) => {
     try {
@@ -195,15 +216,41 @@ export function IncomingOrdersBanner({
     <div className="fixed top-2 inset-x-4 z-50 space-y-2 max-w-2xl mx-auto">
       {list.map((o) => (
         <div key={o.id} className="bg-[#FFF2D1] border-2 border-[#825400] rounded-xl p-3 flex items-center gap-3 shadow-lg">
-          <div className="flex-1 text-[13px] text-[#2B1B12]">
-            <b>{o.source === 'WHATSAPP' ? 'WhatsApp' : 'Web'} order</b> · {o.customer_name}
-            {o.table && ` · Table ${o.table}`} · ₹{o.total}
+          <div className="flex-1 text-[13px] text-[#2B1B12] space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <b>{o.source === 'WHATSAPP' ? 'WhatsApp' : 'Online'} order</b> · {o.customer_name}
+              {o.table && ` · Table ${o.table}`} · <b>₹{o.total}</b>
+              {o.payment_method === 'COD' ? (
+                <span className="px-2 py-0.5 rounded-full bg-[#AD3030] text-white text-[11px] font-bold">
+                  COD · Call to Confirm
+                </span>
+              ) : o.payment_method === 'UPI' ? (
+                <span className="px-2 py-0.5 rounded-full bg-[#256044] text-white text-[11px] font-bold">
+                  UPI Direct{o.upi_ref ? ` (${o.upi_ref})` : ''}
+                </span>
+              ) : null}
+            </div>
             <div className="text-[12px] text-[#6B584C]">
               {o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
             </div>
+            {(o.customer_phone || o.delivery_address) && (
+              <div className="text-[12px] text-[#2B1B12] flex items-center gap-2 flex-wrap pt-0.5">
+                {o.customer_phone && (
+                  <a
+                    href={`tel:${o.customer_phone}`}
+                    className="font-bold text-[#6E1414] underline"
+                  >
+                    Call {o.customer_phone}
+                  </a>
+                )}
+                {o.delivery_address && (
+                  <span className="text-[#6B584C] truncate max-w-xs">· {o.delivery_address}</span>
+                )}
+              </div>
+            )}
           </div>
-          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#6E1414] text-white rounded-lg text-[13px] font-semibold">
-            Accept &amp; KOT
+          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#6E1414] text-white rounded-lg text-[13px] font-semibold shrink-0">
+            {o.payment_method === 'COD' ? 'Confirmed & KOT' : 'Accept & KOT'}
           </button>
           <button onClick={() => reject(o)} className="px-3 py-2 bg-[#AD3030] text-white rounded-lg text-[13px] font-semibold">
             Reject

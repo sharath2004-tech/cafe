@@ -48,11 +48,30 @@ def _delivery_config(o: Outlet) -> dict:
         radius = 10.0
     radius = max(0.5, min(100.0, radius))
     require_loc = ui.get("require_location_for_delivery", True) is not False
+    try:
+        delivery_charge = max(0.0, float(ui.get("delivery_charge", 0)))
+    except (TypeError, ValueError):
+        delivery_charge = 0.0
+    try:
+        extra_charge = max(0.0, float(ui.get("extra_charge", 0)))
+    except (TypeError, ValueError):
+        extra_charge = 0.0
+    try:
+        free_above = max(0.0, float(ui.get("free_delivery_above", 0)))
+    except (TypeError, ValueError):
+        free_above = 0.0
+    extra_label = str(ui.get("extra_charge_label") or "Packaging & Handling").strip()[:60]
+    allow_cod = ui.get("allow_cod", True) is not False
     return {
         "lat": lat_f,
         "lng": lng_f,
         "radius_km": radius,
         "require_location": require_loc,
+        "delivery_charge": delivery_charge,
+        "extra_charge": extra_charge,
+        "extra_charge_label": extra_label,
+        "free_delivery_above": free_above,
+        "allow_cod": allow_cod,
     }
 
 
@@ -71,15 +90,34 @@ class PublicOrderIn(BaseModel):
     table_label: str | None = None
     source: str = "WEB"
     lines: list[CartLine] = Field(min_length=1, max_length=60)
-    pay_online: bool = True
+    pay_online: bool = False
+    payment_method: str = "UPI"  # "UPI" | "COD"
+    upi_ref: str = ""
     customer_lat: float | None = Field(default=None, ge=-90, le=90)
     customer_lng: float | None = Field(default=None, ge=-180, le=180)
     delivery_address: str = ""
 
 
-def announce(o: Order, table: str | None) -> dict:
-    return {"id": str(o.id), "customer_name": o.customer_name, "total": float(o.total), "source": o.source,
-            "table": table, "prepaid": bool(o.payments), "items": [{"name": i.name, "qty": i.qty} for i in o.items]}
+def announce(
+    o: Order,
+    table: str | None,
+    payment_method: str = "UPI",
+    delivery_address: str = "",
+    upi_ref: str = "",
+) -> dict:
+    return {
+        "id": str(o.id),
+        "customer_name": o.customer_name,
+        "customer_phone": o.customer_phone,
+        "total": float(o.total),
+        "source": o.source,
+        "table": table,
+        "payment_method": payment_method,
+        "delivery_address": delivery_address,
+        "upi_ref": upi_ref,
+        "prepaid": bool(o.payments) or payment_method == "UPI",
+        "items": [{"name": i.name, "qty": i.qty} for i in o.items],
+    }
 
 
 @router.get("/{slug}/menu")
@@ -89,7 +127,7 @@ def menu(slug: str, db: Session = Depends(get_db)):
     from ..models import Category
     cats = db.scalars(select(Category).where(Category.outlet_id == o.id).order_by(Category.sort))
     items = db.scalars(select(MenuItem).where(MenuItem.outlet_id == o.id, MenuItem.available))
-    return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone, "delivery": _delivery_config(o)},
+    return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone, "upi_id": o.upi_id or "", "delivery": _delivery_config(o)},
             "categories": [row(c, "id", "name", "color") for c in cats],
             "items": [row(i, "id", "category_id", "name", "is_veg", "variants", "addons", "image_url") | {"price": float(i.price)}
                       for i in items]}
@@ -142,9 +180,28 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
                                      variant=l.variant, addons=[a["name"] for a in picked], qty=l.qty,
                                      unit_price=price, tax_rate=rate))
     t = compute_totals([{"qty": i.qty, "unit_price": i.unit_price, "tax_rate": i.tax_rate} for i in order.items], "FLAT", 0)
-    order.subtotal, order.tax_amount, order.total = t["subtotal"], t["tax_amount"], t["total"]
-    resp = {"order_id": str(oid), "total": float(order.total)}
-    if p.pay_online and settings.razorpay_key_id:
+    dcfg = _delivery_config(outlet)
+    delivery_fee = 0.0
+    extra_fee = 0.0
+    if not table:
+        if p.payment_method.upper() == "COD" and not dcfg["allow_cod"]:
+            raise HTTPException(422, f"{outlet.name} is not accepting Cash on Delivery right now.")
+        free_above = dcfg["free_delivery_above"]
+        delivery_fee = 0.0 if (free_above > 0 and float(t["subtotal"]) >= free_above) else dcfg["delivery_charge"]
+        extra_fee = dcfg["extra_charge"]
+    order.subtotal = t["subtotal"]
+    order.tax_amount = t["tax_amount"]
+    order.total = round(float(t["total"]) + delivery_fee + extra_fee, 2)
+    pay_method = "COD" if p.payment_method.upper() == "COD" else "UPI"
+    resp = {
+        "order_id": str(oid),
+        "total": float(order.total),
+        "delivery_charge": delivery_fee,
+        "extra_charge": extra_fee,
+        "payment_method": pay_method,
+        "upi_id": outlet.upi_id or "",
+    }
+    if p.pay_online and pay_method == "UPI" and settings.razorpay_key_id:
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post("https://api.razorpay.com/v1/orders",
                              auth=(settings.razorpay_key_id, settings.razorpay_key_secret),
@@ -155,8 +212,12 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
         resp |= {"razorpay_order_id": order.razorpay_order_id, "razorpay_key": settings.razorpay_key_id}
     db.add(order)
     db.commit()
-    if not order.razorpay_order_id:  # online-paid orders are announced only after payment.captured
-        await hub.emit(outlet.id, "order.new", announce(order, table.label if table else None))
+    if not order.razorpay_order_id:  # Direct UPI & COD orders are announced immediately to Cashier
+        await hub.emit(
+            outlet.id,
+            "order.new",
+            announce(order, table.label if table else None, pay_method, p.delivery_address.strip(), p.upi_ref.strip()),
+        )
     return resp
 
 
