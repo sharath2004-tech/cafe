@@ -334,6 +334,13 @@ export function App() {
   useEffect(() => {
     let handle: { remove: () => Promise<void> } | null = null;
     CapApp.addListener('backButton', () => {
+      // 1. Let any open drawer/modal (Cart, Profile, QR, etc.) intercept Back first
+      const backEvent = new CustomEvent('pos:android-back', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) {
+        return;
+      }
+
       const st = backStateRef.current;
       if (st.isCloudLoginOpen) {
         setIsCloudLoginOpen(false);
@@ -343,18 +350,29 @@ export function App() {
         setReceiptOrder(null);
         return;
       }
-      if (st.route.kind === 'super_admin_login') {
+      if (
+        st.route.kind === 'super_admin_login' ||
+        st.route.kind === 'unified_login' ||
+        st.route.kind === 'partner' ||
+        st.route.kind === 'auth'
+      ) {
         window.location.hash = '#/';
         return;
+      }
+      if (st.route.kind === 'storefront_menu') {
+        if (window.history.length > 1 && !cloudSession) {
+          window.location.hash = '#/';
+          return;
+        }
+        // Customer home screen: require double-back to exit
       }
       if (st.route.kind === 'app') {
         const homeNav = DEFAULT_NAV_BY_ROLE[st.effectiveRole];
         if (st.route.nav !== homeNav) {
-          window.location.hash = `#/${homeNav}`;
-        } else {
-          window.location.hash = '#/';
+          navigateTo(homeNav);
+          return;
         }
-        return;
+        // Already on role's home workspace: require double-back to exit
       }
       const nowMs = Date.now();
       if (nowMs - st.lastBackAt < 2000) {

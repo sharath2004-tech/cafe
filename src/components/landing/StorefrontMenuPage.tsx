@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Banknote, Briefcase, Check, Clock, Home, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, RotateCcw, Search, ShoppingBag, Smartphone, Trash2, User as UserIcon, X } from 'lucide-react';
+import { ArrowLeft, Banknote, Briefcase, Check, ChevronDown, Clock, Home, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, RotateCcw, Search, ShoppingBag, Smartphone, Trash2, User as UserIcon, UtensilsCrossed, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { API_BASE, type BackendSession } from '../../lib/backend';
 import { getSavedCustomerLocation, requestCustomerLocation, saveCustomerLocation } from '../../lib/location';
@@ -87,6 +87,7 @@ export function StorefrontMenuPage({
   const [loadingMenu, setLoadingMenu] = useState(!isDefaultCafe);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [vegOnly, setVegOnly] = useState(false);
   const [cart, setCart] = useState<StorefrontCartEntry[]>(() => getStorefrontCart());
   const [cartOpen, setCartOpen] = useState(openCartInitially);
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -254,11 +255,39 @@ export function StorefrontMenuPage({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter((item) => {
+      if (vegOnly && !item.isVeg) return false;
       if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
       if (!q) return true;
       return item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
     });
-  }, [catalog, search, selectedCategory]);
+  }, [catalog, search, selectedCategory, vegOnly]);
+
+  // Intercept Android hardware back button cleanly: close drawers / clear filters before exiting
+  useEffect(() => {
+    const onAndroidBack = (e: Event) => {
+      if (cartOpen) {
+        e.preventDefault();
+        setCartOpen(false);
+        return;
+      }
+      if (accountOpen) {
+        e.preventDefault();
+        setAccountOpen(false);
+        return;
+      }
+      if (search.trim()) {
+        e.preventDefault();
+        setSearch('');
+        return;
+      }
+      if (selectedCategory !== 'All') {
+        e.preventDefault();
+        setSelectedCategory('All');
+      }
+    };
+    window.addEventListener('pos:android-back', onAndroidBack);
+    return () => window.removeEventListener('pos:android-back', onAndroidBack);
+  }, [cartOpen, accountOpen, search, selectedCategory]);
 
   const updateQty = (item: StorefrontCatalogItem, delta: number) => {
     setOrderPlaced(false);
@@ -376,41 +405,66 @@ export function StorefrontMenuPage({
     setCheckoutError('');
     setSubmittingOrder(true);
     try {
-      // Map cart items to backend menu_item_id when available
-      const bySlug = new Map(remoteItems.map((i) => [i.slug, i.backendId]));
+      // Ensure we have live backend menu IDs even if user ordered quickly
+      let liveItems = remoteItems;
+      if (liveItems.length === 0) {
+        const menuRes = await fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/menu`).catch(() => null);
+        if (menuRes?.ok) {
+          const mdata = await menuRes.json().catch(() => null);
+          if (Array.isArray(mdata?.items)) {
+            liveItems = mdata.items.map((i: any) => ({
+              backendId: i.id,
+              slug: slugifyItemName(i.name),
+              name: i.name,
+              category: 'Specials',
+              price: Math.round(Number(i.price) || 0),
+              desc: 'Freshly prepared to order',
+              image: i.image_url || undefined,
+              isVeg: i.is_veg !== false,
+            }));
+            setRemoteItems(liveItems);
+          }
+        }
+      }
+
+      const bySlug = new Map(liveItems.map((i) => [i.slug, i.backendId]));
+      const byName = new Map(liveItems.map((i) => [i.name.trim().toLowerCase(), i.backendId]));
       const backendLines = cart
         .map((c) => {
-          const id = bySlug.get(c.slug);
+          const id = bySlug.get(c.slug) || byName.get(c.name.trim().toLowerCase());
           return id ? { menu_item_id: id, qty: c.qty, variant: '', addons: [] } : null;
         })
         .filter(Boolean);
 
-      let createdOrderId = `ord-${Date.now()}`;
-      if (backendLines.length > 0) {
-        const res = await fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customer_name: session?.name || (isDineInTable ? `Table ${cleanTableLabel} Guest` : 'Guest Customer'),
-            customer_phone: phoneDigits,
-            table_label: isDineInTable ? cleanTableLabel : null,
-            source: 'WEB',
-            lines: backendLines,
-            pay_online: false,
-            payment_method: paymentMethod,
-            upi_ref: upiRef.trim(),
-            customer_lat: isDineInTable ? null : (customerCoords?.lat ?? null),
-            customer_lng: isDineInTable ? null : (customerCoords?.lng ?? null),
-            delivery_address: isDineInTable ? `Dine-In · ${cleanTableLabel}` : deliveryAddress.trim(),
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setCheckoutError(typeof data?.detail === 'string' ? data.detail : 'Unable to place order right now.');
-          return;
-        }
-        if (data?.order_id) createdOrderId = String(data.order_id);
+      if (backendLines.length === 0) {
+        setCheckoutError('Menu items are still syncing with the cafe server. Please refresh and try again.');
+        return;
       }
+
+      let createdOrderId = `ord-${Date.now()}`;
+      const res = await fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer_name: session?.name || (isDineInTable ? `Table ${cleanTableLabel} Guest` : 'Guest Customer'),
+          customer_phone: phoneDigits,
+          table_label: isDineInTable ? cleanTableLabel : null,
+          source: 'WEB',
+          lines: backendLines,
+          pay_online: false,
+          payment_method: paymentMethod,
+          upi_ref: upiRef.trim(),
+          customer_lat: isDineInTable ? null : (customerCoords?.lat ?? null),
+          customer_lng: isDineInTable ? null : (customerCoords?.lng ?? null),
+          delivery_address: isDineInTable ? `Dine-In · ${cleanTableLabel}` : deliveryAddress.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckoutError(typeof data?.detail === 'string' ? data.detail : 'Unable to place order right now.');
+        return;
+      }
+      if (data?.order_id) createdOrderId = String(data.order_id);
       const nextProfile = recordCustomerOrder(profile, {
         id: createdOrderId,
         cafeSlug: activeSlug,
@@ -434,122 +488,120 @@ export function StorefrontMenuPage({
     }
   };
 
+  const userInitial = (session?.name?.trim()?.[0] || 'G').toUpperCase();
+
   return (
-    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] pb-28">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF6EC]/90 backdrop-blur-md border-b border-[#E3D5BE]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <a
-              href="#/"
-              className="w-9 h-9 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-[#6E1414]"
-              aria-label="Back to home"
+    <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] pb-36">
+      {/* Zomato / Swiggy-Inspired Sticky App Header */}
+      <header className="sticky top-0 z-30 bg-gradient-to-b from-[#FAF6EC] via-[#FAF6EC]/95 to-[#FAF6EC]/90 backdrop-blur-md border-b border-[#E3D5BE]/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-3 pb-3 space-y-3">
+          {/* Row 1: Location / Table selector (Left) + Veg Toggle & Avatar (Right) */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isDineInTable) {
+                  setAccountTab('addresses');
+                  setAccountOpen(true);
+                }
+              }}
+              className="flex items-start gap-2 min-w-0 text-left group cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
-            </a>
-            <div>
-              <h1 className="font-serif font-bold text-[18px] text-[#6E1414] leading-tight capitalize flex items-center gap-2 flex-wrap">
-                <span>{cafeDisplayName} · Full Menu</span>
-                {isDineInTable && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#6E1414] text-white text-[11px] font-sans font-bold uppercase tracking-wider">
-                    Dine-In · {cleanTableLabel}
+              <span className="w-8 h-8 rounded-full bg-[#6E1414] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                <MapPin className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1 font-sans font-extrabold text-[16px] text-[#2B1B12] leading-tight">
+                  <span className="truncate">
+                    {isDineInTable
+                      ? `Table ${cleanTableLabel}`
+                      : defaultAddr
+                      ? defaultAddr.label
+                      : customerCoords
+                      ? 'Current Location'
+                      : 'Set Location'}
                   </span>
-                )}
-              </h1>
-              <p className="text-[12px] text-[#6B584C]">
-                {session
-                  ? `Signed in as ${session.name}`
-                  : remoteOutlet?.address || 'Fresh wood-fired & wok dishes'}
-              </p>
+                  {!isDineInTable && <ChevronDown className="w-4 h-4 text-[#6B584C] shrink-0" />}
+                </div>
+                <p className="text-[12px] text-[#6B584C] truncate max-w-[215px] sm:max-w-md">
+                  {isDineInTable
+                    ? `${cafeDisplayName} · In-Cafe Dine-In`
+                    : defaultAddr?.address
+                    ? defaultAddr.address
+                    : `${cafeDisplayName}${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km away` : ''}`}
+                </p>
+              </div>
+            </button>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Veg Mode Toggle */}
+              <button
+                type="button"
+                onClick={() => setVegOnly((v) => !v)}
+                aria-pressed={vegOnly}
+                className={`h-9 px-2.5 rounded-full border text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  vegOnly
+                    ? 'bg-[#EAF5EE] border-[#256044] text-[#256044]'
+                    : 'bg-white border-[#E3D5BE] text-[#6B584C]'
+                }`}
+              >
+                <span className={`w-2.5 h-2.5 rounded-full ${vegOnly ? 'bg-[#256044]' : 'bg-[#D0C3AE]'}`} />
+                <span>Veg</span>
+              </button>
+
+              {/* Desktop Cart Pill */}
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="hidden sm:inline-flex h-9 px-3.5 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white text-[12px] font-bold items-center gap-1.5 cursor-pointer"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Cart ({totalItems})</span>
+              </button>
+
+              {/* Circular User Avatar (Opens Profile & Orders) */}
+              <button
+                type="button"
+                onClick={() => { setAccountTab('profile'); setAccountOpen(true); }}
+                aria-label="Open profile and orders"
+                className="w-9 h-9 rounded-full bg-[#6E1414] text-white font-bold text-[14px] flex items-center justify-center shadow-sm ring-2 ring-[#E3D5BE] cursor-pointer"
+              >
+                {userInitial}
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Swiggy/Zomato-style Default Location Pill */}
-            <button
-              type="button"
-              onClick={() => { setAccountTab('addresses'); setAccountOpen(true); }}
-              className="hidden md:inline-flex h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[12px] font-semibold text-[#2B1B12] hover:border-[#6E1414] items-center gap-1.5 cursor-pointer max-w-[200px]"
-              title="Manage delivery location & saved addresses"
-            >
-              <MapPin className="w-3.5 h-3.5 text-[#6E1414] shrink-0" />
-              <span className="truncate">
-                {defaultAddr
-                  ? `${defaultAddr.label}${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km` : ''}`
-                  : customerCoords
-                  ? `GPS${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km` : ' Active'}`
-                  : 'Set Location'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setAccountTab('orders'); setAccountOpen(true); }}
-              className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:border-[#6E1414] inline-flex items-center gap-1.5 cursor-pointer"
-              title="My Profile, Saved Addresses & Order History"
-            >
-              <UserIcon className="w-4 h-4 text-[#6E1414]" />
-              <span className="hidden sm:inline">Orders &amp; Profile</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="h-10 px-4 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              <span>Cart ({totalItems})</span>
-              {subtotal > 0 && <span className="hidden sm:inline">· ₹{grandTotal}</span>}
-            </button>
-            {session ? (
-              <button
-                type="button"
-                onClick={onLogout}
-                className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-medium text-[#6B584C] hover:text-[#2B1B12] inline-flex items-center gap-1.5"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
-            ) : (
-              <a
-                href={`#/login?redirect=${encodeURIComponent(isDefaultCafe ? '/menu' : `/c/${activeSlug}`)}&cafe=${encodeURIComponent(activeSlug)}`}
-                className="h-10 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#6E1414] inline-flex items-center"
-              >
-                Sign In
-              </a>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Search + Category Pills */}
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          {/* Row 2: Sleek Rounded Search Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#6E1414] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search pizza, burger, fries, noodles..."
-              className="w-full h-11 pl-10 pr-4 rounded-xl bg-white border border-[#E3D5BE] text-[14px] focus:outline-none focus:border-[#6E1414]"
+              placeholder={`Search dishes at ${cafeDisplayName}…`}
+              className="w-full h-11 pl-10 pr-4 rounded-2xl bg-white border border-[#E3D5BE] shadow-xs text-[14px] focus:outline-none focus:border-[#6E1414]"
             />
           </div>
+        </div>
+      </header>
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#6E1414] text-white'
-                    : 'bg-white border border-[#E3D5BE] text-[#6B584C] hover:text-[#2B1B12]'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-5">
+        {/* Category Pills */}
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={`h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                selectedCategory === cat
+                  ? 'bg-[#6E1414] text-white shadow-xs'
+                  : 'bg-white border border-[#E3D5BE] text-[#6B584C] hover:text-[#2B1B12]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
         </div>
 
         {/* Menu Grid */}
@@ -660,29 +712,68 @@ export function StorefrontMenuPage({
         )}
       </main>
 
-      {/* Bottom Sticky Cart Bar */}
+      {/* Floating View Cart Pill (positioned above bottom nav) */}
       {totalItems > 0 && !cartOpen && (
-        <div className="fixed bottom-4 left-4 right-4 z-30 max-w-2xl mx-auto">
+        <div className="fixed bottom-20 left-4 right-4 z-30 max-w-md mx-auto">
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="w-full h-14 px-5 rounded-2xl bg-[#231815] text-white shadow-xl flex items-center justify-between cursor-pointer"
+            className="w-full h-14 px-4 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white shadow-xl flex items-center justify-between cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-full bg-[#6E1414] font-bold text-[13px] flex items-center justify-center">
+              <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold text-[13px] tabular-nums">
                 {totalItems}
               </span>
               <div className="text-left">
-                <div className="text-[13px] font-bold">
-                  {totalItems} {totalItems === 1 ? 'item' : 'items'} in cart
+                <div className="text-[13px] font-bold leading-tight">
+                  View Cart · {totalItems} {totalItems === 1 ? 'item' : 'items'}
                 </div>
-                <div className="text-[11px] text-white/70">Incl. 5% GST · Tap to review</div>
+                <div className="text-[11px] text-white/80">
+                  {isDineInTable ? `Table ${cleanTableLabel}` : 'Incl. GST & charges'}
+                </div>
               </div>
             </div>
-            <div className="font-serif text-[19px] font-bold tabular-nums">₹{grandTotal} →</div>
+            <div className="font-serif text-[18px] font-bold tabular-nums">₹{grandTotal} →</div>
           </button>
         </div>
       )}
+
+      {/* Zomato-Style Floating Bottom Pill Navigation */}
+      <nav
+        aria-label="Customer navigation"
+        className="fixed bottom-3 left-4 right-4 z-30 max-w-sm mx-auto bg-white/95 backdrop-blur-md border border-[#E3D5BE] rounded-full shadow-lg p-1.5 grid grid-cols-3 gap-1"
+      >
+        <button
+          type="button"
+          onClick={() => { setAccountOpen(false); setCartOpen(false); }}
+          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            !accountOpen && !cartOpen ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
+          }`}
+        >
+          <UtensilsCrossed className="w-3.5 h-3.5" />
+          <span>Menu</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setCartOpen(false); setAccountTab('orders'); setAccountOpen(true); }}
+          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            accountOpen && accountTab === 'orders' ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          <span>History</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setCartOpen(false); setAccountTab('profile'); setAccountOpen(true); }}
+          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            accountOpen && accountTab !== 'orders' ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
+          }`}
+        >
+          <UserIcon className="w-3.5 h-3.5" />
+          <span>Profile</span>
+        </button>
+      </nav>
 
       {/* Slide-Over Cart Drawer */}
       {cartOpen && (

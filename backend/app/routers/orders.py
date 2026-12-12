@@ -169,7 +169,7 @@ async def sync(batch: list[OrderIn], ctx: Ctx = Depends(roles(Role.OWNER, Role.C
 
 @router.get("")
 def list_orders(status: OrderStatus | None = None, ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
-    q = select(Order).options(selectinload(Order.items)).where(Order.outlet_id == ctx.outlet_id)
+    q = select(Order).options(selectinload(Order.items), selectinload(Order.table)).where(Order.outlet_id == ctx.outlet_id)
     if status:
         q = q.where(Order.status == status)
     else:
@@ -178,7 +178,7 @@ def list_orders(status: OrderStatus | None = None, ctx: Ctx = Depends(tenant_ctx
 
 
 def _get_pending(db, ctx, order_id) -> Order:
-    o = db.scalar(select(Order).options(selectinload(Order.items)).where(
+    o = db.scalar(select(Order).options(selectinload(Order.items), selectinload(Order.table)).where(
         Order.id == order_id, Order.outlet_id == ctx.outlet_id))
     if not o:
         raise HTTPException(404, "Order not found")

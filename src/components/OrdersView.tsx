@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { 
   Order, 
   Operator, 
@@ -8,6 +8,9 @@ import {
   Shift,
   RefundRecord
 } from '../types';
+import { api, getSession } from '../lib/backend';
+import { buildKot } from '../lib/escpos';
+import { isPrinterReady, printBytes } from '../lib/printer';
 import { formatCents, formatDateTime, formatTime } from '../storage';
 import { OrderTotals } from './OrderTotals';
 import { 
@@ -23,7 +26,10 @@ import {
   ChevronRight,
   AlertTriangle,
   Clock,
-  ArrowRight
+  ArrowRight,
+  Phone,
+  CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 
 interface OrdersViewProps {
@@ -53,6 +59,121 @@ export function OrdersView({
 }: OrdersViewProps) {
   // Main view tabs: Open, Held, Closed
   const [activeTab, setActiveTab] = useState<OrderTab>('open');
+
+  // Cloud Pending Online / Phone / Table QR Orders
+  const cloudSession = getSession();
+  const [pendingCloudOrders, setPendingCloudOrders] = useState<any[]>([]);
+  const [loadingCloudOrders, setLoadingCloudOrders] = useState(false);
+
+  const loadPendingCloudOrders = async () => {
+    if (!cloudSession?.outlet) return;
+    setLoadingCloudOrders(true);
+    try {
+      const rows = await api('/orders?status=PENDING_ACCEPT');
+      if (Array.isArray(rows)) setPendingCloudOrders(rows);
+    } catch {
+      // ignore offline
+    } finally {
+      setLoadingCloudOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!cloudSession?.outlet) return;
+    loadPendingCloudOrders();
+    const t = window.setInterval(loadPendingCloudOrders, 10_000);
+    return () => window.clearInterval(t);
+  }, [cloudSession?.outlet?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleAcceptCloudOrder = async (o: any) => {
+    try {
+      const r = await api(`/orders/${o.id}/accept`, { method: 'POST' });
+      const now = new Date().toISOString();
+      const lines = (r.items || []).map((i: any) => ({
+        id: i.id,
+        menuItemId: i.menu_item_id || i.id,
+        nameSnapshot: i.name + (i.variant ? ` (${i.variant})` : ''),
+        codeSnapshot: 'WEB',
+        unitPriceCentsSnapshot: Math.round((i.unit_price || 0) * 100),
+        taxCategorySnapshot: 'standard' as const,
+        taxRatePercentSnapshot: i.tax_rate ?? 5,
+        quantity: i.qty,
+        stationSnapshot: 'grill' as const,
+        modifiers: [],
+        sent: true,
+        sentAt: now,
+        bumpedAt: null,
+        voided: false,
+        voidReason: null,
+        voidedAt: null,
+        lineNote: '',
+        lineDiscountType: 'none' as const,
+        lineDiscountKind: null,
+        lineDiscountValue: 0,
+        lineDiscountLabel: null,
+        lineDiscountRuleId: null,
+        lineDiscountCents: 0,
+        compReason: null,
+        approvedBy: null,
+      }));
+      const posOrder: Order = {
+        id: r.id,
+        orderNumber: `${o.source === 'WHATSAPP' ? 'WA' : 'WEB'}-${String(r.id).slice(0, 6).toUpperCase()}`,
+        type: o.table_label ? 'dine_in' : 'takeaway',
+        tableNumber: o.table_label ? Number(String(o.table_label).replace(/[^\d]/g, '')) || null : null,
+        guestCount: 1,
+        customerId: null,
+        customerName: r.customer_name || null,
+        customerPhone: r.customer_phone || null,
+        operatorId: activeOperator.id,
+        operatorName: activeOperator.name,
+        serviceStatus: 'sent',
+        paymentStatus: r.payments?.length ? 'paid' : 'unpaid',
+        lines,
+        orderDiscounts: [],
+        subtotalCents: Math.round((r.subtotal || 0) * 100),
+        lineDiscountCents: 0,
+        compCents: 0,
+        happyHourCents: 0,
+        orderDiscountCents: 0,
+        discountCents: Math.round((r.discount_amount || 0) * 100),
+        serviceChargeCents: 0,
+        taxCents: Math.round((r.tax_amount || 0) * 100),
+        totalDueCents: Math.round((r.total || 0) * 100),
+        amountPaidCents: r.payments?.length ? Math.round((r.total || 0) * 100) : 0,
+        refundedAmountCents: 0,
+        payments: [],
+        refunds: [],
+        openedAt: r.created_at || now,
+        sentAt: now,
+        closedAt: null,
+        shiftId: currentShift?.id ?? null,
+        prepNote: '',
+        internalNote: '',
+        reservationId: null,
+        timeline: [{ timestamp: now, description: `Confirmed ${o.source || 'WEB'} order`, operatorName: activeOperator.name }],
+      };
+      onUpdateOrder(posOrder);
+      if (isPrinterReady() && r.kot) {
+        printBytes(buildKot(posOrder, lines, settings, r.kot.kot_no)).catch(() => undefined);
+      }
+      setPendingCloudOrders((prev) => prev.filter((x) => x.id !== o.id));
+      onShowToast('Order confirmed & sent to Kitchen (KOT)', 'success');
+    } catch (e: any) {
+      onShowToast(e?.message || 'Failed to confirm order', 'error');
+    }
+  };
+
+  const handleRejectCloudOrder = async (o: any) => {
+    const reason = prompt('Reason for rejecting order:') ?? '';
+    try {
+      await api(`/orders/${o.id}/reject?reason=${encodeURIComponent(reason)}`, { method: 'POST' });
+      setPendingCloudOrders((prev) => prev.filter((x) => x.id !== o.id));
+      onShowToast('Order rejected', 'warning');
+    } catch (e: any) {
+      onShowToast(e?.message || 'Failed to reject order', 'error');
+    }
+  };
 
   // Compact Preparation List toggle for open orders
   const [showPrepList, setShowPrepList] = useState(false);
@@ -518,6 +639,88 @@ export function OrdersView({
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Pending Online / Phone / Table QR Orders (Always visible for Cashier & Owner) */}
+      {cloudSession?.outlet && (
+        <div className="mt-4 bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#FDF4E7] border-b border-[#E3D5BE] flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 text-[13px] font-bold text-[#6E1414]">
+              <Phone className="w-4 h-4" />
+              <span>
+                Incoming Phone &amp; Table QR Orders ({pendingCloudOrders.length})
+              </span>
+              <span className="text-[11px] font-normal text-[#6B584C]">
+                · Outlet: <code>{cloudSession.outlet.slug}</code>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={loadPendingCloudOrders}
+              disabled={loadingCloudOrders}
+              className="h-8 px-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] font-semibold text-[#2B1B12] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingCloudOrders ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+          {pendingCloudOrders.length === 0 ? (
+            <div className="px-4 py-3 text-[12px] text-[#6B584C]">
+              No pending phone/QR orders for <b>{cloudSession.outlet.name}</b> right now.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E3D5BE]">
+              {pendingCloudOrders.map((o) => (
+                <div key={o.id} className="p-3.5 flex items-center justify-between gap-3 flex-wrap text-[13px]">
+                  <div className="space-y-0.5 min-w-[200px] flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <b className="text-[#2B1B12]">{o.customer_name || 'Online Customer'}</b>
+                      <span className="font-bold text-[#6E1414] tabular-nums">₹{Number(o.total || 0).toFixed(0)}</span>
+                      {o.table_label ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#6E1414] text-white text-[11px] font-bold">
+                          Table {o.table_label} QR
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFF2D1] text-[#825400] border border-[#825400]/30 text-[11px] font-bold">
+                          Call to Confirm
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[12px] text-[#6B584C]">
+                      {(o.items || []).map((i: any) => `${i.qty}× ${i.name}`).join(', ')}
+                    </div>
+                    {o.customer_phone && (
+                      <a
+                        href={`tel:${o.customer_phone}`}
+                        className="inline-flex items-center gap-1 text-[12px] font-bold text-[#6E1414] hover:underline pt-0.5"
+                      >
+                        <Phone className="w-3 h-3" />
+                        Call {o.customer_phone}
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleAcceptCloudOrder(o)}
+                      className="h-9 px-3.5 rounded-lg bg-[#256044] hover:bg-[#1C4B35] text-white text-[12px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Confirm &amp; KOT
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRejectCloudOrder(o)}
+                      className="h-9 px-3 rounded-lg border border-[#E3D5BE] text-[#AD3030] hover:bg-[#FDECEC] text-[12px] font-semibold cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
