@@ -19,8 +19,8 @@ export function AppSplashScreen() {
     } catch {
       // ignore
     }
-    const exitTimer = window.setTimeout(() => setExiting(true), 1700);
-    const doneTimer = window.setTimeout(() => setVisible(false), 2200);
+    const exitTimer = window.setTimeout(() => setExiting(true), 2900);
+    const doneTimer = window.setTimeout(() => setVisible(false), 3600);
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(doneTimer);
@@ -32,7 +32,7 @@ export function AppSplashScreen() {
   return (
     <div
       aria-label="Opening Urban Crave"
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none transition-all duration-500 ease-out ${
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none transition-all duration-700 ease-out ${
         exiting ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
       style={{
@@ -59,12 +59,20 @@ export function AppSplashScreen() {
         <div
           aria-hidden="true"
           className="cafe-3d-ring cafe-3d-ring-outer"
-          style={{ borderTopColor: '#D4AF63', borderRightColor: 'rgba(212, 175, 99, 0.3)' }}
+          style={{
+            borderTopColor: '#D4AF63',
+            borderRightColor: 'rgba(212, 175, 99, 0.3)',
+            animationDuration: '3.4s',
+          }}
         />
         <div
           aria-hidden="true"
           className="cafe-3d-ring cafe-3d-ring-inner"
-          style={{ borderBottomColor: '#FAF6EE', borderLeftColor: 'rgba(250, 246, 238, 0.25)' }}
+          style={{
+            borderBottomColor: '#FAF6EE',
+            borderLeftColor: 'rgba(250, 246, 238, 0.25)',
+            animationDuration: '2.8s',
+          }}
         />
 
         <div className="splash-logo-pop relative w-28 h-28 rounded-full p-1 bg-gradient-to-br from-[#F3D99B] via-[#B88635] to-[#6E1414] shadow-[0_16px_44px_rgba(0,0,0,0.55)] overflow-hidden">

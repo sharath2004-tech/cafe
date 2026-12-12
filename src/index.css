@@ -208,36 +208,36 @@ h1, h2, h3, .font-serif, .font-display, .font-fraunces {
 }
 
 .splash-logo-pop {
-  animation: splashLogoPop 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: splashLogoPop 1250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .splash-sheen {
-  animation: splashSheen 1.25s ease-in-out 450ms forwards;
+  animation: splashSheen 1.7s ease-in-out 750ms forwards;
 }
 
 .splash-steam-1 {
-  animation: splashSteam 1.9s ease-in-out infinite;
+  animation: splashSteam 2.6s ease-in-out infinite;
 }
 .splash-steam-2 {
-  animation: splashSteam 1.9s ease-in-out 350ms infinite;
+  animation: splashSteam 2.6s ease-in-out 450ms infinite;
 }
 .splash-steam-3 {
-  animation: splashSteam 1.9s ease-in-out 700ms infinite;
+  animation: splashSteam 2.6s ease-in-out 900ms infinite;
 }
 
 .splash-text-rise {
   opacity: 0;
-  animation: splashTextRise 700ms cubic-bezier(0.22, 1, 0.36, 1) 320ms forwards;
+  animation: splashTextRise 1000ms cubic-bezier(0.22, 1, 0.36, 1) 550ms forwards;
 }
 
 .splash-sub-rise {
   opacity: 0;
-  animation: splashSubRise 650ms ease-out 560ms forwards;
+  animation: splashSubRise 900ms ease-out 950ms forwards;
 }
 
 .splash-progress-bar {
   transform-origin: left center;
-  animation: splashProgress 1.65s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splashProgress 2.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
