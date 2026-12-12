@@ -188,7 +188,7 @@ def _get_pending(db, ctx, order_id) -> Order:
 
 @router.post("/{order_id}/accept")
 async def accept(order_id: uuid.UUID, kot_id: uuid.UUID | None = None,
-                 ctx: Ctx = Depends(roles(Role.OWNER, Role.CASHIER)), db: Session = Depends(get_db)):
+                 ctx: Ctx = Depends(roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER)), db: Session = Depends(get_db)):
     """Accept a web/WhatsApp order: creates KOT, moves to RUNNING, WhatsApp confirmation sent.
     The POS prints the KOT upon the returned payload (kot_no + items)."""
     o = _get_pending(db, ctx, order_id)
@@ -209,7 +209,7 @@ async def accept(order_id: uuid.UUID, kot_id: uuid.UUID | None = None,
 
 @router.post("/{order_id}/reject")
 async def reject(order_id: uuid.UUID, reason: str = "",
-                 ctx: Ctx = Depends(roles(Role.OWNER, Role.CASHIER)), db: Session = Depends(get_db)):
+                 ctx: Ctx = Depends(roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER)), db: Session = Depends(get_db)):
     o = _get_pending(db, ctx, order_id)
     o.status = OrderStatus.REJECTED
     db.commit()

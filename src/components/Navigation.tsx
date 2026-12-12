@@ -3,7 +3,15 @@ import { ActiveNav, Operator, Shift } from '../types';
 import { useNow } from '../hooks/useNow';
 import { formatClock } from '../lib/time';
 import {
+  isSoundAlertsEnabled,
+  playOrderAlert,
+  requestPushNotificationPermission,
+  setSoundAlertsEnabled,
+} from '../lib/alerts';
+import {
   BadgePercent,
+  Bell,
+  BellOff,
   Boxes,
   CalendarClock,
   ChartColumn,
@@ -101,7 +109,18 @@ export function Navigation({
   children,
 }: NavigationProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => isSoundAlertsEnabled());
   const now = useNow(30000);
+
+  const toggleSoundAlerts = async () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setSoundAlertsEnabled(next);
+    if (next) {
+      await requestPushNotificationPermission();
+      playOrderAlert(true);
+    }
+  };
 
   const currentDateFormatted = now.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -313,6 +332,22 @@ export function Navigation({
             <span>·</span>
             <span>{currentDateFormatted}</span>
           </div>
+
+          {/* Sound & Push Alerts Toggle */}
+          <button
+            type="button"
+            onClick={toggleSoundAlerts}
+            title={soundEnabled ? 'Order & KOT sound alerts ON (click to mute)' : 'Order & KOT sound alerts MUTED (click to enable)'}
+            aria-label={soundEnabled ? 'Mute sound alerts' : 'Enable sound alerts'}
+            className={`h-[40px] px-2.5 rounded-md border text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              soundEnabled
+                ? 'bg-[#EAF5EE] border-[#256044]/30 text-[#256044]'
+                : 'bg-[#FAF6EE] border-[#E3D5BE] text-[#6B584C]'
+            }`}
+          >
+            {soundEnabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+            <span className="hidden xl:inline">{soundEnabled ? 'Alerts On' : 'Muted'}</span>
+          </button>
 
           {/* Locked Role Badge + Switch Role (requires re-login / PIN) */}
           <div className="flex items-center gap-2">

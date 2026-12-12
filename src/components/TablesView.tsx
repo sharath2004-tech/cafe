@@ -1,5 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import QRCode from 'qrcode';
 import { RestaurantTable, Reservation, Order, Operator, RestaurantSettings } from '../types';
+import { getSession } from '../lib/backend';
 import {
   Users,
   Sparkles,
@@ -12,6 +14,9 @@ import {
   CheckCircle,
   AlertCircle,
   CalendarClock,
+  Download,
+  Printer,
+  QrCode,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
@@ -67,6 +72,43 @@ export function TablesView({
   const [newTableArea, setNewTableArea] = useState<'Dining room' | 'Patio'>('Dining room');
   const [newTableShape, setNewTableShape] = useState<'square' | 'round' | 'booth'>('square');
   const [addTableError, setAddTableError] = useState('');
+
+  // Table QR Code modal state
+  const [qrTable, setQrTable] = useState<RestaurantTable | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  const cafeSlug = getSession()?.outlet?.slug || 'cafe-wheat';
+  const publicOrigin =
+    typeof window !== 'undefined' &&
+    window.location.origin &&
+    !window.location.origin.includes('localhost')
+      ? window.location.origin
+      : 'https://cafe-wheat-seven.vercel.app';
+
+  const getTableQrUrl = (tableNum: number) =>
+    `${publicOrigin}/#/c/${encodeURIComponent(cafeSlug)}?table=T${tableNum}`;
+
+  useEffect(() => {
+    if (!qrTable) {
+      setQrDataUrl(null);
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(getTableQrUrl(qrTable.number), {
+      width: 320,
+      margin: 2,
+      color: { dark: '#2B1B12', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrTable, cafeSlug]);
 
   // Match each table with its active order if seated
   const tableOrderMap = useMemo(() => {
@@ -561,6 +603,15 @@ export function TablesView({
                                 </button>
                                 <button
                                   type="button"
+                                  onClick={() => setQrTable(table)}
+                                  className="h-[44px] px-2.5 rounded-md border border-[#E3D5BE] bg-white text-[#6E1414] hover:bg-[#FDF4E7] transition-colors flex items-center justify-center cursor-pointer"
+                                  title={`Table T${table.number} QR Code`}
+                                  aria-label={`Table T${table.number} QR Code`}
+                                >
+                                  <QrCode className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleRemoveTable(table)}
                                   className="h-[44px] px-2.5 rounded-md border border-[#E3D5BE] bg-white text-[#AD3030] hover:bg-[#FDECEC] transition-colors flex items-center justify-center cursor-pointer"
                                   title={`Remove Table T${table.number}`}
@@ -604,6 +655,14 @@ export function TablesView({
                                   title="Transfer order to another table"
                                 >
                                   <ArrowRightLeft className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setQrTable(table)}
+                                  className="h-[38px] px-2.5 rounded-md border border-[#E3D5BE] bg-white text-[12px] font-medium text-[#6E1414] hover:bg-[#FDF4E7]"
+                                  title={`Table T${table.number} QR Code`}
+                                >
+                                  <QrCode className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => handleReleaseTable(table)}
@@ -900,6 +959,86 @@ export function TablesView({
                 className="h-[40px] px-5 rounded bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] cursor-pointer"
               >
                 Add Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Table QR Code Modal (Printable Table Tent) */}
+      {qrTable && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55"
+          onClick={() => setQrTable(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#E3D5BE] w-full max-w-sm p-6 flex flex-col items-center gap-4 text-center print-root"
+            style={{ boxShadow: '0 12px 32px rgba(35,30,20,0.22)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full flex items-center justify-between pb-2 border-b border-[#E3D5BE] no-print">
+              <h3 className="font-serif font-bold text-[18px] text-[#2B1B12]">
+                Table T{qrTable.number} · QR Menu
+              </h3>
+              <button
+                type="button"
+                onClick={() => setQrTable(null)}
+                className="text-[#6B584C] hover:text-[#2B1B12] cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B88635]">
+                {settings.restaurantName || settings.name || 'Urban Crave'}
+              </div>
+              <div className="font-serif text-2xl font-bold text-[#6E1414]">
+                Table T{qrTable.number}
+              </div>
+              <p className="text-[12px] text-[#6B584C]">
+                Scan to view menu &amp; order directly from your table
+              </p>
+            </div>
+
+            {qrDataUrl && (
+              <div className="p-3 rounded-2xl bg-[#FAF6EC] border-2 border-[#E3D5BE]">
+                <img
+                  src={qrDataUrl}
+                  alt={`QR code for Table T${qrTable.number}`}
+                  className="w-56 h-56 rounded-lg bg-white p-1"
+                />
+              </div>
+            )}
+
+            <div className="w-full px-3 py-2 rounded-lg bg-[#FAF6EC] border border-[#E3D5BE] text-[11px] font-mono text-[#6B584C] break-all select-all no-print">
+              {getTableQrUrl(qrTable.number)}
+            </div>
+
+            <div className="w-full grid grid-cols-2 gap-2 pt-1 no-print">
+              <button
+                type="button"
+                disabled={!qrDataUrl}
+                onClick={() => {
+                  if (!qrDataUrl) return;
+                  const a = document.createElement('a');
+                  a.href = qrDataUrl;
+                  a.download = `${cafeSlug}-table-T${qrTable.number}-qr.png`;
+                  a.click();
+                  onShowToast(`Downloaded QR for Table T${qrTable.number}`, 'success');
+                }}
+                className="h-11 rounded-xl border border-[#E3D5BE] bg-white hover:bg-[#FAF6EC] text-[#2B1B12] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Download PNG
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-11 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                Print Tent
               </button>
             </div>
           </div>

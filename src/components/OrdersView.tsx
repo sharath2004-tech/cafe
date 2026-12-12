@@ -112,7 +112,8 @@ export function OrdersView({
         !q ||
         order.orderNumber.toLowerCase().includes(q) ||
         (order.tableNumber !== null && `table ${order.tableNumber}`.includes(q)) ||
-        (order.customerName && order.customerName.toLowerCase().includes(q));
+        (order.customerName && order.customerName.toLowerCase().includes(q)) ||
+        (order.customerPhone && order.customerPhone.toLowerCase().includes(q));
 
       if (!matchesSearch) return false;
 
@@ -693,9 +694,20 @@ export function OrdersView({
                       </td>
                       <td className="p-3.5 text-[13px]">
                         {order.customerName ? (
-                          <span className="font-medium text-[#2B1B12]">
-                            {order.customerName}
-                          </span>
+                          <div className="flex flex-col">
+                            <span className="font-medium text-[#2B1B12]">
+                              {order.customerName}
+                            </span>
+                            {order.customerPhone && (
+                              <a
+                                href={`tel:${order.customerPhone}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-[11px] font-bold text-[#6E1414] hover:underline"
+                              >
+                                Call {order.customerPhone}
+                              </a>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-[#6B584C]">
                             {order.guestCount} {order.guestCount === 1 ? 'guest' : 'guests'}

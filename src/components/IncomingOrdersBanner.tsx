@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, BackendSession, getSession, setSession, wsUrl } from '../lib/backend';
+import { playKotAlert, playOrderAlert, sendPushNotification } from '../lib/alerts';
 import { buildKot } from '../lib/escpos';
 import { isPrinterReady, printBytes } from '../lib/printer';
 import type { Order, RestaurantSettings } from '../types';
@@ -54,7 +55,56 @@ export function IncomingOrdersBanner({
     let stop = false;
     let ping = 0;
     let retryTimer = 0;
+    let pollTimer = 0;
     let failures = 0;
+
+    let knownIds = new Set<string>();
+    let initialized = false;
+
+    // Fetch any existing PENDING_ACCEPT online orders (so Cashier ALWAYS sees them even after refresh!)
+    const fetchPending = async () => {
+      try {
+        const rows = await api('/orders?status=PENDING_ACCEPT');
+        if (stop || !Array.isArray(rows)) return;
+        const mapped: Incoming[] = rows.map((o: any) => ({
+          id: o.id,
+          customer_name: o.customer_name || 'Online Guest',
+          customer_phone: o.customer_phone || '',
+          total: Number(o.total) || 0,
+          source: o.source || 'WEB',
+          table: null,
+          payment_method: Array.isArray(o.payments) && o.payments.length > 0 ? 'UPI' : 'COD',
+          items: (o.items || []).map((i: any) => ({ name: i.name, qty: i.qty })),
+        }));
+        const newlyArrived = initialized ? mapped.filter((m) => !knownIds.has(m.id)) : [];
+        if (newlyArrived.length > 0) {
+          playOrderAlert();
+          const first = newlyArrived[0];
+          sendPushNotification(
+            `New ${first.payment_method || 'Online'} Order · ₹${first.total}`,
+            `${first.customer_name} · ${first.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}`,
+            `order-${first.id}`
+          );
+        }
+        knownIds = new Set(mapped.map((m) => m.id));
+        initialized = true;
+        setList((prev) => {
+          const byId = new Map(prev.map((x) => [x.id, x]));
+          for (const m of mapped) {
+            const existing = byId.get(m.id);
+            byId.set(m.id, existing ? { ...m, ...existing } : m);
+          }
+          // Keep only IDs still pending on server
+          const validIds = new Set(mapped.map((m) => m.id));
+          return Array.from(byId.values()).filter((x) => validIds.has(x.id));
+        });
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    fetchPending();
+    pollTimer = window.setInterval(fetchPending, 12_000);
     const connect = () => {
       if (stop) return;
       const freshToken = getSession()?.token || session.token;
@@ -64,15 +114,22 @@ export function IncomingOrdersBanner({
       ws.onmessage = (m) => {
         const { event, data } = JSON.parse(m.data);
         if (event === 'order.new') {
+          knownIds.add(data.id);
           setList((l) => (l.some((x) => x.id === data.id) ? l : [...l, data]));
-          chime();
+          playOrderAlert();
+          sendPushNotification(
+            `New ${data.payment_method || 'Online'} Order · ₹${data.total}`,
+            `${data.customer_name}${data.table ? ` · Table ${data.table}` : ''} · ${(data.items || []).map((i: any) => `${i.qty}× ${i.name}`).join(', ')}`,
+            `order-${data.id}`
+          );
         }
         if (event === 'order.accepted' || (event === 'order.updated' && data.status !== 'PENDING_ACCEPT')) {
           setList((l) => l.filter((x) => x.id !== data.id));
         }
         if (event === 'kds.ready') {
-          chime();
+          playKotAlert();
           const label = data.table_label ? `Table ${data.table_label}` : data.bill_no || `KOT #${data.kot_no}`;
+          sendPushNotification('Kitchen Ready!', `${label} is ready for pickup`, `kds-${data.kot_no || label}`);
           cbRef.current.onShowToast(`Kitchen Ready: ${label} is ready for pickup!`, 'success');
         }
         if (event === 'menu.stock_changed') {
@@ -106,6 +163,7 @@ export function IncomingOrdersBanner({
     return () => {
       stop = true;
       window.clearInterval(ping);
+      window.clearInterval(pollTimer);
       window.clearTimeout(retryTimer);
       ws?.close();
     };

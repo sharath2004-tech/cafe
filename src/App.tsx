@@ -114,6 +114,7 @@ function parseHashRoute(): Route {
     return {
       kind: 'storefront_menu',
       cafeSlug: slug,
+      tableLabel: params.get('table'),
       addSlug: params.get('add'),
       openCart: params.get('cart') === 'open',
     };
@@ -125,6 +126,7 @@ function parseHashRoute(): Route {
     return {
       kind: 'storefront_menu',
       cafeSlug: params.get('cafe') || 'cafe-wheat',
+      tableLabel: params.get('table'),
       addSlug: params.get('add'),
       openCart: params.get('cart') === 'open',
     };
@@ -691,12 +693,13 @@ export function App() {
 
   if (
     route.kind === 'storefront_menu' &&
-    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug) || (route.cafeSlug && route.cafeSlug !== 'cafe-wheat'))
+    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug) || Boolean(route.tableLabel) || (route.cafeSlug && route.cafeSlug !== 'cafe-wheat'))
   ) {
     return (
       <>
         <StorefrontMenuPage
           cafeSlug={route.cafeSlug || 'cafe-wheat'}
+          tableLabel={route.tableLabel || null}
           menuItems={menuItems}
           session={cloudSession}
           initialAddSlug={route.addSlug}

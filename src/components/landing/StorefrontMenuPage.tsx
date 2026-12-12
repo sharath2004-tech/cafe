@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Banknote, Check, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, Search, ShoppingBag, Smartphone, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Banknote, Briefcase, Check, Clock, Home, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, RotateCcw, Search, ShoppingBag, Smartphone, Trash2, User as UserIcon, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { API_BASE, type BackendSession } from '../../lib/backend';
 import { getSavedCustomerLocation, requestCustomerLocation, saveCustomerLocation } from '../../lib/location';
+import {
+  addSavedAddress,
+  CustomerOrderRecord,
+  CustomerProfileData,
+  getDefaultAddress,
+  loadCustomerProfile,
+  recordCustomerOrder,
+  removeSavedAddress,
+  saveCustomerProfile,
+  setDefaultAddressId,
+} from '../../lib/customerProfile';
 import { CafeLoader3D } from '../CafeLoader3D';
 import type { MenuItem } from '../../types';
 import {
@@ -18,6 +29,7 @@ import {
 
 interface StorefrontMenuPageProps {
   cafeSlug?: string;
+  tableLabel?: string | null;
   menuItems: MenuItem[];
   session: BackendSession | null;
   initialAddSlug?: string | null;
@@ -58,6 +70,7 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
 
 export function StorefrontMenuPage({
   cafeSlug = 'cafe-wheat',
+  tableLabel = null,
   menuItems,
   session,
   initialAddSlug,
@@ -65,6 +78,8 @@ export function StorefrontMenuPage({
   onLogout,
 }: StorefrontMenuPageProps) {
   const activeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
+  const isDineInTable = Boolean(tableLabel && tableLabel.trim());
+  const cleanTableLabel = (tableLabel || '').trim();
   const isDefaultCafe = activeSlug === 'cafe-wheat';
   const [remoteOutlet, setRemoteOutlet] = useState<RemotePublicOutlet | null>(null);
   const [remoteItems, setRemoteItems] = useState<Array<StorefrontCatalogItem & { backendId?: string }>>([]);
@@ -79,18 +94,70 @@ export function StorefrontMenuPage({
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
 
-  // Mandatory delivery location & geofence check (pre-populated from login prompt!)
+  // Customer Profile, Default Location & Order History (Swiggy/Zomato style)
+  const [profile, setProfile] = useState<CustomerProfileData>(() => loadCustomerProfile());
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountTab, setAccountTab] = useState<'orders' | 'addresses' | 'profile'>('orders');
+  const [newAddrLabel, setNewAddrLabel] = useState<'Home' | 'Work' | 'Other'>('Home');
+  const [newAddrText, setNewAddrText] = useState('');
+  const [remoteOrders, setRemoteOrders] = useState<CustomerOrderRecord[]>([]);
+
+  const defaultAddr = useMemo(() => getDefaultAddress(profile), [profile]);
+
+  // Mandatory delivery location & geofence check (pre-populated from default address or login GPS!)
   const [customerCoords, setCustomerCoords] = useState<{ lat: number; lng: number } | null>(() => {
+    const def = getDefaultAddress(loadCustomerProfile());
+    if (def) return { lat: def.lat, lng: def.lng };
     const saved = getSavedCustomerLocation();
     return saved ? { lat: saved.lat, lng: saved.lng } : null;
   });
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState(() => getDefaultAddress(loadCustomerProfile())?.address || '');
+  const [customerPhone, setCustomerPhone] = useState(() => loadCustomerProfile().defaultPhone || '');
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'COD'>('UPI');
   const [upiRef, setUpiRef] = useState('');
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
+
+  // Sync live backend order statuses for customer's phone when account drawer opens
+  useEffect(() => {
+    const ph = (profile.defaultPhone || customerPhone).replace(/[^\d+]/g, '');
+    if (!accountOpen || ph.length < 10) return;
+    fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders/by-phone?phone=${encodeURIComponent(ph)}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        const mapped: CustomerOrderRecord[] = rows.map((o: any) => ({
+          id: o.id,
+          cafeSlug: activeSlug,
+          cafeName: o.cafe_name || cafeDisplayName,
+          createdAt: o.created_at || new Date().toISOString(),
+          status: o.status || 'PENDING_ACCEPT',
+          paymentMethod: 'COD',
+          total: Math.round(Number(o.total) || 0),
+          items: (o.items || []).map((i: any) => ({
+            slug: slugifyItemName(i.name),
+            name: i.name,
+            price: Math.round(Number(i.price) || 0),
+            qty: Number(i.qty) || 1,
+          })),
+        }));
+        setRemoteOrders(mapped);
+      })
+      .catch(() => undefined);
+  }, [accountOpen, activeSlug, profile.defaultPhone, customerPhone]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mergedOrderHistory = useMemo(() => {
+    const byId = new Map<string, CustomerOrderRecord>();
+    for (const o of profile.orders) byId.set(o.id, o);
+    for (const r of remoteOrders) {
+      const existing = byId.get(r.id);
+      byId.set(r.id, existing ? { ...existing, status: r.status } : r);
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }, [profile.orders, remoteOrders]);
 
   // Auto-request GPS once on storefront load if customer is logged in and location not saved yet
   useEffect(() => {
@@ -235,10 +302,10 @@ export function StorefrontMenuPage({
     allow_cod: true,
   };
   const ownerUpiId = (remoteOutlet?.upi_id || '').trim();
-  const rawDeliveryCharge = Math.max(0, Number(deliveryCfg.delivery_charge) || 0);
+  const rawDeliveryCharge = isDineInTable ? 0 : Math.max(0, Number(deliveryCfg.delivery_charge) || 0);
   const freeAbove = Math.max(0, Number(deliveryCfg.free_delivery_above) || 0);
-  const deliveryFee = freeAbove > 0 && subtotal >= freeAbove ? 0 : rawDeliveryCharge;
-  const extraFee = Math.max(0, Number(deliveryCfg.extra_charge) || 0);
+  const deliveryFee = isDineInTable ? 0 : freeAbove > 0 && subtotal >= freeAbove ? 0 : rawDeliveryCharge;
+  const extraFee = isDineInTable ? 0 : Math.max(0, Number(deliveryCfg.extra_charge) || 0);
   const extraFeeLabel = deliveryCfg.extra_charge_label || 'Packaging & Handling';
   const allowCod = deliveryCfg.allow_cod !== false;
   const grandTotal = subtotal + gst + deliveryFee + extraFee;
@@ -277,8 +344,8 @@ export function StorefrontMenuPage({
     return haversineKm(deliveryCfg.lat, deliveryCfg.lng, customerCoords.lat, customerCoords.lng);
   }, [customerCoords, deliveryCfg.lat, deliveryCfg.lng]);
 
-  const isOutOfRange = distanceKm !== null && distanceKm > deliveryCfg.radius_km;
-  const locationMissing = deliveryCfg.require_location && !customerCoords;
+  const isOutOfRange = !isDineInTable && distanceKm !== null && distanceKm > deliveryCfg.radius_km;
+  const locationMissing = !isDineInTable && deliveryCfg.require_location && !customerCoords;
   const phoneDigits = customerPhone.replace(/[^\d+]/g, '');
   const phoneValid = /^\+?\d{10,13}$/.test(phoneDigits);
   const canPlaceOrder = !locationMissing && !isOutOfRange && phoneValid && !submittingOrder;
@@ -318,21 +385,23 @@ export function StorefrontMenuPage({
         })
         .filter(Boolean);
 
+      let createdOrderId = `ord-${Date.now()}`;
       if (backendLines.length > 0) {
         const res = await fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            customer_name: session?.name || 'Guest Customer',
+            customer_name: session?.name || (isDineInTable ? `Table ${cleanTableLabel} Guest` : 'Guest Customer'),
             customer_phone: phoneDigits,
+            table_label: isDineInTable ? cleanTableLabel : null,
             source: 'WEB',
             lines: backendLines,
             pay_online: false,
             payment_method: paymentMethod,
             upi_ref: upiRef.trim(),
-            customer_lat: customerCoords?.lat ?? null,
-            customer_lng: customerCoords?.lng ?? null,
-            delivery_address: deliveryAddress.trim(),
+            customer_lat: isDineInTable ? null : (customerCoords?.lat ?? null),
+            customer_lng: isDineInTable ? null : (customerCoords?.lng ?? null),
+            delivery_address: isDineInTable ? `Dine-In · ${cleanTableLabel}` : deliveryAddress.trim(),
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -340,7 +409,21 @@ export function StorefrontMenuPage({
           setCheckoutError(typeof data?.detail === 'string' ? data.detail : 'Unable to place order right now.');
           return;
         }
+        if (data?.order_id) createdOrderId = String(data.order_id);
       }
+      const nextProfile = recordCustomerOrder(profile, {
+        id: createdOrderId,
+        cafeSlug: activeSlug,
+        cafeName: cafeDisplayName,
+        createdAt: new Date().toISOString(),
+        status: paymentMethod === 'COD' ? 'PENDING_ACCEPT' : 'CONFIRMED',
+        paymentMethod,
+        total: grandTotal,
+        address: deliveryAddress.trim(),
+        phone: phoneDigits,
+        items: cart.map((c) => ({ slug: c.slug, name: c.name, price: c.price, qty: c.qty, image: c.image })),
+      });
+      setProfile(nextProfile);
       setOrderPlacedMethod(paymentMethod);
       clearCart();
       setOrderPlaced(true);
@@ -365,8 +448,13 @@ export function StorefrontMenuPage({
               <ArrowLeft className="w-4 h-4" />
             </a>
             <div>
-              <h1 className="font-serif font-bold text-[18px] text-[#6E1414] leading-tight capitalize">
-                {cafeDisplayName} · Full Menu
+              <h1 className="font-serif font-bold text-[18px] text-[#6E1414] leading-tight capitalize flex items-center gap-2 flex-wrap">
+                <span>{cafeDisplayName} · Full Menu</span>
+                {isDineInTable && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#6E1414] text-white text-[11px] font-sans font-bold uppercase tracking-wider">
+                    Dine-In · {cleanTableLabel}
+                  </span>
+                )}
               </h1>
               <p className="text-[12px] text-[#6B584C]">
                 {session
@@ -377,6 +465,31 @@ export function StorefrontMenuPage({
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Swiggy/Zomato-style Default Location Pill */}
+            <button
+              type="button"
+              onClick={() => { setAccountTab('addresses'); setAccountOpen(true); }}
+              className="hidden md:inline-flex h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[12px] font-semibold text-[#2B1B12] hover:border-[#6E1414] items-center gap-1.5 cursor-pointer max-w-[200px]"
+              title="Manage delivery location & saved addresses"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#6E1414] shrink-0" />
+              <span className="truncate">
+                {defaultAddr
+                  ? `${defaultAddr.label}${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km` : ''}`
+                  : customerCoords
+                  ? `GPS${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km` : ' Active'}`
+                  : 'Set Location'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAccountTab('orders'); setAccountOpen(true); }}
+              className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] font-semibold text-[#2B1B12] hover:border-[#6E1414] inline-flex items-center gap-1.5 cursor-pointer"
+              title="My Profile, Saved Addresses & Order History"
+            >
+              <UserIcon className="w-4 h-4 text-[#6E1414]" />
+              <span className="hidden sm:inline">Orders &amp; Profile</span>
+            </button>
             <button
               type="button"
               onClick={() => setCartOpen(true)}
@@ -873,6 +986,299 @@ export function StorefrontMenuPage({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Swiggy/Zomato-Style Customer Account Drawer: Order History | Saved Addresses | Profile */}
+      {accountOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex justify-end"
+          onClick={() => setAccountOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#FAF6EC] border-b border-[#E3D5BE] flex items-center justify-between">
+              <div>
+                <h2 className="font-serif text-[20px] font-bold text-[#2B1B12]">
+                  {session?.name || 'My Account'}
+                </h2>
+                <p className="text-[12px] text-[#6B584C]">
+                  {session?.email || profile.defaultPhone || 'Order history, saved locations & profile'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccountOpen(false)}
+                aria-label="Close account drawer"
+                className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#E3D5BE]/50 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 3 Tabs */}
+            <div className="grid grid-cols-3 p-2 bg-[#FAF6EC] border-b border-[#E3D5BE] gap-1">
+              <button
+                type="button"
+                onClick={() => setAccountTab('orders')}
+                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${
+                  accountTab === 'orders' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
+                }`}
+              >
+                Orders ({mergedOrderHistory.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountTab('addresses')}
+                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${
+                  accountTab === 'addresses' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
+                }`}
+              >
+                Addresses ({profile.addresses.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountTab('profile')}
+                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${
+                  accountTab === 'profile' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
+                }`}
+              >
+                Profile
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {accountTab === 'orders' && (
+                mergedOrderHistory.length === 0 ? (
+                  <div className="py-14 text-center text-[#6B584C] space-y-2">
+                    <Clock className="w-10 h-10 mx-auto opacity-30" />
+                    <p className="text-[15px] font-semibold">No orders yet</p>
+                    <p className="text-[13px]">Your past orders and live order statuses will appear here.</p>
+                  </div>
+                ) : (
+                  mergedOrderHistory.map((ord) => (
+                    <div key={ord.id} className="p-4 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-serif font-bold text-[15px] text-[#2B1B12]">{ord.cafeName}</div>
+                          <div className="text-[11px] text-[#6B584C]">
+                            {new Date(ord.createdAt).toLocaleString()} · {ord.paymentMethod}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white border border-[#E3D5BE] text-[#6E1414]">
+                          {ord.status === 'PENDING_ACCEPT'
+                            ? 'Awaiting Call'
+                            : ord.status === 'RUNNING'
+                            ? 'Preparing'
+                            : ord.status === 'BILLED'
+                            ? 'Completed'
+                            : ord.status}
+                        </span>
+                      </div>
+                      <div className="text-[12px] text-[#2B1B12]">
+                        {ord.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-[#E3D5BE]">
+                        <span className="font-serif font-bold text-[16px] text-[#6E1414] tabular-nums">
+                          ₹{ord.total}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextCart: StorefrontCartEntry[] = ord.items.map((i) => ({
+                              slug: i.slug,
+                              name: i.name,
+                              price: i.price,
+                              qty: i.qty,
+                              image: i.image,
+                            }));
+                            saveStorefrontCart(nextCart);
+                            setCart(nextCart);
+                            setAccountOpen(false);
+                            setCartOpen(true);
+                          }}
+                          className="h-8 px-3 rounded-lg bg-[#6E1414] text-white text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Reorder
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )
+              )}
+
+              {accountTab === 'addresses' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12]">
+                        Save Current GPS Address
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleDetectCustomerLocation}
+                        disabled={locating}
+                        className="h-8 px-2.5 rounded-lg bg-white border border-[#E3D5BE] text-[12px] font-bold text-[#6E1414] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <LocateFixed className="w-3.5 h-3.5" />
+                        {locating ? 'Detecting…' : 'Detect GPS'}
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      {(['Home', 'Work', 'Other'] as const).map((lbl) => (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() => setNewAddrLabel(lbl)}
+                          className={`flex-1 h-9 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                            newAddrLabel === lbl
+                              ? 'bg-[#6E1414] text-white border-[#6E1414]'
+                              : 'bg-white text-[#2B1B12] border-[#E3D5BE]'
+                          }`}
+                        >
+                          {lbl === 'Home' ? <Home className="w-3.5 h-3.5" /> : lbl === 'Work' ? <Briefcase className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={newAddrText}
+                      onChange={(e) => setNewAddrText(e.target.value)}
+                      placeholder="Flat / House No., Street, Landmark"
+                      className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={!customerCoords || !newAddrText.trim()}
+                      onClick={() => {
+                        if (!customerCoords || !newAddrText.trim()) return;
+                        const updated = addSavedAddress(profile, {
+                          label: newAddrLabel,
+                          address: newAddrText.trim(),
+                          lat: customerCoords.lat,
+                          lng: customerCoords.lng,
+                          isDefault: true,
+                        });
+                        setProfile(updated);
+                        setDeliveryAddress(newAddrText.trim());
+                        setNewAddrText('');
+                      }}
+                      className="w-full h-10 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
+                    >
+                      Save as Default Location
+                    </button>
+                  </div>
+
+                  {profile.addresses.length === 0 ? (
+                    <p className="text-[13px] text-[#6B584C] text-center py-4">
+                      No saved addresses yet. Detect GPS above and save Home or Work for 1-tap checkout!
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {profile.addresses.map((a) => (
+                        <div
+                          key={a.id}
+                          className={`p-3.5 rounded-xl border space-y-1.5 ${
+                            a.isDefault ? 'bg-[#FDF4E7] border-[#6E1414]' : 'bg-white border-[#E3D5BE]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[13px] text-[#2B1B12] inline-flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-[#6E1414]" />
+                              {a.label}
+                              {a.isDefault && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#6E1414] text-white text-[10px]">
+                                  Default
+                                </span>
+                              )}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {!a.isDefault && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = setDefaultAddressId(profile, a.id);
+                                    setProfile(updated);
+                                    setCustomerCoords({ lat: a.lat, lng: a.lng });
+                                    setDeliveryAddress(a.address);
+                                    saveCustomerLocation(a.lat, a.lng);
+                                  }}
+                                  className="text-[11px] font-bold text-[#6E1414] hover:underline cursor-pointer"
+                                >
+                                  Set Default
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setProfile(removeSavedAddress(profile, a.id))}
+                                className="text-[#6B584C] hover:text-red-600 cursor-pointer"
+                                aria-label="Delete address"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[12px] text-[#6B584C]">{a.address}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {accountTab === 'profile' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] space-y-3">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">Name</div>
+                      <div className="text-[15px] font-semibold text-[#2B1B12]">{session?.name || 'Guest Customer'}</div>
+                    </div>
+                    {session?.email && (
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">Email</div>
+                        <div className="text-[14px] text-[#2B1B12]">{session.email}</div>
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                        Default Mobile Number (Auto-fills checkout)
+                      </label>
+                      <input
+                        type="tel"
+                        value={customerPhone}
+                        onChange={(e) => {
+                          setCustomerPhone(e.target.value);
+                          setProfile(saveCustomerProfile({ ...profile, defaultPhone: e.target.value }));
+                        }}
+                        placeholder="+91 98765 43210"
+                        className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[14px]"
+                      />
+                    </div>
+                  </div>
+                  {session ? (
+                    <button
+                      type="button"
+                      onClick={() => { setAccountOpen(false); onLogout(); }}
+                      className="w-full h-11 rounded-xl border border-[#E3D5BE] text-[#AD3030] font-bold text-[14px] hover:bg-[#FDECEC] cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  ) : (
+                    <a
+                      href={`#/login?redirect=${encodeURIComponent(isDefaultCafe ? '/menu' : `/c/${activeSlug}`)}&cafe=${encodeURIComponent(activeSlug)}`}
+                      className="w-full h-11 rounded-xl bg-[#6E1414] text-white font-bold text-[14px] inline-flex items-center justify-center"
+                    >
+                      Sign In with Email OTP / Google
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -1,6 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Ban, ChefHat, ListOrdered, Moon, Sun, Undo2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Ban, Bell, BellOff, ChefHat, ListOrdered, Moon, Sun, Undo2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  isSoundAlertsEnabled,
+  playKotAlert,
+  requestPushNotificationPermission,
+  sendPushNotification,
+  setSoundAlertsEnabled,
+} from '../../lib/alerts';
 import {
   MenuItem,
   ModifierGroup,
@@ -45,6 +52,8 @@ export function KitchenView({
   const [recallOpen, setRecallOpen] = useState(false);
   const [stockModalOpen, setStockModalOpen] = useState(false);
   const [darkKds, setDarkKds] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => isSoundAlertsEnabled());
+  const seenTicketIdsRef = useRef<Set<string> | null>(null);
 
   const modGroupMap = useMemo(
     () => new Map(modifierGroups.map((g) => [g.id, { minRequired: g.minRequired }])),
@@ -55,6 +64,27 @@ export function KitchenView({
     () => buildTickets(orders, menuItems),
     [orders, menuItems]
   );
+
+  // Play kitchen bell & browser push notification whenever a new KOT ticket arrives
+  useEffect(() => {
+    const currentIds = new Set(activeTickets.map((t) => t.id));
+    if (seenTicketIdsRef.current === null) {
+      seenTicketIdsRef.current = currentIds;
+      return;
+    }
+    const brandNew = activeTickets.filter((t) => !seenTicketIdsRef.current!.has(t.id));
+    seenTicketIdsRef.current = currentIds;
+    if (brandNew.length > 0 && soundOn) {
+      playKotAlert();
+      const t = brandNew[0];
+      const dest = t.tableNumber ? `Table T${t.tableNumber}` : t.orderNumber;
+      sendPushNotification(
+        `New KOT · ${dest}`,
+        t.lines.map((l) => `${l.quantity}× ${l.itemName}`).join(', '),
+        `kot-${t.id}`
+      );
+    }
+  }, [activeTickets, soundOn]);
 
   const countsByStation = useMemo(() => {
     const map: Record<Station, number> = { grill: 0, fry: 0, cold: 0, bar: 0, pastry: 0 };
@@ -147,6 +177,30 @@ export function KitchenView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={async () => {
+              const next = !soundOn;
+              setSoundOn(next);
+              setSoundAlertsEnabled(next);
+              if (next) {
+                await requestPushNotificationPermission();
+                playKotAlert(true);
+              }
+            }}
+            className={`h-11 px-3 rounded-lg border text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+              soundOn
+                ? 'bg-[#EAF5EE] border-[#256044]/35 text-[#256044]'
+                : darkKds
+                ? 'bg-[#1E1C1A] border-[#38332E] text-[#B8ADA1]'
+                : 'bg-white border-[#E3D5BE] text-[#6B584C]'
+            }`}
+            title={soundOn ? 'KOT bell & notifications ON' : 'KOT bell muted'}
+          >
+            {soundOn ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+            <span>{soundOn ? 'Bell On' : 'Muted'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setDarkKds((d) => !d)}

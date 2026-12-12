@@ -221,6 +221,36 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
     return resp
 
 
+@router.get("/{slug}/orders/by-phone")
+def customer_orders_by_phone(slug: str, phone: str, db: Session = Depends(get_db)):
+    """Fetch recent online orders for a customer phone number at this cafe."""
+    from sqlalchemy.orm import selectinload
+
+    outlet = _outlet(db, slug)
+    cleaned = "".join(ch for ch in phone if ch.isdigit() or ch == "+")
+    if len(cleaned) < 10:
+        return []
+    tail = cleaned[-10:]
+    rows = db.scalars(
+        select(Order)
+        .options(selectinload(Order.items))
+        .where(Order.outlet_id == outlet.id, Order.customer_phone.like(f"%{tail}"))
+        .order_by(Order.created_at.desc())
+        .limit(30)
+    ).all()
+    return [
+        {
+            "id": str(o.id),
+            "cafe_name": outlet.name,
+            "status": o.status.value if hasattr(o.status, "value") else str(o.status),
+            "total": float(o.total),
+            "created_at": o.created_at.isoformat() if o.created_at else None,
+            "items": [{"name": i.name, "qty": i.qty, "price": float(i.unit_price)} for i in o.items],
+        }
+        for o in rows
+    ]
+
+
 @router.post("/razorpay/webhook")
 async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     """Configure in Razorpay dashboard: events payment.captured. Marks order as prepaid via UPI."""
