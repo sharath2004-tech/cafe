@@ -12,6 +12,8 @@ import {
   CheckCircle,
   AlertCircle,
   CalendarClock,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { formatCents, formatTime } from '../storage';
 import { dateKey, formatHHMM, parseHHMM } from '../lib/time';
@@ -57,6 +59,14 @@ export function TablesView({
 
   const [transferringTable, setTransferringTable] = useState<RestaurantTable | null>(null);
   const [targetTableNumber, setTargetTableNumber] = useState<number | null>(null);
+
+  // Add Table modal state
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [newTableNumber, setNewTableNumber] = useState(1);
+  const [newTableCapacity, setNewTableCapacity] = useState(4);
+  const [newTableArea, setNewTableArea] = useState<'Dining room' | 'Patio'>('Dining room');
+  const [newTableShape, setNewTableShape] = useState<'square' | 'round' | 'booth'>('square');
+  const [addTableError, setAddTableError] = useState('');
 
   // Match each table with its active order if seated
   const tableOrderMap = useMemo(() => {
@@ -115,6 +125,99 @@ export function TablesView({
     };
     onUpdateTable(updated);
     onShowToast(`Table ${table.number} marked clean & available`, 'success');
+  };
+
+  // Action: Release / Reset Seated Table (e.g. guests changed mind or wrong table seated)
+  const handleReleaseTable = (table: RestaurantTable) => {
+    const activeOrder = tableOrderMap.get(table.number);
+    const hasSentItems = Boolean(activeOrder?.lines.some((l) => l.sent && !l.voided));
+    if (
+      hasSentItems &&
+      !confirm(
+        `Table T${table.number} already has items sent to the kitchen. Release this table and cancel the order?`
+      )
+    ) {
+      return;
+    }
+    if (activeOrder) {
+      onUpdateOrder({
+        ...activeOrder,
+        serviceStatus: 'canceled',
+        tableNumber: null,
+        timeline: [
+          ...activeOrder.timeline,
+          {
+            timestamp: new Date().toISOString(),
+            operatorName: activeOperator.name,
+            description: `Table T${table.number} released and order canceled`,
+          },
+        ],
+      });
+    }
+    onUpdateTable({
+      ...table,
+      status: 'available',
+      currentOrderId: null,
+      currentGuestCount: null,
+      seatedAt: null,
+    });
+    onShowToast(`Table T${table.number} reset and available`, 'success');
+  };
+
+  // Action: Open Add Table Modal
+  const handleOpenAddModal = () => {
+    const maxNum = tables.reduce((m, t) => Math.max(m, Number(t.number) || 0), 0);
+    setNewTableNumber(maxNum + 1);
+    setNewTableCapacity(4);
+    setNewTableArea(areaFilter === 'Patio' ? 'Patio' : 'Dining room');
+    setNewTableShape('square');
+    setAddTableError('');
+    setAddModalOpen(true);
+  };
+
+  const handleConfirmAddTable = () => {
+    const num = Math.round(Number(newTableNumber));
+    const cap = Math.round(Number(newTableCapacity));
+    if (!Number.isFinite(num) || num < 1 || num > 999) {
+      setAddTableError('Enter a valid table number between 1 and 999.');
+      return;
+    }
+    if (tables.some((t) => t.number === num)) {
+      setAddTableError(`Table T${num} already exists. Please choose another number.`);
+      return;
+    }
+    if (!Number.isFinite(cap) || cap < 1 || cap > 20) {
+      setAddTableError('Seat capacity must be between 1 and 20.');
+      return;
+    }
+    const created: RestaurantTable = {
+      id: `tbl-${Date.now()}-${num}`,
+      number: num,
+      capacity: cap,
+      area: newTableArea,
+      shape: newTableShape,
+      status: 'available',
+      currentOrderId: null,
+      currentGuestCount: null,
+      seatedAt: null,
+    };
+    const next = [...tables, created].sort((a, b) => a.number - b.number);
+    onUpdateTablesBatch(next);
+    setAddModalOpen(false);
+    onShowToast(`Table T${num} (${cap}-top) added to ${newTableArea}`, 'success');
+  };
+
+  // Action: Remove Table (only available tables)
+  const handleRemoveTable = (table: RestaurantTable) => {
+    if (table.status !== 'available') {
+      onShowToast(`Release Table T${table.number} before removing it.`, 'warning');
+      return;
+    }
+    if (!confirm(`Remove Table T${table.number} (${table.capacity}-top · ${table.area})?`)) {
+      return;
+    }
+    onUpdateTablesBatch(tables.filter((t) => t.id !== table.id));
+    onShowToast(`Table T${table.number} removed`, 'success');
   };
 
   // Action: Transfer Table
@@ -250,6 +353,16 @@ export function TablesView({
               <List className="w-4 h-4" />
             </button>
           </div>
+
+          {/* Add Table button */}
+          <button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="h-[36px] px-3.5 rounded-md bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add Table</span>
+          </button>
         </div>
       </div>
 
@@ -438,13 +551,24 @@ export function TablesView({
                           {/* Direct Actions on Card */}
                           <div className="pt-4 border-t border-[#E3D5BE] flex items-center gap-2 mt-4">
                             {isAvailable && (
-                              <button
-                                onClick={() => setSeatingTable(table)}
-                                className="h-[44px] w-full rounded-md bg-[#2B1B12] text-white text-[13px] font-semibold hover:bg-black transition-colors flex items-center justify-center gap-1.5"
-                              >
-                                <PlusCircle className="w-4 h-4" />
-                                Seat guests
-                              </button>
+                              <div className="flex items-center gap-1.5 w-full">
+                                <button
+                                  onClick={() => setSeatingTable(table)}
+                                  className="h-[44px] flex-1 rounded-md bg-[#2B1B12] text-white text-[13px] font-semibold hover:bg-black transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <PlusCircle className="w-4 h-4" />
+                                  Seat guests
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveTable(table)}
+                                  className="h-[44px] px-2.5 rounded-md border border-[#E3D5BE] bg-white text-[#AD3030] hover:bg-[#FDECEC] transition-colors flex items-center justify-center cursor-pointer"
+                                  title={`Remove Table T${table.number}`}
+                                  aria-label={`Remove Table T${table.number}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
                             )}
 
                             {isSeated && (
@@ -480,6 +604,13 @@ export function TablesView({
                                   title="Transfer order to another table"
                                 >
                                   <ArrowRightLeft className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleReleaseTable(table)}
+                                  className="h-[38px] px-2.5 rounded-md border border-[#E3D5BE] bg-white text-[12px] font-medium text-[#AD3030] hover:bg-[#FDECEC]"
+                                  title="Release / reset table to available"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             )}
@@ -588,7 +719,7 @@ export function TablesView({
       <SeatPartyDialog
         open={Boolean(seatingTable)}
         guestName="Walk-in"
-        initialPartySize={seatingTable ? Math.min(2, seatingTable.capacity) : 2}
+        initialPartySize={seatingTable ? Math.min(2, Number(seatingTable.capacity) || 4) : 2}
         allowPartyEdit
         preferredTableId={seatingTable?.id || null}
         tables={tables}
@@ -659,6 +790,116 @@ export function TablesView({
                 className="h-[40px] px-5 rounded bg-[#6E1414] disabled:opacity-50 text-white text-[14px] font-semibold hover:bg-[#550E0E]"
               >
                 Confirm transfer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Table Modal */}
+      {addModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div
+            className="bg-white rounded-lg border border-[#E3D5BE] w-full max-w-sm p-6 flex flex-col gap-4"
+            style={{ boxShadow: '0 8px 24px rgba(35,30,20,0.14)' }}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#E3D5BE]">
+              <h3 className="font-semibold text-[17px] text-[#2B1B12]">Add New Table</h3>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="text-[#6B584C] hover:text-[#2B1B12] cursor-pointer"
+                aria-label="Close add table modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-[12px] font-semibold uppercase tracking-wider text-[#6B584C]">
+                  Table Number
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={newTableNumber}
+                  onChange={(e) => {
+                    setNewTableNumber(Number(e.target.value));
+                    setAddTableError('');
+                  }}
+                  className="h-[42px] px-3 rounded border border-[#E3D5BE] text-[14px]"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[12px] font-semibold uppercase tracking-wider text-[#6B584C]">
+                  Seats (Capacity)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={newTableCapacity}
+                  onChange={(e) => {
+                    setNewTableCapacity(Number(e.target.value));
+                    setAddTableError('');
+                  }}
+                  className="h-[42px] px-3 rounded border border-[#E3D5BE] text-[14px]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-[12px] font-semibold uppercase tracking-wider text-[#6B584C]">
+                  Area
+                </label>
+                <select
+                  value={newTableArea}
+                  onChange={(e) => setNewTableArea(e.target.value as 'Dining room' | 'Patio')}
+                  className="h-[42px] px-3 rounded border border-[#E3D5BE] text-[14px] bg-white"
+                >
+                  <option value="Dining room">Dining room</option>
+                  <option value="Patio">Patio</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-[12px] font-semibold uppercase tracking-wider text-[#6B584C]">
+                  Shape
+                </label>
+                <select
+                  value={newTableShape}
+                  onChange={(e) => setNewTableShape(e.target.value as 'square' | 'round' | 'booth')}
+                  className="h-[42px] px-3 rounded border border-[#E3D5BE] text-[14px] bg-white"
+                >
+                  <option value="square">Square</option>
+                  <option value="round">Round</option>
+                  <option value="booth">Booth</option>
+                </select>
+              </div>
+            </div>
+
+            {addTableError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700 font-medium">
+                {addTableError}
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-[#E3D5BE] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="h-[40px] px-4 rounded border border-[#E3D5BE] text-[14px] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAddTable}
+                className="h-[40px] px-5 rounded bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] cursor-pointer"
+              >
+                Add Table
               </button>
             </div>
           </div>

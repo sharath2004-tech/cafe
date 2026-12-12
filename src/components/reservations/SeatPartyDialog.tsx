@@ -24,31 +24,40 @@ export function SeatPartyDialog({
   onConfirm,
   onClose,
 }: SeatPartyDialogProps) {
-  const [partySize, setPartySize] = useState(initialPartySize);
+  const safeCapacity = (t: RestaurantTable) => {
+    const c = Number((t as any).capacity ?? (t as any).seats);
+    return Number.isFinite(c) && c > 0 ? Math.round(c) : 4;
+  };
+  const safeInitialParty =
+    Number.isFinite(initialPartySize) && initialPartySize >= 1
+      ? Math.min(12, Math.round(initialPartySize))
+      : 2;
+
+  const [partySize, setPartySize] = useState(safeInitialParty);
   const [selectedTableNum, setSelectedTableNum] = useState<number | null>(null);
   const [occupiedNote, setOccupiedNote] = useState('');
 
   useEffect(() => {
     if (!open) return;
-    setPartySize(initialPartySize);
+    setPartySize(safeInitialParty);
     setOccupiedNote('');
 
     const pref = preferredTableId
       ? tables.find((t) => t.id === preferredTableId)
       : null;
 
-    if (pref && pref.status === 'available' && pref.capacity >= initialPartySize) {
+    if (pref && pref.status === 'available' && safeCapacity(pref) >= safeInitialParty) {
       setSelectedTableNum(pref.number);
     } else {
       if (pref && pref.status !== 'available') {
-        setOccupiedNote(`T${pref.number} is occupied. Pick another table.`);
+        setOccupiedNote(`T${pref.number} is currently occupied. Please choose another available table.`);
       }
       const firstAvail = tables.find(
-        (t) => t.status === 'available' && t.capacity >= initialPartySize
+        (t) => t.status === 'available' && safeCapacity(t) >= safeInitialParty
       );
       setSelectedTableNum(firstAvail ? firstAvail.number : null);
     }
-  }, [open, initialPartySize, preferredTableId, tables]);
+  }, [open, safeInitialParty, preferredTableId, tables]);
 
   return (
     <Modal open={open} onClose={onClose} titleId="seat-party-title" maxWidthClass="max-w-[540px]">
@@ -75,7 +84,7 @@ export function SeatPartyDialog({
                 type="button"
                 aria-label="Decrease party size"
                 disabled={partySize <= 1}
-                onClick={() => setPartySize((p) => Math.max(1, p - 1))}
+                onClick={() => setPartySize((p) => Math.max(1, (Number.isFinite(p) ? p : 2) - 1))}
                 className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40"
               >
                 <Minus className="w-4 h-4" />
@@ -85,7 +94,7 @@ export function SeatPartyDialog({
                 type="button"
                 aria-label="Increase party size"
                 disabled={partySize >= 12}
-                onClick={() => setPartySize((p) => Math.min(12, p + 1))}
+                onClick={() => setPartySize((p) => Math.min(12, (Number.isFinite(p) ? p : 2) + 1))}
                 className="w-11 h-11 flex items-center justify-center text-[#2B1B12] hover:bg-[#FAF6EE] disabled:opacity-40"
               >
                 <Plus className="w-4 h-4" />
@@ -105,7 +114,8 @@ export function SeatPartyDialog({
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}
         >
           {tables.map((t) => {
-            const tooSmall = t.capacity < partySize;
+            const cap = safeCapacity(t);
+            const tooSmall = cap < partySize;
             const notAvail = t.status !== 'available';
             const disabled = tooSmall || notAvail;
             const selected = selectedTableNum === t.number && !disabled;
@@ -113,7 +123,7 @@ export function SeatPartyDialog({
             let reason = 'Available';
             if (t.status === 'seated') reason = 'Seated';
             else if (t.status === 'needs_cleaning') reason = 'Needs cleaning';
-            else if (tooSmall) reason = 'Too small';
+            else if (tooSmall) reason = `Max ${cap}`;
 
             return (
               <button
@@ -121,7 +131,9 @@ export function SeatPartyDialog({
                 type="button"
                 disabled={disabled}
                 aria-pressed={selected}
-                onClick={() => setSelectedTableNum(t.number)}
+                onClick={() =>
+                  setSelectedTableNum((prev) => (prev === t.number ? null : t.number))
+                }
                 className={`h-[72px] px-3 py-2 rounded-[10px] border text-left flex flex-col justify-between transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${
                   disabled
                     ? 'bg-[#FAF6EE] border-[#E3D5BE] opacity-55 cursor-not-allowed'
@@ -139,11 +151,11 @@ export function SeatPartyDialog({
                       disabled ? 'text-[#6B584C]' : 'text-[#256044]'
                     }`}
                   >
-                    {reason}
+                    {selected ? 'Selected' : reason}
                   </span>
                 </div>
                 <span className="text-[11px] text-[#6B584C]">
-                  {t.capacity}-top · {t.area}
+                  {cap}-top · {t.area || 'Dining room'}
                 </span>
               </button>
             );
@@ -151,22 +163,35 @@ export function SeatPartyDialog({
         </div>
       </div>
 
-      <div className="p-4 border-t border-[#E3D5BE] flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-12 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={selectedTableNum === null}
-          onClick={() => selectedTableNum !== null && onConfirm(selectedTableNum, partySize)}
-          className="h-12 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
-        >
-          Seat and open check
-        </button>
+      <div className="p-4 border-t border-[#E3D5BE] flex items-center justify-between gap-2">
+        <div>
+          {selectedTableNum !== null && (
+            <button
+              type="button"
+              onClick={() => setSelectedTableNum(null)}
+              className="h-10 px-3 rounded-lg text-[13px] font-semibold text-[#6B584C] hover:text-[#6E1414] hover:bg-[#FAF6EE] cursor-pointer"
+            >
+              Unselect T{selectedTableNum}
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-12 px-4 rounded-lg border border-[#E3D5BE] bg-white text-[14px] font-semibold text-[#2B1B12] hover:bg-[#FAF6EE]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={selectedTableNum === null}
+            onClick={() => selectedTableNum !== null && onConfirm(selectedTableNum, partySize)}
+            className="h-12 px-5 rounded-lg bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
+          >
+            Seat and open check
+          </button>
+        </div>
       </div>
     </Modal>
   );

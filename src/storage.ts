@@ -308,6 +308,29 @@ export function computeStorageBytesUsed(): number {
   return chars * 2;
 }
 
+function normalizeTables(raw: RestaurantTable[]): RestaurantTable[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((t, idx) => {
+    const rawCap = Number((t as any)?.capacity ?? (t as any)?.seats);
+    const capacity = Number.isFinite(rawCap) && rawCap > 0 ? Math.round(rawCap) : 4;
+    const rawNum = Number(t?.number);
+    const number = Number.isFinite(rawNum) && rawNum > 0 ? Math.round(rawNum) : idx + 1;
+    const guestRaw = t?.currentGuestCount;
+    const currentGuestCount =
+      guestRaw !== null && guestRaw !== undefined && Number.isFinite(Number(guestRaw)) && Number(guestRaw) > 0
+        ? Math.round(Number(guestRaw))
+        : null;
+    return {
+      ...t,
+      number,
+      capacity,
+      shape: t?.shape || 'square',
+      area: t?.area || 'Dining room',
+      currentGuestCount,
+    };
+  });
+}
+
 export function useStorage() {
   const initialSeed = useMemo(() => ensureSeeded(), []);
 
@@ -346,7 +369,7 @@ export function useStorage() {
       : normalizeMenuItems(readJson(STORAGE_KEYS.MENU_ITEMS, []))
   );
   const [tables, setTablesState] = useState<RestaurantTable[]>(() =>
-    initialSeed ? initialSeed.tables : readJson(STORAGE_KEYS.TABLES, [])
+    normalizeTables(initialSeed ? initialSeed.tables : readJson(STORAGE_KEYS.TABLES, []))
   );
   const [customers, setCustomersState] = useState<Customer[]>(() =>
     initialSeed ? initialSeed.customers : readJson(STORAGE_KEYS.CUSTOMERS, [])
@@ -407,7 +430,7 @@ export function useStorage() {
           );
           break;
         case STORAGE_KEYS.TABLES:
-          setTablesState((prev) => readJson(STORAGE_KEYS.TABLES, prev));
+          setTablesState((prev) => normalizeTables(readJson(STORAGE_KEYS.TABLES, prev)));
           break;
         case STORAGE_KEYS.CUSTOMERS:
           setCustomersState((prev) => readJson(STORAGE_KEYS.CUSTOMERS, prev));
