@@ -235,9 +235,9 @@ export function OwnerDashboardView({
   const topSellingDishes = useMemo(() => {
     const byName = new Map<string, { name: string; qty: number; revenueCents: number }>();
     for (const ord of allOrders) {
-      for (const line of ord.lines) {
+      for (const line of ord.lines || []) {
         if (line.voided) continue;
-        const key = line.name.trim();
+        const key = String((line as any).itemName ?? (line as any).name ?? '').trim();
         if (!key) continue;
         const cur = byName.get(key) || { name: key, qty: 0, revenueCents: 0 };
         cur.qty += line.quantity || 1;

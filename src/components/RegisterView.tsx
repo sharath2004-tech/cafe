@@ -156,7 +156,7 @@ export function RegisterView({
 
   const getItemSalesCount = (item: MenuItem) =>
     salesCountByItem[item.id] ??
-    salesCountByItem[`name:${item.name.trim().toLowerCase()}`] ??
+    salesCountByItem[`name:${String(item.name || '').trim().toLowerCase()}`] ??
     0;
 
   const filteredItems = useMemo(() => {

@@ -772,14 +772,17 @@ export function App() {
     for (const ord of [...orderHistory, ...orders]) {
       if (seenOrders.has(ord.id) || ord.serviceStatus === 'canceled') continue;
       seenOrders.add(ord.id);
-      for (const line of ord.lines) {
+      for (const line of ord.lines || []) {
         if (line.voided) continue;
         const qty = line.quantity || 1;
         if (line.menuItemId) {
           counts[line.menuItemId] = (counts[line.menuItemId] || 0) + qty;
         }
-        const nameKey = `name:${line.name.trim().toLowerCase()}`;
-        counts[nameKey] = (counts[nameKey] || 0) + qty;
+        const lineLabel = String((line as any).itemName ?? (line as any).name ?? '').trim();
+        if (lineLabel) {
+          const nameKey = `name:${lineLabel.toLowerCase()}`;
+          counts[nameKey] = (counts[nameKey] || 0) + qty;
+        }
       }
     }
     return counts;
