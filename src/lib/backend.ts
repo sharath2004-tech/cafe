@@ -344,11 +344,13 @@ export function pushState(key: string, data: unknown) {
 
 export async function fetchCloudSnapshot() {
   if (!getSession()?.outlet) return null;
-  const [settingsRes, stateRes] = await Promise.all([
+  const [settingsRes, stateRes, menuRes, tablesRes] = await Promise.all([
     api('/settings').catch(() => null),
     api('/state').catch(() => ({})),
+    api('/menu').catch(() => null),
+    api('/tables').catch(() => null),
   ]);
-  return { settingsRes, stateRes: stateRes || {} };
+  return { settingsRes, stateRes: stateRes || {}, menuRes, tablesRes };
 }
 
 export interface BackendCategory {
@@ -368,6 +370,7 @@ export interface BackendMenuItem {
   tax_rate: number | null;
   variants: { name: string; price: number }[];
   addons: { name: string; price: number }[];
+  image_url?: string;
   available: boolean;
 }
 

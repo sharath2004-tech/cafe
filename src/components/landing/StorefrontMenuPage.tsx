@@ -212,26 +212,26 @@ export function StorefrontMenuPage({
     };
   }, [activeSlug, isDefaultCafe]);
 
-  // Merge live backend menu (and Cafe Wheat signature catalog for default cafe)
+  // Always use the live cloud menu from Postgres when available so Web, Android App, and POS stay 100% identical
   const catalog = useMemo<StorefrontCatalogItem[]>(() => {
-    if (!isDefaultCafe) {
+    if (remoteItems.length > 0) {
       return remoteItems;
     }
-    const live: StorefrontCatalogItem[] = (remoteItems.length > 0
-      ? remoteItems
-      : menuItems
-          .filter((m) => !m.archived && m.available)
-          .map((m) => ({
-            slug: slugifyItemName(m.name),
-            name: m.name,
-            category: m.category || 'Specials',
-            price: Math.round(m.priceCents / 100),
-            desc: m.description || 'Freshly prepared to order',
-            image: m.image,
-            isVeg: !/chicken|pepperoni|mutton|fish|egg|salmon|prawn/i.test(m.name),
-          })));
-    const seen = new Set(CAFE_WHEAT_CATALOG.map((i) => i.slug));
-    return [...CAFE_WHEAT_CATALOG, ...live.filter((l) => !seen.has(l.slug))];
+    if (!isDefaultCafe) {
+      return [];
+    }
+    const localLive: StorefrontCatalogItem[] = menuItems
+      .filter((m) => !m.archived && m.available)
+      .map((m) => ({
+        slug: slugifyItemName(m.name),
+        name: m.name,
+        category: m.category || 'Specials',
+        price: Math.round(m.priceCents / 100),
+        desc: m.description || 'Freshly prepared to order',
+        image: m.image,
+        isVeg: !/chicken|pepperoni|mutton|fish|egg|salmon|prawn/i.test(m.name),
+      }));
+    return localLive.length > 0 ? localLive : CAFE_WHEAT_CATALOG;
   }, [isDefaultCafe, remoteItems, menuItems]);
 
   const cafeDisplayName = remoteOutlet?.name || (isDefaultCafe ? 'Cafe Wheat' : activeSlug.replace(/-/g, ' '));

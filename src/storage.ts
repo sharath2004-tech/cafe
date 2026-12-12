@@ -1034,7 +1034,7 @@ export function useStorage() {
     hydrateFromCloud: useCallback(async () => {
       const snap = await fetchCloudSnapshot();
       if (!snap) return;
-      const { settingsRes, stateRes } = snap;
+      const { settingsRes, stateRes, menuRes, tablesRes } = snap;
       if (settingsRes) {
         const merged: RestaurantSettings = {
           ...settings,
@@ -1050,6 +1050,63 @@ export function useStorage() {
         };
         setSettingsState(merged);
         writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+      }
+      if (menuRes && Array.isArray(menuRes.categories) && menuRes.categories.length > 0) {
+        const cloudCats: Category[] = menuRes.categories.map((c: any, idx: number) => ({
+          id: c.id,
+          name: c.name,
+          sortOrder: c.sort ?? idx,
+          visible: true,
+        }));
+        setCategoriesState(cloudCats);
+        writeKey(STORAGE_KEYS.CATEGORIES, JSON.stringify(cloudCats));
+      }
+      if (menuRes && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
+        const cloudItems: MenuItem[] = menuRes.items.map((item: any) => ({
+          id: item.id,
+          code: item.shortcode || String(item.name || 'ITM').slice(0, 3).toUpperCase(),
+          name: item.name,
+          category: item.category_id,
+          description: '',
+          priceCents: Math.round((Number(item.price) || 0) * 100),
+          taxCategory: item.tax_rate === 0 ? 'exempt' : 'standard',
+          taxRatePercent: item.tax_rate ?? settings.taxRatePercent ?? 5,
+          isVeg: item.is_veg !== false,
+          station: 'grill',
+          available: item.available !== false,
+          archived: false,
+          ingredientsAllergens: '',
+          modifierGroupIds: [],
+          trackStock: false,
+          stockOnHand: 50,
+          lowStockAt: 5,
+          image: item.image_url || undefined,
+        }));
+        setMenuItemsState(cloudItems);
+        writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(cloudItems));
+      }
+      if (Array.isArray(tablesRes) && tablesRes.length > 0) {
+        setTablesState((prev) => {
+          const prevByNum = new Map(prev.map((t) => [t.number, t]));
+          const cloudTables: RestaurantTable[] = tablesRes.map((t: any, idx: number) => {
+            const parsedNum = Number(String(t.label || '').replace(/[^\d]/g, '')) || idx + 1;
+            const prevMatch = prevByNum.get(parsedNum);
+            return {
+              id: t.id,
+              number: parsedNum,
+              capacity: Number(t.seats) > 0 ? Math.round(Number(t.seats)) : 4,
+              area: t.section === 'Patio' ? 'Patio' : 'Dining room',
+              shape: prevMatch?.shape || 'square',
+              status: prevMatch?.status || 'available',
+              currentOrderId: prevMatch?.currentOrderId ?? null,
+              currentGuestCount: prevMatch?.currentGuestCount ?? null,
+              seatedAt: prevMatch?.seatedAt ?? null,
+            };
+          });
+          const normalized = normalizeTables(cloudTables);
+          writeKey(STORAGE_KEYS.TABLES, JSON.stringify(normalized));
+          return normalized;
+        });
       }
       if (Array.isArray(stateRes.operators)) {
         setOperatorsState(stateRes.operators);
