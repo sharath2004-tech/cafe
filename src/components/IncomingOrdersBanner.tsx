@@ -68,12 +68,16 @@ export function IncomingOrdersBanner({
         if (stop || !Array.isArray(rows)) return;
         const mapped: Incoming[] = rows.map((o: any) => ({
           id: o.id,
-          customer_name: o.customer_name || 'Online Guest',
+          customer_name: o.customer_name || (o.table_label ? `Table ${o.table_label} Guest` : 'Online Guest'),
           customer_phone: o.customer_phone || '',
           total: Number(o.total) || 0,
           source: o.source || 'WEB',
-          table: null,
-          payment_method: Array.isArray(o.payments) && o.payments.length > 0 ? 'UPI' : 'COD',
+          table: o.table_label || null,
+          payment_method: o.table_label
+            ? 'DINE_IN'
+            : Array.isArray(o.payments) && o.payments.length > 0
+            ? 'UPI'
+            : 'COD',
           items: (o.items || []).map((i: any) => ({ name: i.name, qty: i.qty })),
         }));
         const newlyArrived = initialized ? mapped.filter((m) => !knownIds.has(m.id)) : [];
@@ -276,9 +280,13 @@ export function IncomingOrdersBanner({
         <div key={o.id} className="bg-[#FFF2D1] border-2 border-[#825400] rounded-xl p-3 flex items-center gap-3 shadow-lg">
           <div className="flex-1 text-[13px] text-[#2B1B12] space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <b>{o.source === 'WHATSAPP' ? 'WhatsApp' : 'Online'} order</b> · {o.customer_name}
-              {o.table && ` · Table ${o.table}`} · <b>₹{o.total}</b>
-              {o.payment_method === 'COD' ? (
+              <b>{o.table ? `Table ${o.table} QR Order` : o.source === 'WHATSAPP' ? 'WhatsApp order' : 'Online order'}</b> · {o.customer_name}
+              {' '}· <b>₹{o.total}</b>
+              {o.table ? (
+                <span className="px-2 py-0.5 rounded-full bg-[#6E1414] text-white text-[11px] font-bold">
+                  Dine-In · {o.table}
+                </span>
+              ) : o.payment_method === 'COD' ? (
                 <span className="px-2 py-0.5 rounded-full bg-[#AD3030] text-white text-[11px] font-bold">
                   COD · Call to Confirm
                 </span>
@@ -307,8 +315,8 @@ export function IncomingOrdersBanner({
               </div>
             )}
           </div>
-          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#6E1414] text-white rounded-lg text-[13px] font-semibold shrink-0">
-            {o.payment_method === 'COD' ? 'Confirmed & KOT' : 'Accept & KOT'}
+          <button onClick={() => accept(o)} className="px-4 py-2 bg-[#6E1414] text-white rounded-lg text-[13px] font-semibold shrink-0 cursor-pointer">
+            {o.table ? 'Confirm & Send to KOT' : o.payment_method === 'COD' ? 'Confirmed & KOT' : 'Accept & KOT'}
           </button>
           <button onClick={() => reject(o)} className="px-3 py-2 bg-[#AD3030] text-white rounded-lg text-[13px] font-semibold">
             Reject

@@ -86,12 +86,12 @@ def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 class PublicOrderIn(BaseModel):
     customer_name: str = Field(min_length=1, max_length=100)
-    customer_phone: str = Field(pattern=r"^\+?\d{10,13}$")
+    customer_phone: str = Field(default="", max_length=20)
     table_label: str | None = None
     source: str = "WEB"
     lines: list[CartLine] = Field(min_length=1, max_length=60)
     pay_online: bool = False
-    payment_method: str = "UPI"  # "UPI" | "COD"
+    payment_method: str = "UPI"  # "UPI" | "COD" | "DINE_IN"
     upi_ref: str = ""
     customer_lat: float | None = Field(default=None, ge=-90, le=90)
     customer_lng: float | None = Field(default=None, ge=-180, le=180)
@@ -138,11 +138,29 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
     outlet = _outlet(db, slug)
     table = None
     if p.table_label:
-        table = db.scalar(select(DiningTable).where(DiningTable.outlet_id == outlet.id,
-                                                     DiningTable.label == p.table_label))
+        raw_lbl = p.table_label.strip()
+        num_part = raw_lbl.lstrip("Tt").strip()
+        candidates = list({raw_lbl, raw_lbl.upper(), num_part, f"T{num_part}"})
+        table = db.scalar(
+            select(DiningTable).where(
+                DiningTable.outlet_id == outlet.id,
+                DiningTable.label.in_(candidates),
+            )
+        )
         if not table:
-            raise HTTPException(404, "Unknown table")
+            # Auto-create table record if QR was printed for a newly added table
+            table = DiningTable(
+                outlet_id=outlet.id,
+                label=f"T{num_part}" if num_part.isdigit() else raw_lbl.upper()[:16],
+                section="Main Hall",
+                seats=4,
+            )
+            db.add(table)
+            db.flush()
     else:
+        import re
+        if not re.fullmatch(r"\+?\d{10,13}", p.customer_phone.strip()):
+            raise HTTPException(422, "Enter a valid 10-digit mobile number for delivery orders.")
         # Enforce delivery location & configurable radius for online orders
         dcfg = _delivery_config(outlet)
         if dcfg["require_location"] and (p.customer_lat is None or p.customer_lng is None):
@@ -192,7 +210,11 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
     order.subtotal = t["subtotal"]
     order.tax_amount = t["tax_amount"]
     order.total = round(float(t["total"]) + delivery_fee + extra_fee, 2)
-    pay_method = "COD" if p.payment_method.upper() == "COD" else "UPI"
+    pay_method = (
+        "DINE_IN"
+        if table
+        else ("COD" if p.payment_method.upper() == "COD" else "UPI")
+    )
     resp = {
         "order_id": str(oid),
         "total": float(order.total),

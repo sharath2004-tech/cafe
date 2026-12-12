@@ -347,7 +347,7 @@ export function StorefrontMenuPage({
   const isOutOfRange = !isDineInTable && distanceKm !== null && distanceKm > deliveryCfg.radius_km;
   const locationMissing = !isDineInTable && deliveryCfg.require_location && !customerCoords;
   const phoneDigits = customerPhone.replace(/[^\d+]/g, '');
-  const phoneValid = /^\+?\d{10,13}$/.test(phoneDigits);
+  const phoneValid = isDineInTable || /^\+?\d{10,13}$/.test(phoneDigits);
   const canPlaceOrder = !locationMissing && !isOutOfRange && phoneValid && !submittingOrder;
 
   const handleDetectCustomerLocation = () => {
@@ -716,10 +716,16 @@ export function StorefrontMenuPage({
                     <Check className="w-7 h-7" />
                   </div>
                   <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">
-                    {orderPlacedMethod === 'COD' ? 'Order Sent · Awaiting Call Confirmation' : 'Order Sent to Cafe!'}
+                    {isDineInTable
+                      ? `Order Sent to Cashier · ${cleanTableLabel}`
+                      : orderPlacedMethod === 'COD'
+                      ? 'Order Sent · Awaiting Call Confirmation'
+                      : 'Order Sent to Cafe!'}
                   </h3>
                   <p className="text-[14px] text-[#6B584C]">
-                    {orderPlacedMethod === 'COD'
+                    {isDineInTable
+                      ? `Our cashier at ${cafeDisplayName} has received your ${cleanTableLabel} order and will confirm & fire it to the kitchen right away.`
+                      : orderPlacedMethod === 'COD'
                       ? `Our cashier at ${cafeDisplayName} will call you shortly to confirm your Cash on Delivery order before starting preparation.`
                       : `Your ${cafeDisplayName} UPI order has been sent directly to the counter & kitchen.`}
                   </p>
@@ -780,6 +786,29 @@ export function StorefrontMenuPage({
 
             {cart.length > 0 && !orderPlaced && (
               <div className="p-4 sm:p-5 border-t border-[#E3D5BE] bg-[#FAF6EC] space-y-3 max-h-[62vh] overflow-y-auto">
+                {isDineInTable ? (
+                  <div className="p-3 rounded-xl bg-white border border-[#6E1414]/35 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-bold uppercase tracking-wider text-[#6E1414]">
+                        Dine-In Table Order · {cleanTableLabel}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#EAF5EE] text-[#256044] text-[11px] font-bold">
+                        In-Cafe QR
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[#6B584C]">
+                      Your items will go straight to the cashier for confirmation and then to the kitchen (KOT). Pay at the counter or table when done.
+                    </p>
+                    <input
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Mobile number (optional — for bill / WhatsApp)"
+                      className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
+                    />
+                  </div>
+                ) : (
+                <>
                 {/* Mandatory Delivery Location & Radius Check */}
                 <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -918,6 +947,8 @@ export function StorefrontMenuPage({
                     </div>
                   )}
                 </div>
+                </>
+                )}
 
                 {/* Detailed Order Pre-Check Summary */}
                 <div className="space-y-1 text-[13px] bg-white p-3 rounded-xl border border-[#E3D5BE]">
@@ -947,7 +978,7 @@ export function StorefrontMenuPage({
                     </div>
                   )}
                   <div className="flex justify-between text-[16px] font-bold text-[#2B1B12] pt-1.5 border-t border-[#E3D5BE]">
-                    <span>Grand Total ({paymentMethod})</span>
+                    <span>Grand Total ({isDineInTable ? `Table ${cleanTableLabel}` : paymentMethod})</span>
                     <span className="font-serif text-[#6E1414] tabular-nums">₹{grandTotal}</span>
                   </div>
                 </div>
@@ -975,6 +1006,8 @@ export function StorefrontMenuPage({
                   >
                     {submittingOrder
                       ? 'Sending Order…'
+                      : isDineInTable
+                      ? `Send ${cleanTableLabel} Order to Cashier · ₹${grandTotal}`
                       : locationMissing
                       ? 'Detect Location to Order'
                       : isOutOfRange

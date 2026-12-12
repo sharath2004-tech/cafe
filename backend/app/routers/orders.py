@@ -59,6 +59,7 @@ class OrderIn(BaseModel):
 
 def _serialize(o: Order) -> dict:
     return {"id": str(o.id), "table_id": str(o.table_id) if o.table_id else None,
+            "table_label": o.table.label if getattr(o, "table", None) else None,
             "order_type": o.order_type, "source": o.source, "status": o.status, "bill_no": o.bill_no,
             "customer_name": o.customer_name, "customer_phone": o.customer_phone,
             "subtotal": float(o.subtotal), "discount_amount": float(o.discount_amount),
