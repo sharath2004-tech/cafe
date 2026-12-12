@@ -224,6 +224,28 @@ export function App() {
     [effectiveRole]
   );
 
+  const salesCountByItem = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const seenOrders = new Set<string>();
+    for (const ord of [...orderHistory, ...orders]) {
+      if (seenOrders.has(ord.id) || ord.serviceStatus === 'canceled') continue;
+      seenOrders.add(ord.id);
+      for (const line of ord.lines || []) {
+        if (line.voided) continue;
+        const qty = line.quantity || 1;
+        if (line.menuItemId) {
+          counts[line.menuItemId] = (counts[line.menuItemId] || 0) + qty;
+        }
+        const lineLabel = String((line as any).itemName ?? (line as any).name ?? '').trim();
+        if (lineLabel) {
+          const nameKey = `name:${lineLabel.toLowerCase()}`;
+          counts[nameKey] = (counts[nameKey] || 0) + qty;
+        }
+      }
+    }
+    return counts;
+  }, [orders, orderHistory]);
+
   useEffect(() => startAutoSync(() => settings, 10_000), [settings]);
   useEffect(() => {
     if (cloudSession?.outlet && cloudSession.role !== 'CUSTOMER') {
@@ -768,28 +790,6 @@ export function App() {
       : route.nav === 'admin' && (effectiveRole === 'CAFE_ADMIN' || effectiveRole === 'OWNER')
         ? 'dashboard'
         : route.nav;
-
-  const salesCountByItem = useMemo(() => {
-    const counts: Record<string, number> = {};
-    const seenOrders = new Set<string>();
-    for (const ord of [...orderHistory, ...orders]) {
-      if (seenOrders.has(ord.id) || ord.serviceStatus === 'canceled') continue;
-      seenOrders.add(ord.id);
-      for (const line of ord.lines || []) {
-        if (line.voided) continue;
-        const qty = line.quantity || 1;
-        if (line.menuItemId) {
-          counts[line.menuItemId] = (counts[line.menuItemId] || 0) + qty;
-        }
-        const lineLabel = String((line as any).itemName ?? (line as any).name ?? '').trim();
-        if (lineLabel) {
-          const nameKey = `name:${lineLabel.toLowerCase()}`;
-          counts[nameKey] = (counts[nameKey] || 0) + qty;
-        }
-      }
-    }
-    return counts;
-  }, [orders, orderHistory]);
 
   return (
     <div className="min-h-screen flex bg-[#FAF6EE] text-[#2B1B12] font-sans antialiased selection:bg-[#FDF4E7] selection:text-[#6E1414]">
