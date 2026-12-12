@@ -14,6 +14,8 @@ import {
   signInWithPhoneNumber,
   type ConfirmationResult,
 } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { SocialLogin } from '@capgo/capacitor-social-login';
 import { API_BASE, BackendSession, setSession } from '../../lib/backend';
 import { getFirebaseAuth, isFirebasePhoneConfigured } from '../../lib/firebase';
 import { addSlugToStorefrontCart, consumePendingCartItem } from '../../lib/storefrontCart';
@@ -95,6 +97,73 @@ export function UnifiedLoginPage({
 
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const googleClientId = (((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID as string | undefined) || '').trim();
+  const isNativeApp = Capacitor.isNativePlatform();
+  const nativeGoogleInitRef = useRef(false);
+
+  const exchangeGoogleIdToken = async (idToken: string) => {
+    setError('');
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken, cafe_slug: activeCafeSlug }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.detail === 'string' ? data.detail : 'Google sign-in failed');
+        return;
+      }
+      if (data?.token) {
+        finalizeSession(data as BackendSession);
+      } else {
+        setError(typeof data?.detail === 'string' ? data.detail : 'Google sign-in did not return a session token.');
+      }
+    } catch {
+      setError('Unable to complete Google sign-in.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNativeGoogleSignIn = async () => {
+    if (!googleClientId) {
+      setError('Google Sign-In is not configured (set VITE_GOOGLE_CLIENT_ID in .env before building the APK).');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      if (!nativeGoogleInitRef.current) {
+        await SocialLogin.initialize({
+          google: {
+            webClientId: googleClientId,
+            mode: 'online',
+          },
+        });
+        nativeGoogleInitRef.current = true;
+      }
+      const res = await SocialLogin.login({
+        provider: 'google',
+        options: {
+          scopes: ['email', 'profile'],
+        },
+      });
+      const idToken = (res?.result as any)?.idToken as string | undefined;
+      if (!idToken) {
+        setError('Google sign-in did not return an ID token.');
+        setLoading(false);
+        return;
+      }
+      await exchangeGoogleIdToken(idToken);
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      if (!/cancel/i.test(msg)) {
+        setError(msg || 'Google sign-in failed on device.');
+      }
+      setLoading(false);
+    }
+  };
 
   const finalizeSession = (session: BackendSession) => {
     setSession(session);
@@ -127,7 +196,7 @@ export function UnifiedLoginPage({
   }, []);
 
   useEffect(() => {
-    if (!googleClientId) return;
+    if (!googleClientId || isNativeApp) return;
     const initGoogle = () => {
       const gsi = (window as any).google?.accounts?.id;
       if (!gsi || !googleBtnRef.current) return;
@@ -135,29 +204,7 @@ export function UnifiedLoginPage({
         client_id: googleClientId,
         callback: async (resp: { credential?: string }) => {
           if (!resp.credential) return;
-          setError('');
-          setLoading(true);
-          try {
-            const res = await fetch(`${API_BASE}/auth/google`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id_token: resp.credential, cafe_slug: activeCafeSlug }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              setError(typeof data?.detail === 'string' ? data.detail : 'Google sign-in failed');
-              return;
-            }
-            if (data?.token) {
-              finalizeSession(data as BackendSession);
-            } else {
-              setError(typeof data?.detail === 'string' ? data.detail : 'Google sign-in did not return a session token.');
-            }
-          } catch {
-            setError('Unable to complete Google sign-in.');
-          } finally {
-            setLoading(false);
-          }
+          await exchangeGoogleIdToken(resp.credential);
         },
       });
       googleBtnRef.current.innerHTML = '';
@@ -180,7 +227,7 @@ export function UnifiedLoginPage({
     script.defer = true;
     script.onload = initGoogle;
     document.head.appendChild(script);
-  }, [googleClientId]);
+  }, [googleClientId, isNativeApp]);
 
   const formatPhoneE164 = (raw: string) => {
     const cleaned = raw.replace(/[^\d+]/g, '');
@@ -770,7 +817,17 @@ export function UnifiedLoginPage({
             </div>
           </div>
 
-          {googleClientId ? (
+          {isNativeApp ? (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleNativeGoogleSignIn}
+              className="w-full h-12 rounded-xl border border-[#E3D5BE] bg-white hover:bg-[#FAF6EC] disabled:opacity-60 text-[#2B1B12] text-[14px] font-semibold inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+            >
+              <GoogleIcon />
+              <span>Continue with Google</span>
+            </button>
+          ) : googleClientId ? (
             <div ref={googleBtnRef} className="flex justify-center" />
           ) : (
             <button

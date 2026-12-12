@@ -1,11 +1,16 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
+interface Props {
+  children: React.ReactNode;
+}
+
 interface State {
   hasError: boolean;
 }
 
-export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
+export class ErrorBoundary extends React.Component<Props, State> {
+  declare props: Readonly<Props>;
   state: State = { hasError: false };
 
   static getDerivedStateFromError(): State {

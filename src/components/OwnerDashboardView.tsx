@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { api, API_BASE, getSession } from '../lib/backend';
-import { Clock, Download, Flame, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { Clock, Download, Flame, LocateFixed, MapPin, TrendingUp, UserPlus, Users } from 'lucide-react';
 import type { Order } from '../types';
 import { CafeLoader3D } from './CafeLoader3D';
 
@@ -30,12 +30,113 @@ export function OwnerDashboardView({
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'CASHIER' | 'KITCHEN'>('CASHIER');
   const [addingStaff, setAddingStaff] = useState(false);
+
+  // Delivery Zone & Radius state (configurable per cafe)
+  const [outletSettingsCache, setOutletSettingsCache] = useState<any>(null);
+  const [deliveryLat, setDeliveryLat] = useState('');
+  const [deliveryLng, setDeliveryLng] = useState('');
+  const [deliveryRadiusKm, setDeliveryRadiusKm] = useState(10);
+  const [requireLocation, setRequireLocation] = useState(true);
+  const [savingZone, setSavingZone] = useState(false);
+  const [detectingCafeLoc, setDetectingCafeLoc] = useState(false);
+
   const session = getSession();
 
   const load = () => {
     if (!session?.outlet) return;
     api('/dashboard').then(setD).catch((e) => setErr(e.message));
     api('/auth/staff').then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch(() => undefined);
+    api('/settings')
+      .then((s) => {
+        if (!s) return;
+        setOutletSettingsCache(s);
+        const ui = s.ui_settings || {};
+        if (ui.delivery_lat !== undefined && ui.delivery_lat !== null && ui.delivery_lat !== '') {
+          setDeliveryLat(String(ui.delivery_lat));
+        }
+        if (ui.delivery_lng !== undefined && ui.delivery_lng !== null && ui.delivery_lng !== '') {
+          setDeliveryLng(String(ui.delivery_lng));
+        }
+        if (ui.delivery_radius_km !== undefined && Number.isFinite(Number(ui.delivery_radius_km))) {
+          setDeliveryRadiusKm(Number(ui.delivery_radius_km));
+        }
+        if (typeof ui.require_location_for_delivery === 'boolean') {
+          setRequireLocation(ui.require_location_for_delivery);
+        }
+      })
+      .catch(() => undefined);
+  };
+
+  const handleDetectCafeLocation = () => {
+    if (!navigator.geolocation) {
+      onShowToast('Geolocation is not supported on this device.', 'error');
+      return;
+    }
+    setDetectingCafeLoc(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDeliveryLat(pos.coords.latitude.toFixed(6));
+        setDeliveryLng(pos.coords.longitude.toFixed(6));
+        setDetectingCafeLoc(false);
+        onShowToast('Cafe GPS location detected — click Save Delivery Zone.', 'success');
+      },
+      () => {
+        setDetectingCafeLoc(false);
+        onShowToast('Location permission denied. You can also enter Latitude & Longitude manually.', 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  };
+
+  const handleSaveDeliveryZone = async (e: FormEvent) => {
+    e.preventDefault();
+    const latNum = deliveryLat.trim() === '' ? null : Number(deliveryLat);
+    const lngNum = deliveryLng.trim() === '' ? null : Number(deliveryLng);
+    if ((latNum !== null && !Number.isFinite(latNum)) || (lngNum !== null && !Number.isFinite(lngNum))) {
+      onShowToast('Enter valid numeric Latitude and Longitude values.', 'warning');
+      return;
+    }
+    const radius = Math.max(0.5, Math.min(50, Number(deliveryRadiusKm) || 10));
+    setSavingZone(true);
+    try {
+      const base = outletSettingsCache || {
+        name: session?.outlet?.name || 'Urban Crave',
+        address: session?.outlet?.address || '',
+        phone: session?.outlet?.phone || '',
+        gstin: session?.outlet?.gstin || '',
+        fssai: session?.outlet?.fssai || '',
+        upi_id: session?.outlet?.upi_id || '',
+        paper_width: session?.outlet?.paper_width || 80,
+        default_gst_rate: session?.outlet?.default_gst_rate ?? 5,
+        ui_settings: {},
+      };
+      await api('/settings', {
+        method: 'PUT',
+        json: {
+          name: base.name,
+          address: base.address || '',
+          phone: base.phone || '',
+          gstin: base.gstin || '',
+          fssai: base.fssai || '',
+          upi_id: base.upi_id || '',
+          paper_width: base.paper_width === 58 ? 58 : 80,
+          default_gst_rate: Number(base.default_gst_rate ?? 5),
+          ui_settings: {
+            ...(base.ui_settings || {}),
+            delivery_lat: latNum,
+            delivery_lng: lngNum,
+            delivery_radius_km: radius,
+            require_location_for_delivery: requireLocation,
+          },
+        },
+      });
+      onShowToast(`Delivery range saved (${radius} km)`, 'success');
+      load();
+    } catch (e: any) {
+      onShowToast(e?.message || 'Failed to save delivery zone', 'error');
+    } finally {
+      setSavingZone(false);
+    }
   };
 
   const handleAddStaff = async (e: FormEvent) => {
@@ -338,6 +439,101 @@ export function OwnerDashboardView({
           ))
         )}
       </div>
+
+      {/* Delivery Zone & Order Range (Admin Configurable) */}
+      <form
+        onSubmit={handleSaveDeliveryZone}
+        className="bg-white rounded-xl border border-[#E3D5BE] overflow-hidden"
+      >
+        <div className="px-4 py-3 bg-[#FAF6EE] border-b border-[#E3D5BE] flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 font-semibold text-[14px] text-[#2B1B12]">
+            <MapPin className="w-4 h-4 text-[#6E1414]" />
+            <span>Delivery Zone &amp; Order Range</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleDetectCafeLocation}
+            disabled={detectingCafeLoc}
+            className="h-8 px-3 rounded-lg border border-[#E3D5BE] bg-white hover:bg-[#FDF4E7] text-[#6E1414] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <LocateFixed className="w-3.5 h-3.5" />
+            <span>{detectingCafeLoc ? 'Detecting…' : 'Use Cafe GPS Location'}</span>
+          </button>
+        </div>
+
+        <div className="p-4 space-y-4 text-[13px]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Cafe Latitude
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 12.971599"
+                value={deliveryLat}
+                onChange={(e) => setDeliveryLat(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Cafe Longitude
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 77.594566"
+                value={deliveryLng}
+                onChange={(e) => setDeliveryLng(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                Delivery Radius (km)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={1}
+                  max={50}
+                  step={1}
+                  value={deliveryRadiusKm}
+                  onChange={(e) => setDeliveryRadiusKm(Number(e.target.value))}
+                  className="flex-1 accent-[#6E1414]"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  step={0.5}
+                  value={deliveryRadiusKm}
+                  onChange={(e) => setDeliveryRadiusKm(Number(e.target.value))}
+                  className="w-16 h-10 px-2 rounded-lg border border-[#E3D5BE] text-center font-bold tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
+            <label className="inline-flex items-center gap-2 text-[13px] text-[#2B1B12] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={requireLocation}
+                onChange={(e) => setRequireLocation(e.target.checked)}
+                className="w-4 h-4 accent-[#6E1414]"
+              />
+              <span>Require customer GPS location &amp; enforce <b>{deliveryRadiusKm} km</b> range for online orders</span>
+            </label>
+            <button
+              type="submit"
+              disabled={savingZone}
+              className="h-10 px-5 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-semibold cursor-pointer"
+            >
+              {savingZone ? 'Saving…' : 'Save Delivery Zone'}
+            </button>
+          </div>
+        </div>
+      </form>
 
       {/* Cafe Admin Staff Management (strictly CASHIER & KITCHEN scoped to this cafe_id) */}
       <div className="bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">

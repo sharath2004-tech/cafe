@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import math
 import uuid
 
 import httpx
@@ -32,6 +33,38 @@ class CartLine(BaseModel):
     addons: list[str] = []
 
 
+def _delivery_config(o: Outlet) -> dict:
+    ui = o.ui_settings or {}
+    lat = ui.get("delivery_lat")
+    lng = ui.get("delivery_lng")
+    try:
+        lat_f = float(lat) if lat is not None and str(lat).strip() != "" else None
+        lng_f = float(lng) if lng is not None and str(lng).strip() != "" else None
+    except (TypeError, ValueError):
+        lat_f, lng_f = None, None
+    try:
+        radius = float(ui.get("delivery_radius_km", 10))
+    except (TypeError, ValueError):
+        radius = 10.0
+    radius = max(0.5, min(100.0, radius))
+    require_loc = ui.get("require_location_for_delivery", True) is not False
+    return {
+        "lat": lat_f,
+        "lng": lng_f,
+        "radius_km": radius,
+        "require_location": require_loc,
+    }
+
+
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(max(0.0, min(1.0, a))))
+
+
 class PublicOrderIn(BaseModel):
     customer_name: str = Field(min_length=1, max_length=100)
     customer_phone: str = Field(pattern=r"^\+?\d{10,13}$")
@@ -39,6 +72,9 @@ class PublicOrderIn(BaseModel):
     source: str = "WEB"
     lines: list[CartLine] = Field(min_length=1, max_length=60)
     pay_online: bool = True
+    customer_lat: float | None = Field(default=None, ge=-90, le=90)
+    customer_lng: float | None = Field(default=None, ge=-180, le=180)
+    delivery_address: str = ""
 
 
 def announce(o: Order, table: str | None) -> dict:
@@ -53,7 +89,7 @@ def menu(slug: str, db: Session = Depends(get_db)):
     from ..models import Category
     cats = db.scalars(select(Category).where(Category.outlet_id == o.id).order_by(Category.sort))
     items = db.scalars(select(MenuItem).where(MenuItem.outlet_id == o.id, MenuItem.available))
-    return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone},
+    return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone, "delivery": _delivery_config(o)},
             "categories": [row(c, "id", "name", "color") for c in cats],
             "items": [row(i, "id", "category_id", "name", "is_veg", "variants", "addons", "image_url") | {"price": float(i.price)}
                       for i in items]}
@@ -68,6 +104,18 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
                                                      DiningTable.label == p.table_label))
         if not table:
             raise HTTPException(404, "Unknown table")
+    else:
+        # Enforce delivery location & configurable radius for online orders
+        dcfg = _delivery_config(outlet)
+        if dcfg["require_location"] and (p.customer_lat is None or p.customer_lng is None):
+            raise HTTPException(422, "Please share your delivery location to place an order.")
+        if dcfg["lat"] is not None and dcfg["lng"] is not None and p.customer_lat is not None and p.customer_lng is not None:
+            dist_km = _haversine_km(dcfg["lat"], dcfg["lng"], p.customer_lat, p.customer_lng)
+            if dist_km > dcfg["radius_km"]:
+                raise HTTPException(
+                    422,
+                    f"Outside delivery range: you are {dist_km:.1f} km away, and {outlet.name} delivers within {dcfg['radius_km']:g} km.",
+                )
     ids = {l.menu_item_id for l in p.lines}
     menu = {m.id: m for m in db.scalars(select(MenuItem).where(
         MenuItem.outlet_id == outlet.id, MenuItem.id.in_(ids), MenuItem.available))}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Check, LogOut, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, LocateFixed, LogOut, MapPin, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
 import { API_BASE, type BackendSession } from '../../lib/backend';
 import { CafeLoader3D } from '../CafeLoader3D';
 import type { MenuItem } from '../../types';
@@ -23,10 +23,29 @@ interface StorefrontMenuPageProps {
   onLogout: () => void;
 }
 
+interface RemoteDeliveryConfig {
+  lat: number | null;
+  lng: number | null;
+  radius_km: number;
+  require_location: boolean;
+}
+
 interface RemotePublicOutlet {
   name: string;
   address?: string | null;
   phone?: string | null;
+  delivery?: RemoteDeliveryConfig;
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(Math.max(0, Math.min(1, a))));
 }
 
 export function StorefrontMenuPage({
@@ -48,6 +67,12 @@ export function StorefrontMenuPage({
   const [cart, setCart] = useState<StorefrontCartEntry[]>(() => getStorefrontCart());
   const [cartOpen, setCartOpen] = useState(openCartInitially);
   const [orderPlaced, setOrderPlaced] = useState(false);
+
+  // Mandatory delivery location & geofence check
+  const [customerCoords, setCustomerCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
 
   // Fetch live multi-tenant menu from backend for this cafe slug
   useEffect(() => {
@@ -170,6 +195,47 @@ export function StorefrontMenuPage({
   const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
   const gst = Math.round(subtotal * 0.05);
   const grandTotal = subtotal + gst;
+
+  const deliveryCfg = remoteOutlet?.delivery || {
+    lat: null,
+    lng: null,
+    radius_km: 10,
+    require_location: true,
+  };
+  const distanceKm = useMemo(() => {
+    if (
+      !customerCoords ||
+      deliveryCfg.lat === null ||
+      deliveryCfg.lng === null
+    ) {
+      return null;
+    }
+    return haversineKm(deliveryCfg.lat, deliveryCfg.lng, customerCoords.lat, customerCoords.lng);
+  }, [customerCoords, deliveryCfg.lat, deliveryCfg.lng]);
+
+  const isOutOfRange = distanceKm !== null && distanceKm > deliveryCfg.radius_km;
+  const locationMissing = deliveryCfg.require_location && !customerCoords;
+  const canPlaceOrder = !locationMissing && !isOutOfRange;
+
+  const handleDetectCustomerLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Location is not supported on this device/browser.');
+      return;
+    }
+    setLocating(true);
+    setLocationError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCustomerCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        setLocationError('Location permission denied. Please allow location access to verify delivery range.');
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#FAF6EC] text-[#2B1B12] pb-28">
@@ -483,6 +549,55 @@ export function StorefrontMenuPage({
 
             {cart.length > 0 && !orderPlaced && (
               <div className="p-5 border-t border-[#E3D5BE] bg-[#FAF6EC] space-y-3">
+                {/* Mandatory Delivery Location & Radius Check */}
+                <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12] inline-flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#6E1414]" />
+                      Delivery Location {deliveryCfg.require_location ? '(Required)' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDetectCustomerLocation}
+                      disabled={locating}
+                      className="h-8 px-2.5 rounded-lg bg-[#FDF4E7] border border-[#E3D5BE] text-[12px] font-bold text-[#6E1414] hover:bg-[#F5E6CC] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <LocateFixed className="w-3.5 h-3.5" />
+                      <span>{locating ? 'Locating…' : customerCoords ? 'Update GPS' : 'Detect Location'}</span>
+                    </button>
+                  </div>
+
+                  {locationError && (
+                    <div className="text-[12px] text-[#AD3030] font-medium">{locationError}</div>
+                  )}
+
+                  {customerCoords ? (
+                    isOutOfRange ? (
+                      <div className="p-2 rounded-lg bg-[#FDECEC] border border-[#AD3030]/30 text-[12px] text-[#AD3030] font-semibold">
+                        Outside delivery range — you are {distanceKm?.toFixed(1)} km away. {cafeDisplayName} delivers within {deliveryCfg.radius_km} km only.
+                      </div>
+                    ) : (
+                      <div className="p-2 rounded-lg bg-[#EAF5EE] border border-[#256044]/25 text-[12px] text-[#256044] font-semibold">
+                        {distanceKm !== null
+                          ? `Within delivery zone (${distanceKm.toFixed(1)} km away · max ${deliveryCfg.radius_km} km)`
+                          : `Location verified (${customerCoords.lat.toFixed(4)}, ${customerCoords.lng.toFixed(4)})`}
+                      </div>
+                    )
+                  ) : (
+                    <div className="text-[12px] text-[#6B584C]">
+                      Tap <b>Detect Location</b> to confirm you are within {deliveryCfg.radius_km} km of {cafeDisplayName}.
+                    </div>
+                  )}
+
+                  <input
+                    type="text"
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    placeholder="Flat / Street / Landmark (optional)"
+                    className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
+                  />
+                </div>
+
                 <div className="space-y-1 text-[13px]">
                   <div className="flex justify-between text-[#6B584C]">
                     <span>Subtotal</span>
@@ -508,13 +623,19 @@ export function StorefrontMenuPage({
                   </button>
                   <button
                     type="button"
+                    disabled={!canPlaceOrder}
                     onClick={() => {
+                      if (!canPlaceOrder) return;
                       clearCart();
                       setOrderPlaced(true);
                     }}
-                    className="flex-1 h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-bold text-[15px] cursor-pointer"
+                    className="flex-1 h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] cursor-pointer"
                   >
-                    Place Order · ₹{grandTotal}
+                    {locationMissing
+                      ? 'Detect Location to Order'
+                      : isOutOfRange
+                      ? `Out of ${deliveryCfg.radius_km} km Range`
+                      : `Place Order · ₹${grandTotal}`}
                   </button>
                 </div>
               </div>
