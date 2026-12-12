@@ -546,6 +546,62 @@ async def google_login(p: GoogleIn, db: Session = Depends(get_db)):
     return _social_login(db, email, name, "google", p.cafe_name, p.cafe_slug)
 
 
+class FirebasePhoneIn(BaseModel):
+    id_token: str
+    name: str | None = None
+    cafe_slug: str = "cafe-wheat"
+
+
+@router.post("/firebase-phone")
+async def firebase_phone_login(p: FirebasePhoneIn, request: Request, db: Session = Depends(get_db)):
+    """Verify a Firebase Phone Auth ID token via Google Identity Toolkit and sign in / register."""
+    rate_limit(f"fbphone:{client_ip(request)}", 20, 300)
+    if not settings.firebase_api_key:
+        raise HTTPException(501, "Firebase Phone Auth is not configured on this server (set FIREBASE_API_KEY)")
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.post(
+            "https://identitytoolkit.googleapis.com/v1/accounts:lookup",
+            params={"key": settings.firebase_api_key},
+            json={"idToken": p.id_token},
+        )
+    if r.status_code != 200:
+        raise HTTPException(401, "Invalid or expired Firebase phone token")
+    users = r.json().get("users") or []
+    phone_raw = (users[0].get("phoneNumber") or "").strip() if users else ""
+    if not phone_raw:
+        raise HTTPException(401, "No verified phone number found on Firebase token")
+    try:
+        phone = _norm_phone(phone_raw)
+    except ValueError:
+        raise HTTPException(401, "Invalid phone number format")
+
+    u = db.scalar(select(User).where(User.phone == phone))
+    if u:
+        if not u.active:
+            raise HTTPException(403, "This account is disabled")
+        return _auth_payload(u, db)
+
+    cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
+        select(Outlet).where(Outlet.slug == "cafe-wheat")
+    )
+    display_name = (p.name.strip() if p.name and p.name.strip() else f"Guest {phone[-4:]}")[:100]
+    u = User(
+        outlet_id=cafe.id if cafe else None,
+        name=display_name,
+        username=_unique_username(db, f"guest_{phone[-6:]}"),
+        email=None,
+        phone=phone,
+        email_verified=False,
+        auth_provider="firebase_phone",
+        password_hash=None,
+        pin_hash=hash_pin(secrets.token_hex(8)),
+        role=Role.CUSTOMER,  # HARDCODED — public signup can NEVER choose staff/admin roles
+    )
+    db.add(u)
+    db.commit()
+    return _auth_payload(u, db)
+
+
 class GithubIn(BaseModel):
     code: str
     cafe_name: str | None = None

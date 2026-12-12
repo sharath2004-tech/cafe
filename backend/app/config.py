@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openai_api_key: str = ""
     google_client_id: str = ""
+    firebase_api_key: str = ""
 
     # Super Admin seed credentials (set SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in env)
     super_admin_email: str = "admin@urbancrave.in"

@@ -6,9 +6,16 @@ import {
   Lock,
   Mail,
   ShieldCheck,
+  Smartphone,
   User as UserIcon,
 } from 'lucide-react';
+import {
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult,
+} from 'firebase/auth';
 import { API_BASE, BackendSession, setSession } from '../../lib/backend';
+import { getFirebaseAuth, isFirebasePhoneConfigured } from '../../lib/firebase';
 import { addSlugToStorefrontCart, consumePendingCartItem } from '../../lib/storefrontCart';
 
 interface UnifiedLoginPageProps {
@@ -60,7 +67,7 @@ export function UnifiedLoginPage({
   onAuthComplete,
 }: UnifiedLoginPageProps) {
   const activeCafeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
-  const [tab, setTab] = useState<'email_otp' | 'staff_pin'>('email_otp');
+  const [tab, setTab] = useState<'email_otp' | 'phone_otp' | 'staff_pin'>('email_otp');
 
   // Email OTP state
   const [email, setEmail] = useState('');
@@ -70,6 +77,14 @@ export function UnifiedLoginPage({
   const [otpCode, setOtpCode] = useState('');
   const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
   const [resendTimer, setResendTimer] = useState(0);
+
+  // Firebase Phone OTP state
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phoneName, setPhoneName] = useState('');
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneOtpCode, setPhoneOtpCode] = useState('');
+  const [phoneConfirmation, setPhoneConfirmation] = useState<ConfirmationResult | null>(null);
+  const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
 
   // Staff PIN state (Owner / Cashier / Kitchen counter devices)
   const [staffIdentifier, setStaffIdentifier] = useState('');
@@ -98,6 +113,18 @@ export function UnifiedLoginPage({
     const t = window.setInterval(() => setResendTimer((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearInterval(t);
   }, [resendTimer]);
+
+  // Cleanup Firebase reCAPTCHA on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        recaptchaRef.current?.clear();
+      } catch {
+        // ignore
+      }
+      recaptchaRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!googleClientId) return;
@@ -154,6 +181,12 @@ export function UnifiedLoginPage({
     script.onload = initGoogle;
     document.head.appendChild(script);
   }, [googleClientId]);
+
+  const formatPhoneE164 = (raw: string) => {
+    const cleaned = raw.replace(/[^\d+]/g, '');
+    if (cleaned.startsWith('+')) return cleaned;
+    return `+91${cleaned}`;
+  };
 
   const handleRequestEmailOtp = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -223,6 +256,95 @@ export function UnifiedLoginPage({
     }
   };
 
+  const handleRequestPhoneOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const fbAuth = getFirebaseAuth();
+    if (!fbAuth || !isFirebasePhoneConfigured) {
+      setError(
+        'Phone OTP is ready — set VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID in Vercel and FIREBASE_API_KEY in Render.'
+      );
+      return;
+    }
+    const e164 = formatPhoneE164(phoneInput);
+    if (!/^\+\d{10,15}$/.test(e164)) {
+      setError('Enter a valid 10-digit mobile number.');
+      return;
+    }
+    setLoading(true);
+    try {
+      if (recaptchaRef.current) {
+        try {
+          recaptchaRef.current.clear();
+        } catch {
+          // ignore
+        }
+        recaptchaRef.current = null;
+      }
+      const verifier = new RecaptchaVerifier(fbAuth, 'firebase-recaptcha-container', {
+        size: 'invisible',
+      });
+      recaptchaRef.current = verifier;
+      const confirmation = await signInWithPhoneNumber(fbAuth, e164, verifier);
+      setPhoneConfirmation(confirmation);
+      setPhoneOtpSent(true);
+      setResendTimer(30);
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/billing-not-enabled') {
+        setError('Firebase SMS requires enabling Blaze billing (or use a Firebase Test Phone Number for dev).');
+      } else if (code === 'auth/too-many-requests') {
+        setError('Too many SMS requests. Please wait a few minutes and try again.');
+      } else if (code === 'auth/invalid-phone-number') {
+        setError('Invalid phone number. Please check and try again.');
+      } else {
+        setError(err?.message || 'Unable to send SMS OTP. Please try again.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyPhoneOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!phoneConfirmation) return;
+    setError('');
+    setLoading(true);
+    try {
+      const cred = await phoneConfirmation.confirm(phoneOtpCode.trim());
+      const idToken = await cred.user.getIdToken();
+      const res = await fetch(`${API_BASE}/auth/firebase-phone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id_token: idToken,
+          name: phoneName.trim() || undefined,
+          cafe_slug: activeCafeSlug,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.detail === 'string' ? data.detail : 'Phone verification failed on server.');
+        return;
+      }
+      if (data?.token) {
+        finalizeSession(data as BackendSession);
+      } else {
+        setError('Unable to complete phone sign-in.');
+      }
+    } catch (err: any) {
+      if (err?.code === 'auth/invalid-verification-code') {
+        setError('Incorrect 6-digit SMS code. Please try again.');
+      } else if (err?.code === 'auth/code-expired') {
+        setError('SMS code expired. Please request a new one.');
+      } else {
+        setError(err?.message || 'Unable to verify SMS code.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleStaffPinLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -275,7 +397,7 @@ export function UnifiedLoginPage({
             Passwordless Access
           </span>
           <h1 className="font-serif text-4xl font-bold leading-tight">
-            Sign in with Email OTP, Google, or Staff PIN.
+            Sign in with Email OTP, Phone OTP, Google, or Staff PIN.
           </h1>
           <p className="text-white/75 text-[15px] leading-relaxed max-w-md">
             No passwords to remember. Guests go straight to the menu &amp; cart, while cafe owners, cashiers, and kitchen staff route directly to their POS workspace.
@@ -299,22 +421,22 @@ export function UnifiedLoginPage({
               Back to Home
             </a>
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#B88635]">
-              Cafe Wheat
+              {activeCafeSlug.replace(/-/g, ' ')}
             </span>
           </div>
 
           {pendingAddSlug && (
             <div className="px-3.5 py-2.5 rounded-xl bg-[#FDF4E7] border border-[#E3D5BE] text-[13px] text-[#6E1414] font-medium">
-              Sign in with Email OTP or Google to add your selected dish to the cart and view the full menu.
+              Sign in with Email OTP, Phone OTP, or Google to add your selected dish to the cart and view the full menu.
             </div>
           )}
 
-          {/* Mode Tabs: Email OTP | Staff PIN */}
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] gap-1">
+          {/* Mode Tabs: Email OTP | Phone OTP | Staff PIN */}
+          <div className="grid grid-cols-3 p-1 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] gap-1">
             <button
               type="button"
               onClick={() => { setTab('email_otp'); setError(''); }}
-              className={`h-10 rounded-lg text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-10 rounded-lg text-[12px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 tab === 'email_otp' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
               }`}
             >
@@ -323,8 +445,18 @@ export function UnifiedLoginPage({
             </button>
             <button
               type="button"
+              onClick={() => { setTab('phone_otp'); setError(''); }}
+              className={`h-10 rounded-lg text-[12px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                tab === 'phone_otp' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              Phone OTP
+            </button>
+            <button
+              type="button"
               onClick={() => { setTab('staff_pin'); setError(''); }}
-              className={`h-10 rounded-lg text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-10 rounded-lg text-[12px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 tab === 'staff_pin' ? 'bg-[#6E1414] text-white shadow-sm' : 'text-[#6B584C] hover:text-[#2B1B12]'
               }`}
             >
@@ -457,6 +589,116 @@ export function UnifiedLoginPage({
                 </div>
               </form>
             )
+          ) : tab === 'phone_otp' ? (
+            !phoneOtpSent ? (
+              <form onSubmit={handleRequestPhoneOtp} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
+                    Mobile Number
+                  </label>
+                  <div className="flex gap-2">
+                    <span className="h-12 px-3.5 rounded-xl border border-[#E3D5BE] bg-[#FAF6EC] text-[14px] font-bold text-[#2B1B12] inline-flex items-center">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      value={phoneInput}
+                      onChange={(e) => setPhoneInput(e.target.value)}
+                      placeholder="98765 43210"
+                      className="flex-1 h-12 px-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
+                    />
+                  </div>
+                  <p className="text-[12px] text-[#6B584C]">
+                    Verified via Google Firebase SMS. Include country code (e.g. +1...) for non-India numbers.
+                  </p>
+                </div>
+
+                {error && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[13px] text-red-700 font-medium">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Send SMS OTP</span>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
+                <div className="flex items-center justify-between text-[12px] text-[#6B584C]">
+                  <span>SMS sent to <b>{formatPhoneE164(phoneInput)}</b></span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhoneOtpSent(false);
+                      setPhoneOtpCode('');
+                      setPhoneConfirmation(null);
+                      setError('');
+                    }}
+                    className="font-bold text-[#6E1414] hover:underline cursor-pointer"
+                  >
+                    Change number
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
+                    Your Name (Optional)
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={phoneName}
+                      onChange={(e) => setPhoneName(e.target.value)}
+                      placeholder="Aarav Sharma"
+                      className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
+                    6-Digit SMS Code
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      autoFocus
+                      value={phoneOtpCode}
+                      onChange={(e) => setPhoneOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="123456"
+                      className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] font-mono tracking-[0.35em] text-[16px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414]"
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[13px] text-red-700 font-medium">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || phoneOtpCode.length < 6}
+                  className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Verify &amp; Continue</span>
+                </button>
+              </form>
+            )
           ) : (
             <form onSubmit={handleStaffPinLogin} className="space-y-4">
               <div className="space-y-1.5">
@@ -514,6 +756,9 @@ export function UnifiedLoginPage({
               </button>
             </form>
           )}
+
+          {/* Invisible reCAPTCHA anchor for Firebase Phone Auth */}
+          <div id="firebase-recaptcha-container" />
 
           {/* Divider + Google Sign-In */}
           <div className="relative py-1">
