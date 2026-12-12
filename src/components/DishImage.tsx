@@ -84,7 +84,7 @@ export function DishImage({
         {item.name}
       </span>
       <span className="mt-1.5 font-sans font-semibold text-[10px] leading-none tracking-[0.1em] uppercase text-[#6B584C]">
-        {item.category}
+        {/^[0-9a-f-]{20,}$/i.test(item.category || '') ? item.code || 'MENU' : item.category}
       </span>
     </div>
   );

@@ -854,25 +854,29 @@ export function RegisterView({
               const itemActiveLines = activeLines.filter((l) => l.menuItemId === item.id);
               const selectedQty = itemActiveLines.reduce((sum, l) => sum + l.quantity, 0);
               const lastUnsentLine = [...itemActiveLines].reverse().find((l) => !l.sent);
+              const lastActiveLine = itemActiveLines[itemActiveLines.length - 1];
 
               const tileStepper = selectedQty > 0 ? (
                 <div
                   className="inline-flex items-center gap-1 rounded-lg bg-[#6E1414] text-white px-1 py-0.5 shadow-sm"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {lastUnsentLine && (
-                    <button
-                      type="button"
-                      aria-label={`Remove one ${item.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
+                  <button
+                    type="button"
+                    aria-label={`Remove one ${item.name}`}
+                    title={lastUnsentLine ? `Remove one ${item.name}` : `Void sent ${item.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (lastUnsentLine) {
                         handleUpdateLineQuantity(lastUnsentLine.id, -1);
-                      }}
-                      className="w-6 h-6 rounded flex items-center justify-center hover:bg-[#550E0E] text-[14px] font-bold leading-none"
-                    >
-                      −
-                    </button>
-                  )}
+                      } else if (lastActiveLine) {
+                        setVoidingLine(lastActiveLine);
+                      }
+                    }}
+                    className="w-6 h-6 rounded flex items-center justify-center hover:bg-[#550E0E] text-[14px] font-bold leading-none cursor-pointer"
+                  >
+                    −
+                  </button>
                   <span className="min-w-[18px] text-center text-[12px] font-bold tabular-nums px-0.5">
                     {selectedQty}
                   </span>
