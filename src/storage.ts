@@ -1113,10 +1113,11 @@ export function useStorage() {
       if (Array.isArray(tablesRes) && tablesRes.length > 0) {
         setTablesState((prev) => {
           const prevByNum = new Map(prev.map((t) => [t.number, t]));
-          const cloudTables: RestaurantTable[] = tablesRes.map((t: any, idx: number) => {
+          const dedupByNum = new Map<number, RestaurantTable>();
+          tablesRes.forEach((t: any, idx: number) => {
             const parsedNum = Number(String(t.label || '').replace(/[^\d]/g, '')) || idx + 1;
             const prevMatch = prevByNum.get(parsedNum);
-            return {
+            const candidate: RestaurantTable = {
               id: t.id,
               number: parsedNum,
               capacity: Number(t.seats) > 0 ? Math.round(Number(t.seats)) : 4,
@@ -1127,7 +1128,12 @@ export function useStorage() {
               currentGuestCount: prevMatch?.currentGuestCount ?? null,
               seatedAt: prevMatch?.seatedAt ?? null,
             };
+            // Prefer canonical "T1" label if both "1" and "T1" exist in DB
+            if (!dedupByNum.has(parsedNum) || String(t.label || '').toUpperCase().startsWith('T')) {
+              dedupByNum.set(parsedNum, candidate);
+            }
           });
+          const cloudTables = Array.from(dedupByNum.values()).sort((a, b) => a.number - b.number);
           const normalized = normalizeTables(cloudTables);
           writeKey(STORAGE_KEYS.TABLES, JSON.stringify(normalized));
           return normalized;

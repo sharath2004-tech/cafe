@@ -164,12 +164,22 @@ class TableSync(BaseModel):
 @router.put("/tables/sync")
 def sync_tables(tables: list[TableSync], ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
     oid = ctx.outlet_id
-    existing = {t.label: t for t in db.scalars(select(DiningTable).where(DiningTable.outlet_id == oid))}
+    rows = list(db.scalars(select(DiningTable).where(DiningTable.outlet_id == oid)))
+    existing_by_norm: dict[str, DiningTable] = {}
+    for r in rows:
+        num = r.label.strip().lstrip("Tt").strip()
+        key = f"T{num}" if num.isdigit() else r.label.strip().upper()
+        # Prefer canonical T-prefixed row if both exist
+        if key not in existing_by_norm or r.label.upper().startswith("T"):
+            existing_by_norm[key] = r
     for t in tables:
-        row = existing.get(t.label)
+        num = t.label.strip().lstrip("Tt").strip()
+        norm_label = f"T{num}" if num.isdigit() else t.label.strip().upper()[:20]
+        row = existing_by_norm.get(norm_label)
         if not row:
-            row = DiningTable(outlet_id=oid, label=t.label)
+            row = DiningTable(outlet_id=oid, label=norm_label)
             db.add(row)
+            existing_by_norm[norm_label] = row
         row.section, row.seats, row.x, row.y = t.section, t.seats, t.x, t.y
     db.commit()
     return {"ok": True}

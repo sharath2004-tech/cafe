@@ -329,7 +329,7 @@ export function pushTables(tables: RestaurantTable[]) {
   api('/tables/sync', {
     method: 'PUT',
     json: tables.map((t) => ({
-      label: String(t.number),
+      label: `T${t.number}`,
       section: t.area || 'Main',
       seats: t.capacity || 4,
       x: 0,
