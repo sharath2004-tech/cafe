@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import (DiningTable, MenuItem, Order, OrderItem, OrderStatus, OrderType, Outlet,
+from ..models import (DiningTable, Kot, MenuItem, Order, OrderItem, OrderStatus, OrderType, Outlet,
                       SubStatus)
 from ..services.gst import compute_totals
 from ..services.hub import hub
@@ -175,12 +175,40 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
     ids = {l.menu_item_id for l in p.lines}
     menu = {m.id: m for m in db.scalars(select(MenuItem).where(
         MenuItem.outlet_id == outlet.id, MenuItem.id.in_(ids), MenuItem.available))}
-    oid = uuid.uuid4()
-    order = Order(id=oid, outlet_id=outlet.id, table_id=table.id if table else None,
-                  order_type=OrderType.DINE_IN if table else OrderType.ONLINE,
-                  source="WHATSAPP" if p.source == "WHATSAPP" else "WEB",
-                  status=OrderStatus.PENDING_ACCEPT, customer_name=p.customer_name,
-                  customer_phone=p.customer_phone)
+
+    # Table QR Dine-In Running Tab: append to existing open table order if one exists
+    existing_tab = None
+    if table:
+        from sqlalchemy.orm import selectinload
+        existing_tab = db.scalar(
+            select(Order)
+            .options(selectinload(Order.items))
+            .where(
+                Order.outlet_id == outlet.id,
+                Order.table_id == table.id,
+                Order.status.in_([OrderStatus.PENDING_ACCEPT, OrderStatus.RUNNING]),
+            )
+            .order_by(Order.created_at.desc())
+        )
+
+    is_running_tab = existing_tab is not None
+    if existing_tab:
+        order = existing_tab
+        oid = order.id
+        order.status = OrderStatus.PENDING_ACCEPT
+        if p.customer_name and not order.customer_name:
+            order.customer_name = p.customer_name
+        if p.customer_phone and not order.customer_phone:
+            order.customer_phone = p.customer_phone
+    else:
+        oid = uuid.uuid4()
+        order = Order(id=oid, outlet_id=outlet.id, table_id=table.id if table else None,
+                      order_type=OrderType.DINE_IN if table else OrderType.ONLINE,
+                      source="WHATSAPP" if p.source == "WHATSAPP" else "WEB",
+                      status=OrderStatus.PENDING_ACCEPT, customer_name=p.customer_name,
+                      customer_phone=p.customer_phone)
+
+    new_items_added: list[OrderItem] = []
     for l in p.lines:
         m = menu.get(l.menu_item_id)
         if not m:
@@ -194,10 +222,16 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
         picked = [a for a in m.addons if a["name"] in l.addons]
         price += sum(float(a["price"]) for a in picked)
         rate = float(m.tax_rate if m.tax_rate is not None else outlet.default_gst_rate)
-        order.items.append(OrderItem(id=uuid.uuid4(), outlet_id=outlet.id, menu_item_id=m.id, name=m.name,
-                                     variant=l.variant, addons=[a["name"] for a in picked], qty=l.qty,
-                                     unit_price=price, tax_rate=rate))
-    t = compute_totals([{"qty": i.qty, "unit_price": i.unit_price, "tax_rate": i.tax_rate} for i in order.items], "FLAT", 0)
+        oi = OrderItem(id=uuid.uuid4(), outlet_id=outlet.id, menu_item_id=m.id, name=m.name,
+                       variant=l.variant, addons=[a["name"] for a in picked], qty=l.qty,
+                       unit_price=price, tax_rate=rate)
+        order.items.append(oi)
+        new_items_added.append(oi)
+    t = compute_totals(
+        [{"qty": i.qty, "unit_price": i.unit_price, "tax_rate": i.tax_rate, "is_void": i.is_void} for i in order.items],
+        "FLAT",
+        0,
+    )
     dcfg = _delivery_config(outlet)
     delivery_fee = 0.0
     extra_fee = 0.0
@@ -225,6 +259,7 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
         "extra_charge": extra_fee,
         "payment_method": pay_method,
         "upi_id": outlet.upi_id or "",
+        "running_tab": is_running_tab,
     }
     if p.pay_online and pay_method == "UPI" and settings.razorpay_key_id:
         async with httpx.AsyncClient(timeout=15) as c:
@@ -235,7 +270,8 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
             raise HTTPException(502, "Payment gateway error")
         order.razorpay_order_id = r.json()["id"]
         resp |= {"razorpay_order_id": order.razorpay_order_id, "razorpay_key": settings.razorpay_key_id}
-    db.add(order)
+    if not is_running_tab:
+        db.add(order)
     db.commit()
     if not order.razorpay_order_id:  # Direct UPI & COD orders are announced immediately to Cashier
         await hub.emit(
@@ -244,6 +280,19 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
             announce(order, table.label if table else None, pay_method, p.delivery_address.strip(), p.upi_ref.strip()),
         )
     return resp
+
+
+def _latest_kot_statuses(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    if not order_ids:
+        return {}
+    kots = db.scalars(
+        select(Kot).where(Kot.order_id.in_(order_ids)).order_by(Kot.printed_at.desc())
+    ).all()
+    out: dict[uuid.UUID, str] = {}
+    for k in kots:
+        if k.order_id not in out:
+            out[k.order_id] = k.status
+    return out
 
 
 @router.get("/{slug}/orders/by-phone")
@@ -258,22 +307,51 @@ def customer_orders_by_phone(slug: str, phone: str, db: Session = Depends(get_db
     tail = cleaned[-10:]
     rows = db.scalars(
         select(Order)
-        .options(selectinload(Order.items))
+        .options(selectinload(Order.items), selectinload(Order.table))
         .where(Order.outlet_id == outlet.id, Order.customer_phone.like(f"%{tail}"))
         .order_by(Order.created_at.desc())
         .limit(30)
     ).all()
+    kot_map = _latest_kot_statuses(db, [o.id for o in rows])
     return [
         {
             "id": str(o.id),
             "cafe_name": outlet.name,
             "status": o.status.value if hasattr(o.status, "value") else str(o.status),
+            "kot_status": kot_map.get(o.id),
+            "table_label": o.table.label if getattr(o, "table", None) else None,
             "total": float(o.total),
             "created_at": o.created_at.isoformat() if o.created_at else None,
-            "items": [{"name": i.name, "qty": i.qty, "price": float(i.unit_price)} for i in o.items],
+            "items": [{"name": i.name, "qty": i.qty, "price": float(i.unit_price)} for i in o.items if not i.is_void],
         }
         for o in rows
     ]
+
+
+@router.get("/{slug}/orders/{order_id}")
+def customer_order_status(slug: str, order_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Fetch live status & kitchen progress for a single customer/table order."""
+    from sqlalchemy.orm import selectinload
+
+    outlet = _outlet(db, slug)
+    o = db.scalar(
+        select(Order)
+        .options(selectinload(Order.items), selectinload(Order.table))
+        .where(Order.id == order_id, Order.outlet_id == outlet.id)
+    )
+    if not o:
+        raise HTTPException(404, "Order not found")
+    kot_map = _latest_kot_statuses(db, [o.id])
+    return {
+        "id": str(o.id),
+        "cafe_name": outlet.name,
+        "status": o.status.value if hasattr(o.status, "value") else str(o.status),
+        "kot_status": kot_map.get(o.id),
+        "table_label": o.table.label if getattr(o, "table", None) else None,
+        "total": float(o.total),
+        "created_at": o.created_at.isoformat() if o.created_at else None,
+        "items": [{"name": i.name, "qty": i.qty, "price": float(i.unit_price)} for i in o.items if not i.is_void],
+    }
 
 
 @router.post("/razorpay/webhook")

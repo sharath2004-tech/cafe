@@ -581,7 +581,7 @@ export function RegisterView({
     }
   };
 
-  const handleRecordPayment = (newPayments: PaymentRecord[]) => {
+  const handleRecordPayment = (newPayments: PaymentRecord[], closeAfter = false) => {
     const nowIso = new Date().toISOString();
     const updatedPayments = [...currentOrder.payments, ...newPayments];
     const desc = newPayments
@@ -591,7 +591,7 @@ export function RegisterView({
       )
       .join(', ');
 
-    recalcAndUpdate({
+    const nextOrder: Order = {
       ...currentOrder,
       shiftId: currentOrder.shiftId || currentShift?.id || null,
       payments: updatedPayments,
@@ -603,8 +603,15 @@ export function RegisterView({
           operatorName: activeOperator.name,
         },
       ],
-    });
-    onShowToast('Payment recorded successfully', 'success');
+    };
+
+    const updated = recalculateOrderTotals(nextOrder, settings, menuItemsMap, discountRulesMap);
+    onUpdateOrder(updated);
+    if (closeAfter) {
+      onCloseOrder(updated);
+    } else {
+      onShowToast('Payment recorded successfully', 'success');
+    }
   };
 
   const handleTypeChange = (type: 'dine_in' | 'takeaway') => {
@@ -1003,7 +1010,7 @@ export function RegisterView({
 
       {/* RIGHT: ORDER TICKET PANEL */}
       <div
-        className={`w-full md:w-[360px] lg:w-[400px] bg-[#FFFFFF] border-l border-[#E3D5BE] flex-col h-full shrink-0 ${
+        className={`w-full md:w-[360px] lg:w-[400px] bg-[#FFFFFF] border-l border-[#E3D5BE] flex-col flex-1 md:flex-none min-h-0 md:h-full overflow-y-auto md:overflow-hidden shrink-0 ${
           mobileView === 'ticket' ? 'flex' : 'hidden md:flex'
         }`}
       >
@@ -1350,7 +1357,7 @@ export function RegisterView({
         </div>
 
         {/* Footer Totals & Actions */}
-        <div className="p-3.5 border-t border-[#E3D5BE] bg-[#FAF6EE] flex flex-col gap-3 shrink-0">
+        <div className="p-3 pb-4 border-t border-[#E3D5BE] bg-[#FAF6EE] flex flex-col gap-2.5 shrink-0">
           <div>
             <label className="text-[11px] font-semibold text-[#6B584C] uppercase tracking-wider block mb-1">
               Preparation note (Kitchen / Allergens)
@@ -1468,6 +1475,7 @@ export function RegisterView({
         settings={settings}
         onClose={() => setIsPaymentOpen(false)}
         onRecordPayment={handleRecordPayment}
+        onCloseOrder={onCloseOrder}
         onKeepDue={(ord) => {
           onCloseOrder(ord);
           onShowToast(`Saved ${formatCents(Math.max(0, ord.totalDueCents - ord.amountPaidCents))} as Due under ${ord.customerName || 'customer'}. Send bill anytime from Customers.`, 'info');
@@ -1527,14 +1535,49 @@ export function RegisterView({
           </button>
         </div>
         <div className="p-4 space-y-3 overflow-y-auto">
+          {/* 1-Tap Walk-in Guest (no details required for random cafe visitors) */}
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateOrder({ ...currentOrder, customerId: null, customerName: 'Walk-in Guest' });
+              setIsCustomerPickerOpen(false);
+            }}
+            className="w-full p-3 rounded-lg border-2 border-[#256044]/30 bg-[#EAF5EE] hover:bg-[#dceee2] text-left flex items-center justify-between gap-2 cursor-pointer"
+          >
+            <div>
+              <div className="text-[14px] font-bold text-[#256044]">Walk-in Guest (No Details Needed)</div>
+              <div className="text-[11px] text-[#256044]/80">Fast counter billing for random cafe visitors</div>
+            </div>
+            {!currentOrder.customerId && <Check className="w-4 h-4 text-[#256044] shrink-0" />}
+          </button>
+
           <input
             type="text"
             value={customerSearch}
             onChange={(e) => setCustomerSearch(e.target.value)}
-            placeholder="Search by name or phone..."
+            placeholder="Search saved guest or type a quick name..."
             className="w-full h-11 px-3 rounded-[6px] border border-[#E3D5BE] text-[14px]"
           />
-          <div className="divide-y divide-[#E3D5BE] border border-[#E3D5BE] rounded-lg max-h-72 overflow-y-auto">
+
+          {customerSearch.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateOrder({
+                  ...currentOrder,
+                  customerId: null,
+                  customerName: customerSearch.trim(),
+                });
+                setCustomerSearch('');
+                setIsCustomerPickerOpen(false);
+              }}
+              className="w-full h-10 px-3 rounded-lg border border-[#6E1414]/40 bg-[#FDF4E7] text-[#6E1414] text-[13px] font-semibold text-left hover:bg-[#f9e7cc] cursor-pointer"
+            >
+              Use &ldquo;{customerSearch.trim()}&rdquo; for this order only
+            </button>
+          )}
+
+          <div className="divide-y divide-[#E3D5BE] border border-[#E3D5BE] rounded-lg max-h-60 overflow-y-auto">
             {currentOrder.customerId && (
               <button
                 type="button"
@@ -1547,23 +1590,29 @@ export function RegisterView({
                 Clear guest link
               </button>
             )}
-            {filteredCustomers.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => {
-                  onUpdateOrder({ ...currentOrder, customerId: c.id, customerName: c.name });
-                  setIsCustomerPickerOpen(false);
-                }}
-                className="w-full min-h-[48px] px-3 py-2 text-left hover:bg-[#FAF6EE] flex items-center justify-between"
-              >
-                <div>
-                  <div className="text-[14px] font-semibold text-[#2B1B12]">{c.name}</div>
-                  <div className="text-[12px] text-[#6B584C]">{c.phone}</div>
-                </div>
-                {currentOrder.customerId === c.id && <Check className="w-4 h-4 text-[#6E1414]" />}
-              </button>
-            ))}
+            {filteredCustomers.length === 0 ? (
+              <div className="p-4 text-center text-[12px] text-[#6B584C]">
+                No saved guests found. Use <b>Walk-in Guest</b> above for random customers, or add regulars in the <b>Customers</b> tab.
+              </div>
+            ) : (
+              filteredCustomers.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    onUpdateOrder({ ...currentOrder, customerId: c.id, customerName: c.name });
+                    setIsCustomerPickerOpen(false);
+                  }}
+                  className="w-full min-h-[48px] px-3 py-2 text-left hover:bg-[#FAF6EE] flex items-center justify-between"
+                >
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#2B1B12]">{c.name}</div>
+                    <div className="text-[12px] text-[#6B584C]">{c.phone}</div>
+                  </div>
+                  {currentOrder.customerId === c.id && <Check className="w-4 h-4 text-[#6E1414]" />}
+                </button>
+              ))
+            )}
           </div>
         </div>
       </Modal>

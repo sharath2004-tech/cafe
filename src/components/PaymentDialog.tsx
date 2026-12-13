@@ -11,7 +11,8 @@ interface PaymentDialogProps {
   activeOperator: Operator;
   settings: RestaurantSettings;
   onClose: () => void;
-  onRecordPayment: (payments: PaymentRecord[]) => void;
+  onRecordPayment: (payments: PaymentRecord[], closeAfter?: boolean) => void;
+  onCloseOrder?: (order: Order) => void;
   onKeepDue?: (order: Order) => void;
   onOpenReceipt: (order: Order) => void;
 }
@@ -26,6 +27,7 @@ export function PaymentDialog({
   settings,
   onClose,
   onRecordPayment,
+  onCloseOrder,
   onKeepDue,
   onOpenReceipt,
 }: PaymentDialogProps) {
@@ -88,7 +90,7 @@ export function PaymentDialog({
   ].filter((a) => a.value >= currentRemainingCents);
 
   // Single Cash Payment
-  const handleProcessCash = () => {
+  const handleProcessCash = (closeAfter = false) => {
     setErrorMessage(null);
     if (!isShiftOpen) {
       setErrorMessage('Cash payment blocked: No shift is currently open. Please open a shift first in the Shifts tab.');
@@ -117,7 +119,11 @@ export function PaymentDialog({
       changeDueCents: changeDue,
       methodLabel: 'Cash',
     });
-    onRecordPayment([payment]);
+    onRecordPayment([payment], closeAfter);
+    if (closeAfter) {
+      onClose();
+      return;
+    }
     setIsCompleted(true);
   };
 
@@ -133,7 +139,7 @@ export function PaymentDialog({
       : 0;
 
   // Single Card Demo Payment
-  const handleProcessCardDemo = () => {
+  const handleProcessCardDemo = (closeAfter = false) => {
     setErrorMessage(null);
     const payment: PaymentRecord = {
       id: `pay-${Date.now()}`,
@@ -151,7 +157,11 @@ export function PaymentDialog({
       changeDueCents: 0,
       methodLabel: 'UPI',
     });
-    onRecordPayment([payment]);
+    onRecordPayment([payment], closeAfter);
+    if (closeAfter) {
+      onClose();
+      return;
+    }
     setIsCompleted(true);
   };
 
@@ -270,17 +280,28 @@ export function PaymentDialog({
               </div>
             </div>
 
-            <div className="flex items-center gap-3 w-full max-w-sm">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full max-w-sm">
               <button
                 onClick={() => onOpenReceipt(order)}
-                className="flex-1 h-[44px] rounded-md border border-[#E3D5BE] bg-[#FFFFFF] text-[14px] font-medium text-[#2B1B12] flex items-center justify-center gap-2 hover:bg-[#FAF6EE] transition-colors"
+                className="flex-1 h-[44px] rounded-md border border-[#E3D5BE] bg-[#FFFFFF] text-[14px] font-medium text-[#2B1B12] flex items-center justify-center gap-2 hover:bg-[#FAF6EE] transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 Print receipt
               </button>
+              {onCloseOrder && order.serviceStatus !== 'closed' ? (
+                <button
+                  onClick={() => {
+                    onCloseOrder(order);
+                    onClose();
+                  }}
+                  className="flex-1 h-[44px] rounded-md bg-[#256044] text-white text-[14px] font-semibold hover:bg-[#1D4D36] transition-colors cursor-pointer"
+                >
+                  Close Order
+                </button>
+              ) : null}
               <button
                 onClick={onClose}
-                className="flex-1 h-[44px] rounded-md bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] transition-colors"
+                className="h-[44px] px-4 rounded-md bg-[#6E1414] text-white text-[14px] font-semibold hover:bg-[#550E0E] transition-colors cursor-pointer"
               >
                 Done
               </button>
@@ -363,14 +384,24 @@ export function PaymentDialog({
                   </span>
                 </div>
 
-                <button
-                  onClick={handleProcessCardDemo}
-                  disabled={currentRemainingCents <= 0}
-                  className="h-[48px] rounded-md bg-[#6E1414] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center justify-center gap-2"
-                >
-                  <CreditCard className="w-5 h-5" />
-                  Confirm UPI payment ({formatCents(currentRemainingCents + cardTipCents)})
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    onClick={() => handleProcessCardDemo(false)}
+                    disabled={currentRemainingCents <= 0}
+                    className="h-[48px] rounded-md border border-[#6E1414] bg-white disabled:opacity-50 text-[#6E1414] text-[14px] font-semibold hover:bg-[#FDF4E7] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    Record UPI ({formatCents(currentRemainingCents + cardTipCents)})
+                  </button>
+                  <button
+                    onClick={() => handleProcessCardDemo(true)}
+                    disabled={currentRemainingCents <= 0}
+                    className="h-[48px] rounded-md bg-[#256044] disabled:opacity-50 text-white text-[14px] font-semibold hover:bg-[#1D4D36] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Pay UPI &amp; Close Order
+                  </button>
+                </div>
               </div>
             )}
 
@@ -427,14 +458,24 @@ export function PaymentDialog({
                   </span>
                 </div>
 
-                <button
-                  onClick={handleProcessCash}
-                  disabled={!isShiftOpen || tenderedCents < currentRemainingCents}
-                  className="h-[48px] rounded-md bg-[#6E1414] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center justify-center gap-2"
-                >
-                  <DollarSign className="w-5 h-5" />
-                  Record Cash Payment
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    onClick={() => handleProcessCash(false)}
+                    disabled={!isShiftOpen || currentRemainingCents <= 0 || tenderedCents < currentRemainingCents}
+                    className="h-[48px] rounded-md border border-[#6E1414] bg-white disabled:opacity-50 text-[#6E1414] text-[14px] font-semibold hover:bg-[#FDF4E7] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <DollarSign className="w-4 h-4" />
+                    Record Cash Only
+                  </button>
+                  <button
+                    onClick={() => handleProcessCash(true)}
+                    disabled={!isShiftOpen || currentRemainingCents <= 0 || tenderedCents < currentRemainingCents}
+                    className="h-[48px] rounded-md bg-[#256044] disabled:opacity-50 text-white text-[14px] font-semibold hover:bg-[#1D4D36] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Pay Cash &amp; Close Order
+                  </button>
+                </div>
               </div>
             )}
 

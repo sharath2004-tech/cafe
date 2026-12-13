@@ -202,7 +202,8 @@ async def accept(order_id: uuid.UUID, kot_id: uuid.UUID | None = None,
     db.add(kot)
     db.flush()
     for i in o.items:
-        i.kot_id = kot.id
+        if i.kot_id is None and not i.is_void:
+            i.kot_id = kot.id
     o.status = OrderStatus.RUNNING
     db.commit()
     data = _serialize(o) | {"kot": {"id": str(kot.id), "kot_no": kn}}

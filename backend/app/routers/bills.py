@@ -87,8 +87,16 @@ def _upsert_vendor(db: Session, outlet_id: uuid.UUID, name: str, cost_type: Cost
 # ---------- A. Vision OCR Bill Extraction ----------
 @router.post("/extract")
 async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
+    import base64
+
     ext = Path(file.filename or "").suffix.lower()
     mime = ALLOWED_UPLOAD_EXT.get(ext)
+    if not mime and file.content_type:
+        ct = file.content_type.split(";")[0].strip().lower()
+        ct_to_ext = {v: k for k, v in ALLOWED_UPLOAD_EXT.items()}
+        if ct in ct_to_ext:
+            mime = ct
+            ext = ct_to_ext[ct]
     if not mime:
         raise HTTPException(422, "Upload an image (.jpg, .png, .webp) or PDF")
     raw = await file.read()
@@ -96,8 +104,27 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
         raise HTTPException(413, "File must be under 10 MB")
 
     key = f"{ctx.outlet_id}/bills/{uuid.uuid4()}{ext}"
-    stored = get_storage().upload_file(key, raw, mime)
-    image_url = stored.url
+    storage_provider = "inline"
+    object_key = key
+    image_url = ""
+    try:
+        storage = get_storage()
+        if storage.__class__.__name__ != "LocalDiskStorage":
+            stored = storage.upload_file(key, raw, mime)
+            image_url = stored.url
+            storage_provider = stored.storage_provider
+            object_key = stored.object_key
+    except Exception:
+        pass
+    if not image_url:
+        if mime.startswith("image/") and len(raw) <= 3_500_000:
+            b64 = base64.b64encode(raw).decode("ascii")
+            image_url = f"data:{mime};base64,{b64}"
+        else:
+            stored = get_storage().upload_file(key, raw, mime)
+            image_url = stored.url
+            storage_provider = stored.storage_provider
+            object_key = stored.object_key
 
     ocr = await extract_bill_with_vision(raw, mime)
     vendor_name = (ocr.get("vendor_name") or "").strip()
@@ -140,8 +167,8 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
         total_amount=total_amount,
         payment_mode=BillPaymentMode.CASH,
         image_url=image_url,
-        storage_provider=stored.storage_provider,
-        object_key=stored.object_key,
+        storage_provider=storage_provider,
+        object_key=object_key,
         status=BillStatus.DRAFT,
         entry_source=BillSource.OCR_UPLOAD,
         has_math_mismatch=has_math_mismatch,

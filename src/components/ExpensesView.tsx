@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, getSession } from '../lib/backend';
+import { api, API_BASE, getSession } from '../lib/backend';
 import { BillReviewModal } from './expenses/BillReviewModal';
 import {
   ALL_EXPENSE_CATEGORIES,
@@ -85,16 +85,52 @@ export function ExpensesView({
     );
   }
 
+  const prepareBillFile = async (file: File): Promise<File> => {
+    if (!file.type.startsWith('image/')) return file;
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve(file);
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(file);
+        img.onload = () => {
+          const maxDim = 1600;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(file);
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) return resolve(file);
+              const safeName = (file.name || 'bill-photo').replace(/\.[^.]+$/, '') + '.jpg';
+              resolve(new File([blob], safeName, { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            0.85
+          );
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
   const handleUploadExtract = async (file: File) => {
     setExtracting(true);
     try {
+      const prepared = await prepareBillFile(file);
       const form = new FormData();
-      form.set('file', file);
-      const base = (import.meta as any).env?.VITE_API_URL ?? '/api';
-      const r = await fetch(`${base}/expenses/extract`, {
+      form.set('file', prepared);
+      const freshToken = getSession()?.token || session.token;
+      const r = await fetch(`${API_BASE}/expenses/extract`, {
         method: 'POST',
         body: form,
-        headers: { Authorization: `Bearer ${session.token}` },
+        headers: { Authorization: `Bearer ${freshToken}` },
       });
       if (!r.ok) {
         const e = await r.json().catch(() => ({}));
@@ -102,6 +138,11 @@ export function ExpensesView({
       }
       const draft: BillRecord = await r.json();
       setReviewBill(draft);
+      if (draft.ocr_error) {
+        onShowToast(draft.ocr_error, 'warning');
+      } else {
+        onShowToast('Bill details extracted! Review & approve below.', 'success');
+      }
       loadAll();
     } catch (e) {
       onShowToast((e as Error).message, 'error');
@@ -248,12 +289,31 @@ export function ExpensesView({
             <label className="h-11 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer">
               <Upload className="w-4 h-4" />
               <span>Choose Image / PDF</span>
-              <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => e.target.files?.[0] && handleUploadExtract(e.target.files[0])} />
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) handleUploadExtract(f);
+                }}
+              />
             </label>
             <label className="h-11 px-5 rounded-lg border border-[#DEDFD8] bg-[#F7F6F3] text-[#282824] text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer">
               <Camera className="w-4 h-4" />
               <span>Take Photo</span>
-              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && handleUploadExtract(e.target.files[0])} />
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) handleUploadExtract(f);
+                }}
+              />
             </label>
           </div>
         </div>

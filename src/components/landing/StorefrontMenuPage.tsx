@@ -92,8 +92,53 @@ export function StorefrontMenuPage({
   const [cartOpen, setCartOpen] = useState(openCartInitially);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderPlacedMethod, setOrderPlacedMethod] = useState<'UPI' | 'COD'>('UPI');
+  const [orderAddedToTab, setOrderAddedToTab] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
+
+  // Live Order Progress Tracker (persisted across refresh & auto-polled every 8s)
+  const activeOrderKey = `storefront_active_order_${activeSlug}`;
+  const [trackedOrderId, setTrackedOrderId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(`storefront_active_order_${activeSlug}`);
+    } catch {
+      return null;
+    }
+  });
+  const [liveOrder, setLiveOrder] = useState<{
+    id: string;
+    status: string;
+    kot_status?: string | null;
+    table_label?: string | null;
+    total: number;
+    items: { name: string; qty: number }[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!trackedOrderId) {
+      setLiveOrder(null);
+      return;
+    }
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const r = await fetch(
+          `${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders/${encodeURIComponent(trackedOrderId)}`
+        );
+        if (!r.ok || stopped) return;
+        const data = await r.json();
+        if (!stopped && data?.id) setLiveOrder(data);
+      } catch {
+        // ignore transient errors
+      }
+    };
+    poll();
+    const t = window.setInterval(poll, 8000);
+    return () => {
+      stopped = true;
+      window.clearInterval(t);
+    };
+  }, [trackedOrderId, activeSlug]);
 
   // Customer Profile, Default Location & Order History (Swiggy/Zomato style)
   const [profile, setProfile] = useState<CustomerProfileData>(() => loadCustomerProfile());
@@ -464,7 +509,16 @@ export function StorefrontMenuPage({
         setCheckoutError(typeof data?.detail === 'string' ? data.detail : 'Unable to place order right now.');
         return;
       }
-      if (data?.order_id) createdOrderId = String(data.order_id);
+      if (data?.order_id) {
+        createdOrderId = String(data.order_id);
+        setTrackedOrderId(createdOrderId);
+        try {
+          localStorage.setItem(activeOrderKey, createdOrderId);
+        } catch {
+          // ignore
+        }
+      }
+      setOrderAddedToTab(Boolean(data?.running_tab));
       const nextProfile = recordCustomerOrder(profile, {
         id: createdOrderId,
         cafeSlug: activeSlug,
@@ -472,7 +526,7 @@ export function StorefrontMenuPage({
         createdAt: new Date().toISOString(),
         status: paymentMethod === 'COD' ? 'PENDING_ACCEPT' : 'CONFIRMED',
         paymentMethod,
-        total: grandTotal,
+        total: Number(data?.total) || grandTotal,
         address: deliveryAddress.trim(),
         phone: phoneDigits,
         items: cart.map((c) => ({ slug: c.slug, name: c.name, price: c.price, qty: c.qty, image: c.image })),
@@ -586,6 +640,107 @@ export function StorefrontMenuPage({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-5">
+        {/* Live Customer Order Progress Bar & Table Running Tab Banner */}
+        {liveOrder && (
+          (() => {
+            const st = String(liveOrder.status || '').toUpperCase();
+            const kst = String(liveOrder.kot_status || '').toUpperCase();
+            const isRejected = st === 'REJECTED' || st === 'CANCELLED';
+            const isDone = st === 'PAID' || st === 'BILLED';
+            const stepIndex = isRejected
+              ? -1
+              : isDone
+              ? 3
+              : kst === 'READY' || kst === 'SERVED'
+              ? 2
+              : st === 'RUNNING' || kst === 'PREPARING' || kst === 'PENDING'
+              ? 1
+              : 0;
+            const steps = ['Order Placed', 'Preparing', 'Ready', 'Completed'];
+            const statusHeadline = isRejected
+              ? 'Order was declined by the cafe'
+              : stepIndex === 3
+              ? 'Order Completed — Thank you!'
+              : stepIndex === 2
+              ? liveOrder.table_label
+                ? `Ready! Being served to Table ${liveOrder.table_label}`
+                : 'Your order is Ready!'
+              : stepIndex === 1
+              ? 'Accepted · Kitchen is preparing your food'
+              : 'Waiting for cafe confirmation…';
+
+            return (
+              <div className="bg-white rounded-2xl border-2 border-[#6E1414]/25 p-4 shadow-sm space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`w-2.5 h-2.5 rounded-full ${isRejected ? 'bg-[#AD3030]' : isDone ? 'bg-[#256044]' : 'bg-[#6E1414] animate-pulse'}`} />
+                      <span className="font-bold text-[14px] text-[#2B1B12]">{statusHeadline}</span>
+                      {liveOrder.table_label && !isDone && !isRejected && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#FDF4E7] border border-[#6E1414]/30 text-[#6E1414] text-[11px] font-bold">
+                          Table {liveOrder.table_label} Running Tab
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[12px] text-[#6B584C] mt-0.5">
+                      {(liveOrder.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ')} · <b>₹{Math.round(liveOrder.total)}</b>
+                      {orderAddedToTab && liveOrder.table_label ? ' · Added to your running tab' : ''}
+                    </p>
+                  </div>
+                  {(isDone || isRejected) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTrackedOrderId(null);
+                        setLiveOrder(null);
+                        try {
+                          localStorage.removeItem(activeOrderKey);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      aria-label="Dismiss order tracker"
+                      className="p-1 text-[#6B584C] hover:text-[#2B1B12] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {!isRejected && (
+                  <div className="grid grid-cols-4 gap-1.5 pt-1">
+                    {steps.map((label, idx) => {
+                      const active = idx <= stepIndex;
+                      return (
+                        <div key={label} className="space-y-1">
+                          <div
+                            className={`h-1.5 rounded-full transition-colors ${
+                              active ? 'bg-[#256044]' : 'bg-[#E3D5BE]'
+                            }`}
+                          />
+                          <div
+                            className={`text-[10px] sm:text-[11px] font-semibold truncate ${
+                              active ? 'text-[#256044]' : 'text-[#6B584C]'
+                            }`}
+                          >
+                            {label}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {isDineInTable && !isDone && !isRejected && (
+                  <p className="text-[11px] text-[#6B584C] bg-[#FAF6EC] rounded-lg px-3 py-1.5">
+                    Want more dishes? Just add them to your cart and place again — they&apos;ll be added to your <b>Table {cleanTableLabel} running tab</b> automatically.
+                  </p>
+                )}
+              </div>
+            );
+          })()
+        )}
+
         {/* Category Pills */}
         <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {categories.map((cat) => (
