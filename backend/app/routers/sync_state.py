@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Category, DiningTable, MenuItem, Outlet, OutletState, Role
+from ..models import Category, DiningTable, MenuItem, Order, Outlet, OutletState, Role, User
 from ..security import Ctx, roles, tenant_ctx
+from ..services.hub import hub
 from ..services.storage_svc import get_storage
 
 router = APIRouter(tags=["sync"])
@@ -188,7 +189,83 @@ def sync_tables(tables: list[TableSync], ctx: Ctx = Depends(staff), db: Session 
 @router.get("/state")
 def get_all_state(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
     rows = db.scalars(select(OutletState).where(OutletState.outlet_id == ctx.outlet_id))
-    return {r.key: r.data for r in rows}
+    out: dict[str, Any] = {r.key: r.data for r in rows}
+
+    # Build a single unified cloud customer list (saved POS customers + registered app customers + order customers)
+    saved_customers = out.get("customers") if isinstance(out.get("customers"), list) else []
+    merged_customers: list[dict[str, Any]] = [dict(c) for c in saved_customers if isinstance(c, dict)]
+    seen_emails = {str(c.get("email") or "").strip().lower() for c in merged_customers if c.get("email")}
+    seen_phones = {"".join(ch for ch in str(c.get("phone") or "") if ch.isdigit())[-10:] for c in merged_customers if c.get("phone")}
+    seen_phones.discard("")
+    seen_names = {str(c.get("name") or "").strip().lower() for c in merged_customers if c.get("name")}
+
+    # Add registered mobile/web customers for this outlet
+    app_users = db.scalars(
+        select(User).where(User.outlet_id == ctx.outlet_id, User.role == Role.CUSTOMER, User.active)
+    ).all()
+    for u in app_users:
+        em = (u.email or "").strip().lower()
+        ph = "".join(ch for ch in (u.phone or "") if ch.isdigit())[-10:]
+        nm = (u.name or "").strip().lower()
+        if (em and em in seen_emails) or (ph and ph in seen_phones) or (not em and not ph and nm in seen_names):
+            continue
+        if em:
+            seen_emails.add(em)
+        if ph:
+            seen_phones.add(ph)
+        if nm:
+            seen_names.add(nm)
+        merged_customers.append({
+            "id": f"user-{u.id}",
+            "name": u.name,
+            "phone": u.phone or "",
+            "email": u.email or "",
+            "serviceNotes": "App customer",
+            "orderCount": 0,
+            "totalOrdersCount": 0,
+            "netPaidCents": 0,
+            "totalSpendCents": 0,
+            "lastVisit": None,
+            "lastVisitAt": None,
+            "createdAt": u.created_at.isoformat() if u.created_at else None,
+        })
+
+    # Add customers who placed phone/web orders with a phone number
+    order_rows = db.scalars(
+        select(Order)
+        .where(Order.outlet_id == ctx.outlet_id, Order.customer_name != "")
+        .order_by(Order.created_at.desc())
+        .limit(300)
+    ).all()
+    for o in order_rows:
+        ph_raw = (o.customer_phone or "").strip()
+        ph = "".join(ch for ch in ph_raw if ch.isdigit())[-10:]
+        nm_raw = (o.customer_name or "").strip()
+        nm = nm_raw.lower()
+        if not nm_raw or nm in ("walk-in guest", "guest customer", "online guest"):
+            continue
+        if (ph and ph in seen_phones) or (not ph and nm in seen_names):
+            continue
+        if ph:
+            seen_phones.add(ph)
+        seen_names.add(nm)
+        merged_customers.append({
+            "id": f"ord-cust-{ph or o.id}",
+            "name": nm_raw,
+            "phone": ph_raw,
+            "email": "",
+            "serviceNotes": "Online order customer",
+            "orderCount": 1,
+            "totalOrdersCount": 1,
+            "netPaidCents": int(round(float(o.total or 0) * 100)),
+            "totalSpendCents": int(round(float(o.total or 0) * 100)),
+            "lastVisit": o.created_at.isoformat() if o.created_at else None,
+            "lastVisitAt": o.created_at.isoformat() if o.created_at else None,
+            "createdAt": o.created_at.isoformat() if o.created_at else None,
+        })
+
+    out["customers"] = merged_customers
+    return out
 
 
 class StateIn(BaseModel):
@@ -196,7 +273,7 @@ class StateIn(BaseModel):
 
 
 @router.put("/state/{key}")
-def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
+async def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
     if key not in ALLOWED_STATE_KEYS:
         raise HTTPException(422, f"Unsupported state key: {key}")
     row = db.scalar(select(OutletState).where(OutletState.outlet_id == ctx.outlet_id, OutletState.key == key))
@@ -206,4 +283,5 @@ def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session = Dep
     else:
         row.data = p.data
     db.commit()
+    await hub.emit(ctx.outlet_id, "state.updated", {"key": key})
     return {"ok": True}

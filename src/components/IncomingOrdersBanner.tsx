@@ -162,6 +162,9 @@ export function IncomingOrdersBanner({
             data.available ? 'info' : 'warning'
           );
         }
+        if (event === 'state.updated') {
+          window.dispatchEvent(new Event('cafe-cloud-state-updated'));
+        }
       };
       ws.onopen = () => {
         opened = true;

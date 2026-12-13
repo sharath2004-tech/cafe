@@ -255,6 +255,16 @@ export function App() {
     }
   }, [cloudSession?.outlet?.id, cloudSession?.role, route.kind === 'app' ? route.nav : '']); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const onCloudStateUpdated = () => {
+      if (cloudSession?.outlet && cloudSession.role !== 'CUSTOMER') {
+        hydrateFromCloud().catch(() => undefined);
+      }
+    };
+    window.addEventListener('cafe-cloud-state-updated', onCloudStateUpdated);
+    return () => window.removeEventListener('cafe-cloud-state-updated', onCloudStateUpdated);
+  }, [cloudSession?.outlet?.id, cloudSession?.role, hydrateFromCloud]);
+
   const showToast = (
     message: string,
     type: 'info' | 'success' | 'warning' | 'error' = 'info'
