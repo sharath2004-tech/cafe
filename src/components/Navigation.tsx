@@ -279,14 +279,14 @@ export function Navigation({
     ));
 
   return (
-    <div className="flex-1 flex flex-col w-full h-screen overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="flex-1 flex flex-col w-full h-[100dvh] overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       {/* 56px Top Bar */}
-      <header className="h-[56px] bg-[#FFFFFF] border-b border-[#E3D5BE] px-4 flex items-center justify-between z-20 shrink-0 select-none no-print">
-        <div className="flex items-center gap-3">
+      <header className="h-[56px] bg-[#FFFFFF] border-b border-[#E3D5BE] px-2.5 sm:px-4 flex items-center justify-between gap-2 z-20 shrink-0 select-none no-print">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="md:hidden w-11 h-11 -ml-2 rounded-lg text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
+            className="md:hidden w-10 h-10 -ml-1 rounded-lg text-[#2B1B12] hover:bg-[#FAF6EE] flex items-center justify-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]"
             aria-label="Open navigation menu"
           >
             <HamburgerIcon className="w-5 h-5 text-[#2B1B12]" />
@@ -295,25 +295,25 @@ export function Navigation({
           <a
             href="#/"
             aria-label={`${restaurantName}, back to the overview`}
-            className="flex items-center gap-2.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] focus-visible:ring-offset-2"
           >
             <img
               src="/urban-crave-logo.jpg"
               alt={restaurantName}
-              className="w-9 h-9 rounded-full border-2 border-[#B88635] object-cover shrink-0 shadow-sm"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-[#B88635] object-cover shrink-0 shadow-sm"
             />
-            <div className="flex flex-col">
-              <span className="font-bold text-[17px] leading-tight text-[#2B1B12] tracking-tight font-serif">
+            <div className="flex flex-col min-w-0">
+              <span className="font-bold text-[15px] sm:text-[17px] leading-tight text-[#2B1B12] tracking-tight font-serif truncate">
                 {restaurantName}
               </span>
-              <span className="text-[11px] leading-none text-[#B88635] font-semibold tracking-wide uppercase">
+              <span className="hidden sm:block text-[11px] leading-none text-[#B88635] font-semibold tracking-wide uppercase truncate">
                 The Kitchen · Continental · Italian · Chinese
               </span>
             </div>
           </a>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[12px]">
             <span
               className={`w-2 h-2 rounded-full ${
@@ -350,19 +350,20 @@ export function Navigation({
           </button>
 
           {/* Locked Role Badge + Switch Role (requires re-login / PIN) */}
-          <div className="flex items-center gap-2">
-            <div className="h-[40px] px-3 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[#2B1B12] text-[12px] font-semibold flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="h-[36px] sm:h-[40px] px-2 sm:px-3 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[#2B1B12] text-[11px] sm:text-[12px] font-semibold flex items-center gap-1.5">
               <Cloud className="w-3.5 h-3.5 text-[#6E1414] shrink-0" />
-              <span className="max-w-[160px] truncate">{cloudLabel || activeOperator.name}</span>
+              <span className="max-w-[78px] sm:max-w-[160px] truncate">{cloudLabel || activeOperator.name}</span>
             </div>
             {onOpenCloudLogin && (
               <button
                 type="button"
                 onClick={onOpenCloudLogin}
-                className="h-[40px] px-3 rounded-md bg-white border border-[#E3D5BE] text-[#6E1414] text-[12px] font-bold hover:bg-[#FDF4E7] transition-colors cursor-pointer"
+                className="h-[36px] sm:h-[40px] px-2 sm:px-3 rounded-md bg-white border border-[#E3D5BE] text-[#6E1414] text-[11px] sm:text-[12px] font-bold hover:bg-[#FDF4E7] transition-colors cursor-pointer whitespace-nowrap"
                 title="Sign out to switch role (requires PIN or OTP)"
               >
-                Switch Role
+                <span className="sm:hidden">Switch</span>
+                <span className="hidden sm:inline">Switch Role</span>
               </button>
             )}
           </div>

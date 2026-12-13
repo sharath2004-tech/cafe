@@ -245,7 +245,7 @@ export function OwnerDashboardView({
       buckets.push({ hour: h, label: `${h12} ${suffix}`, orders: 0, guests: 0, revenueCents: 0 });
     }
     for (const ord of allOrders) {
-      const dt = new Date(ord.createdAt);
+      const dt = new Date((ord as any).openedAt || (ord as any).createdAt);
       if (Number.isNaN(dt.getTime())) continue;
       const hr = dt.getHours();
       const idx = hr - 8;
@@ -266,11 +266,11 @@ export function OwnerDashboardView({
     for (const ord of allOrders) {
       for (const line of ord.lines || []) {
         if (line.voided) continue;
-        const key = String((line as any).itemName ?? (line as any).name ?? '').trim();
+        const key = String(line.nameSnapshot ?? (line as any).itemName ?? (line as any).name ?? '').trim();
         if (!key) continue;
         const cur = byName.get(key) || { name: key, qty: 0, revenueCents: 0 };
         cur.qty += line.quantity || 1;
-        cur.revenueCents += line.lineTotalCents || line.unitPriceCents * (line.quantity || 1);
+        cur.revenueCents += line.lineTotalCents || (line.unitPriceCentsSnapshot || 0) * (line.quantity || 1);
         byName.set(key, cur);
       }
     }

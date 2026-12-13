@@ -35,6 +35,11 @@ export function PaymentDialog({
   const [splitAmountInput, setSplitAmountInput] = useState<string>('');
   const [pendingPayments, setPendingPayments] = useState<PaymentRecord[]>([]);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [completedSummary, setCompletedSummary] = useState<{
+    paidCents: number;
+    changeDueCents: number;
+    methodLabel: string;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [tipMode, setTipMode] = useState<'none' | '18' | '20' | '22' | 'custom'>('none');
   const [customTipDollars, setCustomTipDollars] = useState('');
@@ -49,16 +54,18 @@ export function PaymentDialog({
 
   useEffect(() => {
     if (isOpen && order) {
+      const rem = Math.max(0, order.totalDueCents - order.amountPaidCents);
       setActiveTab('card_demo');
-      setTenderedCents(remainingBalanceCents);
-      setSplitAmountInput((remainingBalanceCents / 100).toFixed(2));
+      setTenderedCents(rem);
+      setSplitAmountInput((rem / 100).toFixed(2));
       setPendingPayments([]);
       setIsCompleted(false);
+      setCompletedSummary(null);
       setErrorMessage(null);
       setTipMode('none');
       setCustomTipDollars('');
     }
-  }, [isOpen, order]);
+  }, [isOpen, order?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen || !order) return null;
 
@@ -67,7 +74,7 @@ export function PaymentDialog({
   // Quick tender buttons for Cash
   const quickAmounts = [
     { label: 'Exact', value: currentRemainingCents },
-    { label: '₹100', value: 2000 },
+    { label: '₹100', value: 10000 },
     { label: '₹200', value: 20000 },
     { label: '₹500', value: 50000 },
     {
@@ -105,6 +112,11 @@ export function PaymentDialog({
       operatorName: activeOperator.name,
     };
 
+    setCompletedSummary({
+      paidCents: currentRemainingCents,
+      changeDueCents: changeDue,
+      methodLabel: 'Cash',
+    });
     onRecordPayment([payment]);
     setIsCompleted(true);
   };
@@ -134,6 +146,11 @@ export function PaymentDialog({
       operatorName: activeOperator.name,
     };
 
+    setCompletedSummary({
+      paidCents: currentRemainingCents + cardTipCents,
+      changeDueCents: 0,
+      methodLabel: 'UPI',
+    });
     onRecordPayment([payment]);
     setIsCompleted(true);
   };
@@ -181,6 +198,12 @@ export function PaymentDialog({
       setErrorMessage(`Cannot complete: ${formatCents(currentRemainingCents)} remaining to be allocated.`);
       return;
     }
+    const totalSplit = pendingPayments.reduce((s, p) => s + p.amountCents, 0);
+    setCompletedSummary({
+      paidCents: totalSplit,
+      changeDueCents: 0,
+      methodLabel: 'Split Payment',
+    });
     onRecordPayment(pendingPayments);
     setIsCompleted(true);
   };
@@ -219,8 +242,14 @@ export function PaymentDialog({
             <div>
               <h4 className="text-[20px] font-bold text-[#2B1B12]">Payment Recorded</h4>
               <p className="text-[14px] text-[#6B584C] mt-1">
-                Total paid: {formatCents(remainingBalanceCents)}
+                Total paid ({completedSummary?.methodLabel || 'Payment'}):{' '}
+                <b>{formatCents(completedSummary?.paidCents ?? order.amountPaidCents)}</b>
               </p>
+              {completedSummary && completedSummary.changeDueCents > 0 && (
+                <p className="text-[15px] font-bold text-[#256044] mt-1">
+                  Change to return: {formatCents(completedSummary.changeDueCents)}
+                </p>
+              )}
             </div>
 
             <div className="p-4 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE] w-full max-w-sm text-left text-[13px] flex flex-col gap-1.5">
@@ -336,7 +365,8 @@ export function PaymentDialog({
 
                 <button
                   onClick={handleProcessCardDemo}
-                  className="h-[48px] rounded-md bg-[#6E1414] text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center justify-center gap-2"
+                  disabled={currentRemainingCents <= 0}
+                  className="h-[48px] rounded-md bg-[#6E1414] disabled:opacity-50 text-white text-[15px] font-semibold hover:bg-[#550E0E] transition-colors flex items-center justify-center gap-2"
                 >
                   <CreditCard className="w-5 h-5" />
                   Confirm UPI payment ({formatCents(currentRemainingCents + cardTipCents)})
@@ -460,7 +490,7 @@ export function PaymentDialog({
                     </div>
 
                     <div>
-                      <label className="text-[12px] text-[#6B584C] block mb-1">Amount ($)</label>
+                      <label className="text-[12px] text-[#6B584C] block mb-1">Amount (₹)</label>
                       <input
                         type="number"
                         step="0.01"

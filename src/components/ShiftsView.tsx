@@ -58,11 +58,17 @@ export function ShiftsView({
   const shiftMetrics = useMemo(() => {
     if (!currentShift || currentShift.status !== 'open') return null;
 
-    // Shift orders
-    const shiftOrders = orders.filter((o) => o.shiftId === currentShift.id);
+    // Include orders belonging to this shift OR any order that received a payment/refund during this shift
+    const shiftOrders = orders.filter(
+      (o) =>
+        o.shiftId === currentShift.id ||
+        o.payments.some((p) => p.shiftId === currentShift.id) ||
+        o.refunds.some((r) => r.shiftId === currentShift.id)
+    );
 
     let cashSalesCents = 0;
     let cardSalesCents = 0;
+    let cashRefundsCents = 0;
     let totalDiscountCents = 0;
     let totalTaxCents = 0;
     let totalRefundsCents = 0;
@@ -70,11 +76,18 @@ export function ShiftsView({
     for (const ord of shiftOrders) {
       totalDiscountCents += ord.discountCents;
       totalTaxCents += ord.taxCents;
-      totalRefundsCents += ord.refundedAmountCents;
 
       for (const p of ord.payments) {
-        if (p.method === 'cash') cashSalesCents += p.amountCents;
-        else cardSalesCents += p.amountCents;
+        if (p.shiftId === currentShift.id || (!p.shiftId && ord.shiftId === currentShift.id)) {
+          if (p.method === 'cash') cashSalesCents += p.amountCents;
+          else cardSalesCents += p.amountCents;
+        }
+      }
+      for (const r of ord.refunds) {
+        if (r.shiftId === currentShift.id || (!r.shiftId && ord.shiftId === currentShift.id)) {
+          totalRefundsCents += r.amountCents;
+          if (r.method === 'cash') cashRefundsCents += r.amountCents;
+        }
       }
     }
 
@@ -88,7 +101,7 @@ export function ShiftsView({
     }
 
     const expectedDrawerCashCents =
-      currentShift.openingFloatCents + cashSalesCents + paidInCents - paidOutCents;
+      currentShift.openingFloatCents + cashSalesCents - cashRefundsCents + paidInCents - paidOutCents;
 
     return {
       orderCount: shiftOrders.length,
@@ -258,7 +271,7 @@ export function ShiftsView({
 
             <div className="p-3 rounded-lg bg-[#FAF6EE] border border-[#E3D5BE]">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] block">
-                Card Demo Sales
+                UPI / Card Sales
               </span>
               <span className="text-[18px] font-bold text-[#2B1B12] tabular-nums">
                 {formatCents(shiftMetrics.cardSalesCents)}
@@ -407,7 +420,11 @@ export function ShiftsView({
                         )}
                       </td>
                       <td className="p-3.5 text-right tabular-nums font-bold text-[#2B1B12]">
-                        {formatCents(s.totalSalesCents ?? s.cashSalesCents)}
+                        {formatCents(
+                          s.status === 'open' && shiftMetrics && s.id === currentShift?.id
+                            ? shiftMetrics.totalSalesCents
+                            : (s.totalSalesCents ?? s.cashSalesCents)
+                        )}
                       </td>
                       <td className="p-3.5 text-center">
                         {isOpen ? (

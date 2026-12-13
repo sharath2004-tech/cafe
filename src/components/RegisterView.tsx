@@ -587,12 +587,13 @@ export function RegisterView({
     const desc = newPayments
       .map(
         (p) =>
-          `${p.method === 'cash' ? 'Cash' : 'Card (demo)'} payment of ${formatCents(p.amountCents)}`
+          `${p.method === 'cash' ? 'Cash' : 'UPI'} payment of ${formatCents(p.amountCents)}`
       )
       .join(', ');
 
     recalcAndUpdate({
       ...currentOrder,
+      shiftId: currentOrder.shiftId || currentShift?.id || null,
       payments: updatedPayments,
       timeline: [
         ...currentOrder.timeline,

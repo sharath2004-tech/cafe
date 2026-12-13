@@ -621,7 +621,7 @@ export function OrdersView({
 
       {/* Pending Online / Phone / Table QR Orders (Always visible for Cashier & Owner) */}
       {!cloudSession?.outlet ? (
-        <div className="mt-4 bg-[#FFF2D1] border border-[#825400]/40 rounded-xl px-4 py-3 text-[13px] text-[#2B1B12] flex items-center justify-between gap-3 flex-wrap">
+        <div className="mt-4 shrink-0 bg-[#FFF2D1] border border-[#825400]/40 rounded-xl px-4 py-3 text-[13px] text-[#2B1B12] flex items-center justify-between gap-3 flex-wrap">
           <span>
             <b>Not signed in to Cloud POS.</b> Sign in as cafe staff (e.g. <code>cw_cashier</code> / PIN <code>2222</code> for <code>cafe-wheat</code>) to receive live mobile app &amp; QR orders.
           </span>
@@ -633,7 +633,7 @@ export function OrdersView({
           </a>
         </div>
       ) : (
-        <div className="mt-4 bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">
+        <div className="mt-4 shrink-0 bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FDF4E7] border-b border-[#E3D5BE] flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-[13px] font-bold text-[#6E1414]">
               <Phone className="w-4 h-4" />
@@ -732,13 +732,13 @@ export function OrdersView({
       )}
 
       {/* Tabs: Open / Held / Closed */}
-      <div className="flex items-center gap-2 my-4 border-b border-[#E3D5BE]">
+      <div className="flex items-center gap-1 sm:gap-2 my-4 border-b border-[#E3D5BE] overflow-x-auto shrink-0 no-scrollbar">
         <button
           onClick={() => {
             setActiveTab('open');
             setCurrentPage(1);
           }}
-          className={`h-[40px] px-4 font-semibold text-[14px] border-b-2 transition-colors -mb-[1px] ${
+          className={`h-[40px] px-3 sm:px-4 font-semibold text-[13px] sm:text-[14px] border-b-2 transition-colors -mb-[1px] whitespace-nowrap shrink-0 ${
             activeTab === 'open'
               ? 'border-[#6E1414] text-[#6E1414]'
               : 'border-transparent text-[#6B584C] hover:text-[#2B1B12]'
@@ -759,7 +759,7 @@ export function OrdersView({
             setActiveTab('held');
             setCurrentPage(1);
           }}
-          className={`h-[40px] px-4 font-semibold text-[14px] border-b-2 transition-colors -mb-[1px] ${
+          className={`h-[40px] px-3 sm:px-4 font-semibold text-[13px] sm:text-[14px] border-b-2 transition-colors -mb-[1px] whitespace-nowrap shrink-0 ${
             activeTab === 'held'
               ? 'border-[#6E1414] text-[#6E1414]'
               : 'border-transparent text-[#6B584C] hover:text-[#2B1B12]'
@@ -773,7 +773,7 @@ export function OrdersView({
             setActiveTab('closed');
             setCurrentPage(1);
           }}
-          className={`h-[40px] px-4 font-semibold text-[14px] border-b-2 transition-colors -mb-[1px] ${
+          className={`h-[40px] px-3 sm:px-4 font-semibold text-[13px] sm:text-[14px] border-b-2 transition-colors -mb-[1px] whitespace-nowrap shrink-0 ${
             activeTab === 'closed'
               ? 'border-[#6E1414] text-[#6E1414]'
               : 'border-transparent text-[#6B584C] hover:text-[#2B1B12]'
@@ -853,9 +853,84 @@ export function OrdersView({
         </select>
       </div>
 
-      {/* Orders Data Table */}
-      <div className="bg-[#FFFFFF] rounded-lg border border-[#E3D5BE] overflow-hidden flex flex-col">
-        <div className="overflow-x-auto">
+      {/* Orders Data Table (Mobile Cards + Tablet/Desktop Table) */}
+      <div className="bg-[#FFFFFF] rounded-lg border border-[#E3D5BE] overflow-hidden flex flex-col shrink-0">
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden divide-y divide-[#E3D5BE]">
+          {paginatedOrders.length === 0 ? (
+            <div className="p-6 text-center text-[13px] text-[#6B584C]">
+              No orders matching the active criteria.
+            </div>
+          ) : (
+            paginatedOrders.map((order) => {
+              const itemCount = order.lines
+                .filter((l) => !l.voided)
+                .reduce((sum, l) => sum + l.quantity, 0);
+              return (
+                <div key={order.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-[14px] text-[#2B1B12] tabular-nums">
+                          {order.orderNumber}
+                        </span>
+                        <span className="text-[12px] text-[#6B584C]">
+                          · {order.type === 'dine_in' ? `Table ${order.tableNumber ?? 'N/A'}` : 'Takeaway'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#6B584C] tabular-nums mt-0.5">
+                        {formatDateTime(order.openedAt)} · {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                      </div>
+                    </div>
+                    <span className="font-bold text-[15px] text-[#6E1414] tabular-nums shrink-0">
+                      {formatCents(order.totalDueCents)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-[12px] text-[#2B1B12] min-w-0">
+                      {order.customerName && <span className="font-semibold">{order.customerName}</span>}
+                      {order.customerPhone && (
+                        <a
+                          href={`tel:${order.customerPhone}`}
+                          className="ml-2 font-bold text-[#6E1414] underline"
+                        >
+                          Call {order.customerPhone}
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {renderStatusBadge(order.serviceStatus)}
+                      {renderPaymentBadge(order.paymentStatus)}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    {order.serviceStatus !== 'closed' && order.serviceStatus !== 'canceled' && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectOrderForRegister(order)}
+                        className="flex-1 h-9 px-3 rounded-md bg-[#6E1414] text-white text-[12px] font-bold cursor-pointer"
+                      >
+                        Open / Pay
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrder(order)}
+                      className="flex-1 h-9 px-3 rounded-md border border-[#E3D5BE] bg-[#FAF6EE] text-[#2B1B12] text-[12px] font-semibold cursor-pointer"
+                    >
+                      Details
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Tablet & Desktop Table View (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-[14px] border-collapse">
             <thead>
               <tr className="border-b border-[#E3D5BE] bg-[#FAF6EE] text-[12px] font-semibold text-[#6B584C] uppercase tracking-wider">

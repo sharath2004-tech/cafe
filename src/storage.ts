@@ -656,6 +656,7 @@ export function useStorage() {
       setShiftsState((prev) => {
         const next = [newShift, ...prev];
         writeKey(STORAGE_KEYS.SHIFTS, JSON.stringify(next));
+        pushState('shifts', next);
         return next;
       });
       refreshStorageBytes();
@@ -667,15 +668,39 @@ export function useStorage() {
     (countedCashCents: number, closingNotes: string, expectedCashOverride?: number) => {
       if (!currentShift) return;
       const now = new Date().toISOString();
+      let cashSalesCents = 0;
+      let cardSalesCents = 0;
+      let cashRefundsCents = 0;
+      for (const ord of orders) {
+        for (const p of ord.payments) {
+          if (p.shiftId === currentShift.id || (!p.shiftId && ord.shiftId === currentShift.id)) {
+            if (p.method === 'cash') cashSalesCents += p.amountCents;
+            else cardSalesCents += p.amountCents;
+          }
+        }
+        for (const r of ord.refunds) {
+          if (r.shiftId === currentShift.id || (!r.shiftId && ord.shiftId === currentShift.id)) {
+            if (r.method === 'cash') cashRefundsCents += r.amountCents;
+          }
+        }
+      }
+      const computedExpected =
+        currentShift.openingFloatCents +
+        cashSalesCents -
+        cashRefundsCents +
+        currentShift.paidInCents -
+        currentShift.paidOutCents;
       const expected =
-        expectedCashOverride !== undefined
-          ? expectedCashOverride
-          : currentShift.expectedCashCents;
+        expectedCashOverride !== undefined ? expectedCashOverride : computedExpected;
       const variance = countedCashCents - expected;
       const updatedShift: Shift = {
         ...currentShift,
         status: 'closed',
         closedAt: now,
+        cashSalesCents,
+        cardSalesCents,
+        totalSalesCents: cashSalesCents + cardSalesCents,
+        cashRefundsCents,
         expectedCashCents: expected,
         countedCashCents,
         varianceCents: variance,
@@ -689,7 +714,7 @@ export function useStorage() {
       });
       refreshStorageBytes();
     },
-    [currentShift, refreshStorageBytes]
+    [currentShift, orders, refreshStorageBytes]
   );
 
   const addCashMovementFn = useCallback(
