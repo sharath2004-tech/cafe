@@ -146,6 +146,9 @@ export function IncomingOrdersBanner({
           }
         } else if (event === 'order.updated' && data.status !== 'PENDING_ACCEPT') {
           setList((l) => l.filter((x) => x.id !== data.id));
+          if (data?.id && Array.isArray(data.items) && (data.status === 'PAID' || data.status === 'CANCELLED' || data.status === 'BILLED')) {
+            cbRef.current.onAcceptOrder(mapBackendOrderToPosOrder(data));
+          }
         }
         if (event === 'kds.ready') {
           playKotAlert();

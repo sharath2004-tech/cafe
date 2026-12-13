@@ -1171,20 +1171,43 @@ export function useStorage() {
         setStockLogState(stateRes.stockLog);
         writeKey(STORAGE_KEYS.STOCK_LOG, JSON.stringify(stateRes.stockLog));
       }
-      if (Array.isArray(ordersRes) && ordersRes.length > 0) {
+      if (Array.isArray(ordersRes)) {
         const activeCloud = ordersRes
           .filter((o: any) => o.status === 'RUNNING' || o.status === 'BILLED')
           .map((o: any) => mapBackendOrderToPosOrder(o));
-        if (activeCloud.length > 0) {
-          setOrdersState((prev) => {
-            const existingIds = new Set(prev.map((x) => x.id));
-            const additions = activeCloud.filter((x: Order) => !existingIds.has(x.id));
-            if (additions.length === 0) return prev;
-            const merged = [...additions, ...prev];
-            writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(merged));
-            return merged;
+        const activeCloudIds = new Set(activeCloud.map((x: Order) => x.id));
+        setOrdersState((prev) => {
+          let changed = false;
+          // Close any cloud WEB/WA order that is no longer active on the server
+          const reconciled = prev.map((o) => {
+            const isCloudOrder =
+              o.orderNumber.startsWith('WEB-') ||
+              o.orderNumber.startsWith('WA-') ||
+              /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(o.id);
+            if (
+              isCloudOrder &&
+              o.serviceStatus !== 'closed' &&
+              o.serviceStatus !== 'canceled' &&
+              o.serviceStatus !== 'draft' &&
+              !activeCloudIds.has(o.id)
+            ) {
+              changed = true;
+              return {
+                ...o,
+                serviceStatus: 'closed' as const,
+                paymentStatus: 'paid' as const,
+                closedAt: o.closedAt || new Date().toISOString(),
+              };
+            }
+            return o;
           });
-        }
+          const existingIds = new Set(reconciled.map((x) => x.id));
+          const additions = activeCloud.filter((x: Order) => !existingIds.has(x.id));
+          if (!changed && additions.length === 0) return prev;
+          const merged = [...additions, ...reconciled];
+          writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(merged));
+          return merged;
+        });
       }
       refreshStorageBytes();
     }, [settings, refreshStorageBytes]),

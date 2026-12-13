@@ -243,16 +243,18 @@ export function PaymentDialog({
           </button>
         </div>
 
-        {isCompleted ? (
-          /* Completion Screen */
+        {isCompleted || remainingBalanceCents === 0 ? (
+          /* Completion / Zero-Balance Screen */
           <div className="p-8 flex flex-col items-center text-center gap-5">
             <div className="w-14 h-14 rounded-full bg-[#EAF5EE] text-[#256044] flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <div>
-              <h4 className="text-[20px] font-bold text-[#2B1B12]">Payment Recorded</h4>
+              <h4 className="text-[20px] font-bold text-[#2B1B12]">
+                {isCompleted ? 'Payment Recorded' : 'No Balance Due'}
+              </h4>
               <p className="text-[14px] text-[#6B584C] mt-1">
-                Total paid ({completedSummary?.methodLabel || 'Payment'}):{' '}
+                Total paid ({completedSummary?.methodLabel || 'Paid'}):{' '}
                 <b>{formatCents(completedSummary?.paidCents ?? order.amountPaidCents)}</b>
               </p>
               {completedSummary && completedSummary.changeDueCents > 0 && (

@@ -1406,7 +1406,7 @@ export function RegisterView({
             </button>
           </div>
 
-          {remainingBalanceCents === 0 && currentOrder.amountPaidCents > 0 ? (
+          {remainingBalanceCents === 0 && activeLines.length > 0 ? (
             <div className="flex gap-2">
               <button
                 type="button"
