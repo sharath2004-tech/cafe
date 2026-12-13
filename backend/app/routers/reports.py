@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import DayClosing, Expense, Order, OrderItem, OrderStatus, Role, VoidLog
+from ..models import Bill, BillStatus, DayClosing, Expense, Order, OrderItem, OrderStatus, Role, VoidLog
 from ..security import Ctx, roles, tenant_ctx
 
 router = APIRouter(tags=["reports"])
@@ -48,8 +48,12 @@ def sales_split(db, outlet_id, start, end):
 
 
 def expense_sum(db, outlet_id, d1: date, d2: date):
-    return float(db.scalar(select(func.coalesce(func.sum(Expense.amount), 0)).where(
+    legacy = float(db.scalar(select(func.coalesce(func.sum(Expense.amount), 0)).where(
         Expense.outlet_id == outlet_id, Expense.spent_on >= d1, Expense.spent_on <= d2)))
+    bills_total = float(db.scalar(select(func.coalesce(func.sum(Bill.total_amount), 0)).where(
+        Bill.outlet_id == outlet_id, Bill.status == BillStatus.APPROVED,
+        Bill.bill_date >= d1, Bill.bill_date <= d2)))
+    return round(legacy + bills_total, 2)
 
 
 # ---------- Expenses ----------

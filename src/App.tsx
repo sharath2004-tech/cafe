@@ -405,7 +405,12 @@ export function App() {
 
   const handleUpdateCurrentOrder = (updated: Order) => {
     const saved = saveOrder(updated);
-    if (saved.lines.some((l) => l.sent) || saved.payments.length > 0) markOrderDirty(saved);
+    if (saved.lines.some((l) => l.sent) || saved.payments.length > 0) {
+      markOrderDirty(saved);
+      if (saved.payments.length > 0) {
+        syncDirtyOrders(settings).catch(() => undefined);
+      }
+    }
     setCurrentOrder(saved);
     setCurrentRegisterOrderId(saved.id);
   };
@@ -505,6 +510,7 @@ export function App() {
     };
     saveOrder(closedOrder);
     markOrderDirty(closedOrder);
+    syncDirtyOrders(settings).catch(() => undefined);
 
     if (order.type === 'dine_in' && order.tableNumber !== null) {
       const table = tables.find((t) => t.number === order.tableNumber);

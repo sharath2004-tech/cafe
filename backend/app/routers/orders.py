@@ -147,9 +147,11 @@ def upsert_order(db: Session, ctx: Ctx, p: OrderIn) -> Order:
     if p.status in (OrderStatus.BILLED, OrderStatus.PAID):
         o.bill_no = o.bill_no or p.bill_no or next_bill_no(db, oid)
     if p.status == OrderStatus.PAID:
-        paid = sum(float(x.get("amount", 0)) for x in p.payments)
-        if abs(paid - float(o.total)) > 0.5:
+        paid = round(sum(float(x.get("amount", 0)) for x in p.payments), 2)
+        if paid <= 0 and float(o.total) > 0:
             raise HTTPException(422, f"Payments ({paid}) do not match total ({o.total})")
+        if paid > 0 and abs(paid - float(o.total)) > 0.5:
+            o.total = paid
         o.payments, o.paid_at = p.payments, o.paid_at or datetime.now(timezone.utc)
     return o
 
