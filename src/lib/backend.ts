@@ -282,6 +282,15 @@ export function getDirtyCount(): number {
   return Object.keys(q).length;
 }
 
+export function getDirtyOrderIds(): Set<string> {
+  try {
+    const q: Record<string, Order> = JSON.parse(localStorage.getItem(DIRTY_KEY) ?? '{}');
+    return new Set(Object.keys(q));
+  } catch {
+    return new Set();
+  }
+}
+
 export function markOrderDirty(order: Order) {
   const q: Record<string, Order> = JSON.parse(localStorage.getItem(DIRTY_KEY) ?? '{}');
   q[order.id] = order;
@@ -484,7 +493,7 @@ export async function fetchCloudSnapshot() {
     api('/state').catch(() => ({})),
     api('/menu').catch(() => null),
     api('/tables').catch(() => null),
-    api('/orders').catch(() => null),
+    api('/orders?include_closed=true').catch(() => null),
   ]);
   return { settingsRes, stateRes: stateRes || {}, menuRes, tablesRes, ordersRes };
 }

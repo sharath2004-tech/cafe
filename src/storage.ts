@@ -17,7 +17,7 @@ import {
 } from './types';
 import { buildSeed, normalizeDishImageUrl } from './demoData';
 import { formatCents, recalculateOrderTotals } from './lib/totals';
-import { fetchCloudSnapshot, mapBackendOrderToPosOrder, pushCatalog, pushSettings, pushState, pushTables } from './lib/backend';
+import { fetchCloudSnapshot, getDirtyOrderIds, mapBackendOrderToPosOrder, pushCatalog, pushSettings, pushState, pushTables } from './lib/backend';
 
 export { formatCents, recalculateOrderTotals };
 
@@ -1172,57 +1172,39 @@ export function useStorage() {
         writeKey(STORAGE_KEYS.STOCK_LOG, JSON.stringify(stateRes.stockLog));
       }
       if (Array.isArray(ordersRes)) {
-        const activeCloud = ordersRes
-          .filter((o: any) => o.status === 'RUNNING' || o.status === 'BILLED')
+        const dirtyIds = getDirtyOrderIds();
+        const cloudOrders: Order[] = ordersRes
+          .filter((o: any) => o.status !== 'PENDING_ACCEPT')
           .map((o: any) => mapBackendOrderToPosOrder(o));
-        const activeCloudIds = new Set(activeCloud.map((x: Order) => x.id));
-        setOrdersState((prev) => {
-          let changed = false;
-          // Close any cloud WEB/WA order that is no longer active on the server
-          const reconciled = prev.map((o) => {
-            const isCloudOrder =
-              o.orderNumber.startsWith('WEB-') ||
-              o.orderNumber.startsWith('WA-') ||
-              /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(o.id);
-            const serverMatch = activeCloud.find((x: Order) => x.id === o.id);
-            if (serverMatch) {
-              if (
-                serverMatch.serviceStatus !== o.serviceStatus ||
-                serverMatch.paymentStatus !== o.paymentStatus ||
-                serverMatch.amountPaidCents !== o.amountPaidCents
-              ) {
-                changed = true;
-                return {
-                  ...o,
-                  serviceStatus: serverMatch.serviceStatus,
-                  paymentStatus: serverMatch.paymentStatus,
-                  amountPaidCents: Math.max(o.amountPaidCents, serverMatch.amountPaidCents),
-                  payments: serverMatch.payments.length > 0 ? serverMatch.payments : o.payments,
-                };
-              }
-              return o;
-            }
-            if (
-              isCloudOrder &&
-              o.serviceStatus !== 'closed' &&
-              o.serviceStatus !== 'canceled' &&
-              o.serviceStatus !== 'draft' &&
-              !activeCloudIds.has(o.id)
-            ) {
-              changed = true;
-              return {
-                ...o,
-                serviceStatus: 'closed' as const,
-                paymentStatus: 'paid' as const,
-                closedAt: o.closedAt || new Date().toISOString(),
-              };
-            }
-            return o;
+        const cloudById = new Map(cloudOrders.map((o) => [o.id, o]));
+
+        // Keep nextReceiptNumber ahead of any cloud ORD-xxxx so laptop & mobile never reuse the same number
+        let maxOrdNum = 0;
+        for (const o of cloudOrders) {
+          const m = String(o.orderNumber || '').match(/(\d+)$/);
+          if (m) maxOrdNum = Math.max(maxOrdNum, Number(m[1]));
+        }
+        if (maxOrdNum >= settings.nextReceiptNumber) {
+          setSettingsState((prev) => {
+            if (prev.nextReceiptNumber > maxOrdNum) return prev;
+            const bumped = { ...prev, nextReceiptNumber: maxOrdNum + 1 };
+            writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(bumped));
+            return bumped;
           });
-          const existingIds = new Set(reconciled.map((x) => x.id));
-          const additions = activeCloud.filter((x: Order) => !existingIds.has(x.id));
-          if (!changed && additions.length === 0) return prev;
-          const merged = [...additions, ...reconciled];
+        }
+
+        setOrdersState((prev) => {
+          // Preserve ONLY local unsent drafts and offline-dirty orders; everything else comes from cloud truth
+          const keptLocal = prev.filter(
+            (o) =>
+              (o.serviceStatus === 'draft' && !cloudById.has(o.id)) ||
+              dirtyIds.has(o.id)
+          );
+          const keptIds = new Set(keptLocal.map((o) => o.id));
+          const merged = [
+            ...keptLocal,
+            ...cloudOrders.filter((o) => !keptIds.has(o.id)),
+          ].sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime());
           writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(merged));
           return merged;
         });

@@ -253,7 +253,7 @@ export function App() {
       hydrateFromCloud().catch(() => undefined);
       syncDirtyOrders(settings).catch(() => undefined);
     }
-  }, [cloudSession?.outlet?.id, cloudSession?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cloudSession?.outlet?.id, cloudSession?.role, route.kind === 'app' ? route.nav : '']); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showToast = (
     message: string,
@@ -929,6 +929,7 @@ export function App() {
               onSelectOrderForRegister={handleSelectOrderForRegister}
               onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
               onOpenReceipt={(ord) => setReceiptOrder(ord)}
+              onRefreshCloud={() => hydrateFromCloud().catch(() => undefined)}
               onShowToast={showToast}
             />
           )}

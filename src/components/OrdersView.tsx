@@ -41,6 +41,7 @@ interface OrdersViewProps {
   onSelectOrderForRegister: (order: Order) => void;
   onUpdateOrder: (updated: Order) => void;
   onOpenReceipt: (order: Order) => void;
+  onRefreshCloud?: () => void;
   onShowToast: (msg: string, type: 'success' | 'warning' | 'error') => void;
 }
 
@@ -55,6 +56,7 @@ export function OrdersView({
   onSelectOrderForRegister,
   onUpdateOrder,
   onOpenReceipt,
+  onRefreshCloud,
   onShowToast,
 }: OrdersViewProps) {
   // Main view tabs: Open, Held, Closed
@@ -646,7 +648,10 @@ export function OrdersView({
             </div>
             <button
               type="button"
-              onClick={loadPendingCloudOrders}
+              onClick={() => {
+                loadPendingCloudOrders();
+                onRefreshCloud?.();
+              }}
               disabled={loadingCloudOrders}
               className="h-8 px-2.5 rounded-lg border border-[#E3D5BE] bg-white text-[12px] font-semibold text-[#2B1B12] inline-flex items-center gap-1 cursor-pointer"
             >

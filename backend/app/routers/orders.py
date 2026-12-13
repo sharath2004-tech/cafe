@@ -176,11 +176,16 @@ async def sync(batch: list[OrderIn], ctx: Ctx = Depends(roles(Role.OWNER, Role.C
 
 
 @router.get("")
-def list_orders(status: OrderStatus | None = None, ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
+def list_orders(
+    status: OrderStatus | None = None,
+    include_closed: bool = False,
+    ctx: Ctx = Depends(tenant_ctx),
+    db: Session = Depends(get_db),
+):
     q = select(Order).options(selectinload(Order.items), selectinload(Order.table)).where(Order.outlet_id == ctx.outlet_id)
     if status:
         q = q.where(Order.status == status)
-    else:
+    elif not include_closed:
         q = q.where(Order.status.in_([OrderStatus.PENDING_ACCEPT, OrderStatus.RUNNING, OrderStatus.BILLED]))
     return [_serialize(o) for o in db.scalars(q.order_by(Order.created_at.desc()).limit(300))]
 
