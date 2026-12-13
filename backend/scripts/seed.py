@@ -46,6 +46,10 @@ def ensure_columns() -> None:
         ]:
             if tbl in insp.get_table_names() and col not in {c["name"] for c in insp.get_columns(tbl)}:
                 conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col} {ddl}"))
+        if engine.dialect.name == "postgresql":
+            for tbl in ("bills", "menu_items"):
+                if tbl in insp.get_table_names():
+                    conn.execute(text(f"ALTER TABLE {tbl} ALTER COLUMN image_url TYPE TEXT"))
 
 
 def seed_initial_data() -> None:

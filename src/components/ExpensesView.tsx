@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, API_BASE, getSession } from '../lib/backend';
 import { BillReviewModal } from './expenses/BillReviewModal';
 import {
@@ -14,7 +14,7 @@ import {
   QUICK_PRESETS,
   RecurringExpenseRecord,
 } from './expenses/types';
-import { Camera, FileText, Plus, RefreshCw, Sparkles, Upload } from 'lucide-react';
+import { Camera, FileText, Plus, RefreshCw, Sparkles, Upload, X } from 'lucide-react';
 import { ThinkingOrb } from './ThinkingOrb';
 
 type Tab = 'ledger' | 'upload' | 'manual';
@@ -32,6 +32,69 @@ export function ExpensesView({
   const [recurring, setRecurring] = useState<RecurringExpenseRecord[]>([]);
   const [reviewBill, setReviewBill] = useState<BillRecord | null>(null);
   const [extracting, setExtracting] = useState(false);
+
+  // Live Camera Modal state (works on Mobile Web, Desktop, and Android APK WebView)
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fallbackCameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOpen(false);
+  };
+
+  const handleOpenCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      fallbackCameraInputRef.current?.click();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+      window.setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => undefined);
+        }
+      }, 50);
+    } catch {
+      // Fallback to native file/camera picker if browser/device denies WebRTC camera
+      fallbackCameraInputRef.current?.click();
+    }
+  };
+
+  const handleCaptureCameraFrame = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    stopCamera();
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `bill-camera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        handleUploadExtract(file);
+      },
+      'image/jpeg',
+      0.88
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
 
   // Ledger filters
   const today = new Date().toISOString().slice(0, 10);
@@ -211,14 +274,15 @@ export function ExpensesView({
   const catsForManual = mCostType === 'COGS' ? COGS_CATEGORIES : OPEX_CATEGORIES;
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
+    <div className="flex-1 min-h-0 w-full overflow-y-auto">
+    <div className="p-4 sm:p-6 pb-24 md:pb-8 max-w-6xl mx-auto space-y-5">
       {/* Header + Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-[#282824]">Expenses &amp; AI Bill Capture</h1>
           <p className="text-[13px] text-[#63635D]">Separate Direct Food/Pkg Costs (COGS) from Operating Expenses (OpEx).</p>
         </div>
-        <div className="flex bg-white rounded-lg border border-[#DEDFD8] p-1 gap-1">
+        <div className="flex bg-white rounded-lg border border-[#DEDFD8] p-1 gap-1 w-full sm:w-auto overflow-x-auto no-scrollbar">
           {([
             ['ledger', 'Expenses Ledger'],
             ['upload', 'AI Bill Capture'],
@@ -227,7 +291,7 @@ export function ExpensesView({
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`px-3.5 py-2 rounded-md text-[13px] font-semibold transition-colors ${
+              className={`px-3.5 py-2 rounded-md text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 tab === id ? 'bg-[#3D580B] text-white' : 'text-[#282824] hover:bg-[#F7F6F3]'
               }`}
             >
@@ -266,7 +330,7 @@ export function ExpensesView({
             const f = e.dataTransfer.files?.[0];
             if (f) handleUploadExtract(f);
           }}
-          className="bg-white rounded-xl border-2 border-dashed border-[#DEDFD8] p-10 text-center space-y-4"
+          className="bg-white rounded-xl border-2 border-dashed border-[#DEDFD8] p-6 sm:p-10 text-center space-y-4"
         >
           <div className="w-16 h-16 mx-auto flex items-center justify-center">
             {extracting ? (
@@ -279,14 +343,23 @@ export function ExpensesView({
           </div>
           <div>
             <h2 className="text-[17px] font-bold text-[#282824]">
-              {extracting ? 'Reading bill with Vision AI…' : 'Drop Vendor Bill (Image or PDF) here'}
+              {extracting ? 'Reading bill with Vision AI…' : 'Scan or Upload Vendor Bill (Camera, Image, or PDF)'}
             </h2>
             <p className="text-[13px] text-[#63635D] mt-1">
               Auto-extracts vendor, date, GST, and line items, checks math &amp; duplicates, and maps to your stock.
             </p>
           </div>
-          <div className="flex flex-wrap justify-center gap-3">
-            <label className="h-11 px-5 rounded-lg bg-[#3D580B] text-white text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer">
+          <div className="flex flex-col sm:flex-row justify-center gap-3">
+            <button
+              type="button"
+              disabled={extracting}
+              onClick={handleOpenCamera}
+              className="h-11 px-5 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-50 text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Camera className="w-4 h-4" />
+              <span>Open Camera &amp; Scan Bill</span>
+            </button>
+            <label className="h-11 px-5 rounded-lg bg-[#3D580B] hover:bg-[#314708] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer">
               <Upload className="w-4 h-4" />
               <span>Choose Image / PDF</span>
               <input
@@ -300,21 +373,18 @@ export function ExpensesView({
                 }}
               />
             </label>
-            <label className="h-11 px-5 rounded-lg border border-[#DEDFD8] bg-[#F7F6F3] text-[#282824] text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer">
-              <Camera className="w-4 h-4" />
-              <span>Take Photo</span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) handleUploadExtract(f);
-                }}
-              />
-            </label>
+            <input
+              ref={fallbackCameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) handleUploadExtract(f);
+              }}
+            />
           </div>
         </div>
       )}
@@ -492,6 +562,53 @@ export function ExpensesView({
         </div>
       )}
 
+      {cameraOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#1B1816] rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
+            <div className="px-4 py-3 flex items-center justify-between text-white border-b border-white/10">
+              <span className="font-semibold text-[15px] flex items-center gap-2">
+                <Camera className="w-4 h-4 text-[#D4AF63]" />
+                Scan Vendor Bill
+              </span>
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="p-1.5 rounded-lg text-white/80 hover:bg-white/10 cursor-pointer"
+                aria-label="Close camera"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="relative bg-black aspect-[3/4] max-h-[65dvh] w-full flex items-center justify-center overflow-hidden">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="p-4 flex items-center gap-3 bg-[#1B1816]">
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="h-12 px-4 rounded-xl border border-white/20 text-white text-[14px] font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCaptureCameraFrame}
+                className="flex-1 h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Camera className="w-5 h-5" />
+                Capture &amp; Extract Bill
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {reviewBill && (
         <BillReviewModal
           bill={reviewBill}
@@ -505,6 +622,7 @@ export function ExpensesView({
           onShowToast={onShowToast}
         />
       )}
+    </div>
     </div>
   );
 }
