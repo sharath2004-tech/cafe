@@ -159,15 +159,24 @@ def upsert_order(db: Session, ctx: Ctx, p: OrderIn) -> Order:
 
 
 @router.post("/sync")
-async def sync(batch: list[OrderIn], ctx: Ctx = Depends(roles(Role.OWNER, Role.CASHIER, Role.CAPTAIN)),
+async def sync(batch: list[OrderIn], ctx: Ctx = Depends(roles(Role.OWNER, Role.CASHIER, Role.CAPTAIN, Role.KITCHEN)),
                db: Session = Depends(get_db)):
     """Offline queue flush. Each order is committed independently so one bad order can't block the queue."""
     results = []
     for p in batch:
         try:
+            prev_row = db.get(Order, p.id)
+            prev_status = prev_row.status if prev_row else None
             o = upsert_order(db, ctx, p)
             db.commit()
-            await hub.emit(ctx.outlet_id, "order.updated", _serialize(o))
+            serialized = _serialize(o)
+            await hub.emit(ctx.outlet_id, "order.updated", serialized)
+            if p.status == OrderStatus.BILLED and prev_status != OrderStatus.BILLED:
+                await hub.emit(ctx.outlet_id, "kds.ready", {
+                    "order_id": str(o.id),
+                    "bill_no": o.bill_no,
+                    "table_label": serialized.get("table_label"),
+                })
             results.append({"id": str(p.id), "ok": True, "bill_no": o.bill_no})
         except HTTPException as e:
             db.rollback()

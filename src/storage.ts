@@ -500,6 +500,17 @@ export function useStorage() {
       const next = exists ? prev.map((m) => (m.id === item.id ? item : m)) : [...prev, item];
       writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(next));
       pushCatalog(categories, next, modifierGroups);
+      const stockMap: Record<string, any> = {};
+      for (const m of next) {
+        stockMap[m.name.trim().toLowerCase()] = {
+          trackStock: m.trackStock,
+          stockOnHand: m.stockOnHand,
+          parLevel: m.parLevel,
+          lowStockAt: m.lowStockAt,
+          autoEightySixed: m.autoEightySixed,
+        };
+      }
+      pushState('inventoryStock', stockMap);
       return next;
     });
     refreshStorageBytes();
@@ -535,12 +546,27 @@ export function useStorage() {
     refreshStorageBytes();
   }, [categories, menuItems, refreshStorageBytes]);
 
+  const pushLiveTableStatuses = (list: RestaurantTable[]) => {
+    const statusMap: Record<string, any> = {};
+    for (const t of list) {
+      statusMap[String(t.number)] = {
+        status: t.status,
+        currentOrderId: t.currentOrderId,
+        currentGuestCount: t.currentGuestCount ?? null,
+        seatedAt: t.seatedAt ?? null,
+        shape: t.shape,
+      };
+    }
+    pushState('tableStatuses', statusMap);
+  };
+
   const saveTableFn = useCallback((table: RestaurantTable) => {
     setTablesState((prev) => {
       const exists = prev.some((t) => t.id === table.id);
       const next = exists ? prev.map((t) => (t.id === table.id ? table : t)) : [...prev, table];
       writeKey(STORAGE_KEYS.TABLES, JSON.stringify(next));
       pushTables(next);
+      pushLiveTableStatuses(next);
       return next;
     });
     refreshStorageBytes();
@@ -550,6 +576,7 @@ export function useStorage() {
     setTablesState(newTables);
     writeKey(STORAGE_KEYS.TABLES, JSON.stringify(newTables));
     pushTables(newTables);
+    pushLiveTableStatuses(newTables);
     refreshStorageBytes();
   }, [refreshStorageBytes]);
 
@@ -887,6 +914,17 @@ export function useStorage() {
 
         writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(nextItems));
         pushCatalog(categories, nextItems, modifierGroups);
+        const stockMap: Record<string, any> = {};
+        for (const m of nextItems) {
+          stockMap[m.name.trim().toLowerCase()] = {
+            trackStock: m.trackStock,
+            stockOnHand: m.stockOnHand,
+            parLevel: m.parLevel,
+            lowStockAt: m.lowStockAt,
+            autoEightySixed: m.autoEightySixed,
+          };
+        }
+        pushState('inventoryStock', stockMap);
         return nextItems;
       });
 
@@ -1087,46 +1125,61 @@ export function useStorage() {
         writeKey(STORAGE_KEYS.CATEGORIES, JSON.stringify(cloudCats));
       }
       if (menuRes && Array.isArray(menuRes.items) && menuRes.items.length > 0) {
-        const cloudItems: MenuItem[] = menuRes.items.map((item: any) => ({
-          id: item.id,
-          code: item.shortcode || String(item.name || 'ITM').slice(0, 3).toUpperCase(),
-          name: item.name,
-          category: item.category_id,
-          description: '',
-          priceCents: Math.round((Number(item.price) || 0) * 100),
-          taxCategory: item.tax_rate === 0 ? 'exempt' : 'standard',
-          taxRatePercent: item.tax_rate ?? settings.taxRatePercent ?? 5,
-          isVeg: item.is_veg !== false,
-          station: 'grill',
-          available: item.available !== false,
-          archived: false,
-          ingredientsAllergens: '',
-          modifierGroupIds: [],
-          trackStock: false,
-          stockOnHand: 50,
-          lowStockAt: 5,
-          image: item.image_url || undefined,
-        }));
+        const invStock =
+          stateRes.inventoryStock && typeof stateRes.inventoryStock === 'object'
+            ? (stateRes.inventoryStock as Record<string, any>)
+            : {};
+        const cloudItems: MenuItem[] = menuRes.items.map((item: any) => {
+          const st = invStock[String(item.name || '').trim().toLowerCase()];
+          return {
+            id: item.id,
+            code: item.shortcode || String(item.name || 'ITM').slice(0, 3).toUpperCase(),
+            name: item.name,
+            category: item.category_id,
+            description: '',
+            priceCents: Math.round((Number(item.price) || 0) * 100),
+            taxCategory: item.tax_rate === 0 ? 'exempt' : 'standard',
+            taxRatePercent: item.tax_rate ?? settings.taxRatePercent ?? 5,
+            isVeg: item.is_veg !== false,
+            station: 'grill',
+            available: item.available !== false,
+            archived: false,
+            ingredientsAllergens: '',
+            modifierGroupIds: [],
+            image: item.image_url || null,
+            imageAlt: item.name || '',
+            trackStock: Boolean(st?.trackStock),
+            stockOnHand: typeof st?.stockOnHand === 'number' ? st.stockOnHand : 50,
+            parLevel: typeof st?.parLevel === 'number' ? st.parLevel : 16,
+            lowStockAt: typeof st?.lowStockAt === 'number' ? st.lowStockAt : 5,
+            autoEightySixed: Boolean(st?.autoEightySixed),
+          };
+        });
         setMenuItemsState(cloudItems);
         writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(cloudItems));
       }
       if (Array.isArray(tablesRes) && tablesRes.length > 0) {
+        const cloudTableStatuses =
+          stateRes.tableStatuses && typeof stateRes.tableStatuses === 'object'
+            ? (stateRes.tableStatuses as Record<string, any>)
+            : {};
         setTablesState((prev) => {
           const prevByNum = new Map(prev.map((t) => [t.number, t]));
           const dedupByNum = new Map<number, RestaurantTable>();
           tablesRes.forEach((t: any, idx: number) => {
             const parsedNum = Number(String(t.label || '').replace(/[^\d]/g, '')) || idx + 1;
             const prevMatch = prevByNum.get(parsedNum);
+            const liveSt = cloudTableStatuses[String(parsedNum)];
             const candidate: RestaurantTable = {
               id: t.id,
               number: parsedNum,
               capacity: Number(t.seats) > 0 ? Math.round(Number(t.seats)) : 4,
               area: t.section === 'Patio' ? 'Patio' : 'Dining room',
-              shape: prevMatch?.shape || 'square',
-              status: prevMatch?.status || 'available',
-              currentOrderId: prevMatch?.currentOrderId ?? null,
-              currentGuestCount: prevMatch?.currentGuestCount ?? null,
-              seatedAt: prevMatch?.seatedAt ?? null,
+              shape: liveSt?.shape || prevMatch?.shape || 'square',
+              status: liveSt?.status || prevMatch?.status || 'available',
+              currentOrderId: liveSt !== undefined ? (liveSt.currentOrderId ?? null) : (prevMatch?.currentOrderId ?? null),
+              currentGuestCount: liveSt !== undefined ? (liveSt.currentGuestCount ?? null) : (prevMatch?.currentGuestCount ?? null),
+              seatedAt: liveSt !== undefined ? (liveSt.seatedAt ?? null) : (prevMatch?.seatedAt ?? null),
             };
             // Prefer canonical "T1" label if both "1" and "T1" exist in DB
             if (!dedupByNum.has(parsedNum) || String(t.label || '').toUpperCase().startsWith('T')) {
@@ -1139,6 +1192,9 @@ export function useStorage() {
           return normalized;
         });
       }
+      // Clear local fake demo orderHistory once signed into a real cloud outlet so Reports only reflect real cloud orders
+      setOrderHistoryState([]);
+      writeKey(STORAGE_KEYS.ORDER_HISTORY, JSON.stringify([]));
       if (Array.isArray(stateRes.operators)) {
         setOperatorsState(stateRes.operators);
         writeKey(STORAGE_KEYS.OPERATORS, JSON.stringify(stateRes.operators));

@@ -633,6 +633,8 @@ export function App() {
   const handleBumpLines = (orderId: string, lineIds: string[]) => {
     const readyOrder = bumpLines(orderId, lineIds);
     if (readyOrder) {
+      markOrderDirty(readyOrder);
+      syncDirtyOrders(settings).catch(() => undefined);
       const target =
         readyOrder.type === 'dine_in' && readyOrder.tableNumber !== null
           ? `T${readyOrder.tableNumber}`

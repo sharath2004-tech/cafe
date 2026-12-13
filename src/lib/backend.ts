@@ -239,7 +239,7 @@ function mapOrderToBackend(o: Order, settings: RestaurantSettings) {
       ? 'CANCELLED'
       : o.paymentStatus === 'paid' || (o.payments.length > 0 && o.amountPaidCents >= o.totalDueCents)
       ? 'PAID'
-      : o.serviceStatus === 'closed'
+      : o.serviceStatus === 'closed' || o.serviceStatus === 'ready' || o.serviceStatus === 'served'
       ? 'BILLED'
       : 'RUNNING';
 

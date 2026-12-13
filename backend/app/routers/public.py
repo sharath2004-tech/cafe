@@ -305,6 +305,36 @@ def _latest_kot_statuses(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.U
     return out
 
 
+class CustomerProfileIn(BaseModel):
+    default_phone: str = Field(default="", max_length=25)
+    addresses: list[dict] = Field(default_factory=list, max_length=20)
+
+
+@router.get("/me/profile")
+def get_customer_profile(ctx: Ctx = Depends(current_ctx)):
+    """Fetch signed-in customer's saved phone & addresses across Web and Android APK."""
+    pdata = ctx.user.profile_data if isinstance(ctx.user.profile_data, dict) else {}
+    return {
+        "default_phone": str(pdata.get("default_phone") or ctx.user.phone or ""),
+        "addresses": pdata.get("addresses") if isinstance(pdata.get("addresses"), list) else [],
+    }
+
+
+@router.put("/me/profile")
+def update_customer_profile(p: CustomerProfileIn, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """Persist signed-in customer's saved phone & addresses to Postgres."""
+    from ..models import User
+    u = db.get(User, ctx.user.id)
+    if not u:
+        raise HTTPException(404, "User not found")
+    u.profile_data = {
+        "default_phone": p.default_phone.strip()[:25],
+        "addresses": p.addresses[:20],
+    }
+    db.commit()
+    return u.profile_data
+
+
 @router.get("/{slug}/my-orders")
 def customer_my_orders(slug: str, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     """Fetch all previous orders for the signed-in customer at this cafe (survives logout/login & device switch)."""

@@ -22,6 +22,7 @@ manager = roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER)
 ALLOWED_STATE_KEYS = {
     "operators", "modifierGroups", "customers", "shifts",
     "reservations", "waitlist", "discountRules", "stockLog",
+    "tableStatuses", "inventoryStock",
 }
 
 
@@ -49,13 +50,14 @@ def get_settings(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
 
 
 @router.put("/settings")
-def update_settings(p: SettingsIn, ctx: Ctx = Depends(roles(Role.OWNER, Role.CAFE_ADMIN)), db: Session = Depends(get_db)):
+async def update_settings(p: SettingsIn, ctx: Ctx = Depends(roles(Role.OWNER, Role.CAFE_ADMIN)), db: Session = Depends(get_db)):
     o = db.get(Outlet, ctx.outlet_id)
     o.name, o.address, o.phone = p.name, p.address, p.phone
     o.gstin, o.fssai, o.upi_id = p.gstin, p.fssai, p.upi_id
     o.paper_width, o.default_gst_rate = p.paper_width, p.default_gst_rate
     o.ui_settings = p.ui_settings
     db.commit()
+    await hub.emit(ctx.outlet_id, "state.updated", {"key": "settings"})
     return {"ok": True}
 
 
@@ -108,7 +110,7 @@ class CatalogSyncIn(BaseModel):
 
 
 @router.put("/menu/sync")
-def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Session = Depends(get_db)):
+async def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Session = Depends(get_db)):
     oid = ctx.outlet_id
     existing_cats = {c.name.lower(): c for c in db.scalars(select(Category).where(Category.outlet_id == oid))}
     for idx, c in enumerate(p.categories):
@@ -151,6 +153,7 @@ def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Session = De
         row.variants, row.addons = it.variants, it.addons
         row.image_url, row.available = it.image_url, it.available
     db.commit()
+    await hub.emit(ctx.outlet_id, "state.updated", {"key": "menu"})
     return {"ok": True, "items": len(p.items)}
 
 
@@ -163,7 +166,7 @@ class TableSync(BaseModel):
 
 
 @router.put("/tables/sync")
-def sync_tables(tables: list[TableSync], ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
+async def sync_tables(tables: list[TableSync], ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
     oid = ctx.outlet_id
     rows = list(db.scalars(select(DiningTable).where(DiningTable.outlet_id == oid)))
     existing_by_norm: dict[str, DiningTable] = {}
@@ -183,6 +186,7 @@ def sync_tables(tables: list[TableSync], ctx: Ctx = Depends(staff), db: Session 
             existing_by_norm[norm_label] = row
         row.section, row.seats, row.x, row.y = t.section, t.seats, t.x, t.y
     db.commit()
+    await hub.emit(ctx.outlet_id, "state.updated", {"key": "tables"})
     return {"ok": True}
 
 

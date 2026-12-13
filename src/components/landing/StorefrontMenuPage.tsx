@@ -177,7 +177,47 @@ export function StorefrontMenuPage({
     } catch {
       setTrackedOrderId(null);
     }
-  }, [profileUserKey, activeOrderKey]);
+
+    // Hydrate saved addresses & default phone from cloud so Web and Android APK match 100%
+    if (session?.token) {
+      fetch(`${API_BASE}/public/me/profile`, {
+        headers: { Authorization: `Bearer ${session.token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((cloud) => {
+          if (!cloud) return;
+          const merged: CustomerProfileData = {
+            ...nextProf,
+            defaultPhone: cloud.default_phone || nextProf.defaultPhone || '',
+            addresses: Array.isArray(cloud.addresses) && cloud.addresses.length > 0 ? cloud.addresses : nextProf.addresses,
+          };
+          saveCustomerProfile(merged, profileUserKey);
+          setProfile(merged);
+          if (merged.defaultPhone) setCustomerPhone(merged.defaultPhone);
+          const cloudDef = getDefaultAddress(merged);
+          if (cloudDef) {
+            setDeliveryAddress(cloudDef.address);
+            setCustomerCoords({ lat: cloudDef.lat, lng: cloudDef.lng });
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [profileUserKey, activeOrderKey, session?.token]);
+
+  const syncCustomerProfileToCloud = (nextProf: CustomerProfileData) => {
+    if (!session?.token) return;
+    fetch(`${API_BASE}/public/me/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.token}`,
+      },
+      body: JSON.stringify({
+        default_phone: nextProf.defaultPhone || '',
+        addresses: nextProf.addresses || [],
+      }),
+    }).catch(() => undefined);
+  };
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'COD'>('UPI');
   const [upiRef, setUpiRef] = useState('');
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
@@ -568,6 +608,7 @@ export function StorefrontMenuPage({
         items: cart.map((c) => ({ slug: c.slug, name: c.name, price: c.price, qty: c.qty, image: c.image })),
       }, profileUserKey);
       setProfile(nextProfile);
+      syncCustomerProfileToCloud(nextProfile);
       setOrderPlacedMethod(paymentMethod);
       clearCart();
       setOrderPlaced(true);
@@ -1480,6 +1521,7 @@ export function StorefrontMenuPage({
                           isDefault: true,
                         }, profileUserKey);
                         setProfile(updated);
+                        syncCustomerProfileToCloud(updated);
                         setDeliveryAddress(newAddrText.trim());
                         setNewAddrText('');
                       }}
@@ -1519,6 +1561,7 @@ export function StorefrontMenuPage({
                                   onClick={() => {
                                     const updated = setDefaultAddressId(profile, a.id, profileUserKey);
                                     setProfile(updated);
+                                    syncCustomerProfileToCloud(updated);
                                     setCustomerCoords({ lat: a.lat, lng: a.lng });
                                     setDeliveryAddress(a.address);
                                     saveCustomerLocation(a.lat, a.lng);
@@ -1530,7 +1573,11 @@ export function StorefrontMenuPage({
                               )}
                               <button
                                 type="button"
-                                onClick={() => setProfile(removeSavedAddress(profile, a.id, profileUserKey))}
+                                onClick={() => {
+                                  const updated = removeSavedAddress(profile, a.id, profileUserKey);
+                                  setProfile(updated);
+                                  syncCustomerProfileToCloud(updated);
+                                }}
                                 className="text-[#6B584C] hover:text-red-600 cursor-pointer"
                                 aria-label="Delete address"
                               >
@@ -1568,7 +1615,9 @@ export function StorefrontMenuPage({
                         value={customerPhone}
                         onChange={(e) => {
                           setCustomerPhone(e.target.value);
-                          setProfile(saveCustomerProfile({ ...profile, defaultPhone: e.target.value }, profileUserKey));
+                          const updated = saveCustomerProfile({ ...profile, defaultPhone: e.target.value }, profileUserKey);
+                          setProfile(updated);
+                          syncCustomerProfileToCloud(updated);
                         }}
                         placeholder="+91 98765 43210"
                         className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[14px]"
