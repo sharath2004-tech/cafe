@@ -1194,17 +1194,33 @@ export function useStorage() {
         }
 
         setOrdersState((prev) => {
-          // Preserve ONLY local unsent drafts and offline-dirty orders; everything else comes from cloud truth
-          const keptLocal = prev.filter(
-            (o) =>
-              (o.serviceStatus === 'draft' && !cloudById.has(o.id)) ||
-              dirtyIds.has(o.id)
+          const byId = new Map<string, Order>();
+          // Keep existing local orders (especially closed history & offline dirty orders)
+          for (const o of prev) {
+            byId.set(o.id, o);
+          }
+          // Overlay authoritative cloud orders (unless locally dirty waiting to sync)
+          for (const co of cloudOrders) {
+            if (!dirtyIds.has(co.id)) {
+              const existing = byId.get(co.id);
+              byId.set(
+                co.id,
+                existing
+                  ? {
+                      ...existing,
+                      serviceStatus: co.serviceStatus,
+                      paymentStatus: co.paymentStatus,
+                      totalDueCents: co.totalDueCents || existing.totalDueCents,
+                      amountPaidCents: Math.max(existing.amountPaidCents, co.amountPaidCents),
+                      payments: co.payments.length > 0 ? co.payments : existing.payments,
+                    }
+                  : co
+              );
+            }
+          }
+          const merged = Array.from(byId.values()).sort(
+            (a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime()
           );
-          const keptIds = new Set(keptLocal.map((o) => o.id));
-          const merged = [
-            ...keptLocal,
-            ...cloudOrders.filter((o) => !keptIds.has(o.id)),
-          ].sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime());
           writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(merged));
           return merged;
         });

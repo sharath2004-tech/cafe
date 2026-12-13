@@ -13,6 +13,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import (DiningTable, Kot, MenuItem, Order, OrderItem, OrderStatus, OrderType, Outlet,
                       SubStatus)
+from ..security import Ctx, current_ctx, decode_token
 from ..services.gst import compute_totals
 from ..services.hub import hub
 
@@ -134,8 +135,17 @@ def menu(slug: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{slug}/orders")
-async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)):
+async def place_order(slug: str, p: PublicOrderIn, request: Request, db: Session = Depends(get_db)):
     outlet = _outlet(db, slug)
+    customer_user_id: uuid.UUID | None = None
+    auth_hdr = request.headers.get("authorization") or ""
+    if auth_hdr.lower().startswith("bearer "):
+        try:
+            tok_data = decode_token(auth_hdr.split(" ", 1)[1].strip())
+            if tok_data.get("sub"):
+                customer_user_id = uuid.UUID(tok_data["sub"])
+        except Exception:
+            customer_user_id = None
     table = None
     if p.table_label:
         raw_lbl = p.table_label.strip()
@@ -206,7 +216,7 @@ async def place_order(slug: str, p: PublicOrderIn, db: Session = Depends(get_db)
                       order_type=OrderType.DINE_IN if table else OrderType.ONLINE,
                       source="WHATSAPP" if p.source == "WHATSAPP" else "WEB",
                       status=OrderStatus.PENDING_ACCEPT, customer_name=p.customer_name,
-                      customer_phone=p.customer_phone)
+                      customer_phone=p.customer_phone, created_by=customer_user_id)
 
     new_items_added: list[OrderItem] = []
     for l in p.lines:
@@ -293,6 +303,46 @@ def _latest_kot_statuses(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.U
         if k.order_id not in out:
             out[k.order_id] = k.status
     return out
+
+
+@router.get("/{slug}/my-orders")
+def customer_my_orders(slug: str, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """Fetch all previous orders for the signed-in customer at this cafe (survives logout/login & device switch)."""
+    from sqlalchemy import func, or_
+    from sqlalchemy.orm import selectinload
+
+    outlet = _outlet(db, slug)
+    conds = [Order.created_by == ctx.user.id]
+    if ctx.user.phone:
+        tail = "".join(ch for ch in ctx.user.phone if ch.isdigit())[-10:]
+        if len(tail) == 10:
+            conds.append(Order.customer_phone.like(f"%{tail}"))
+    if ctx.user.name and ctx.user.name.strip():
+        conds.append(
+            (Order.source.in_(["WEB", "WHATSAPP"])) & (func.lower(Order.customer_name) == ctx.user.name.strip().lower())
+        )
+    rows = db.scalars(
+        select(Order)
+        .options(selectinload(Order.items), selectinload(Order.table))
+        .where(Order.outlet_id == outlet.id, or_(*conds))
+        .order_by(Order.created_at.desc())
+        .limit(50)
+    ).all()
+    kot_map = _latest_kot_statuses(db, [o.id for o in rows])
+    return [
+        {
+            "id": str(o.id),
+            "cafe_name": outlet.name,
+            "status": o.status.value if hasattr(o.status, "value") else str(o.status),
+            "kot_status": kot_map.get(o.id),
+            "payment_method": getattr(o, "payment_method", "") or "COD",
+            "table_label": o.table.label if getattr(o, "table", None) else None,
+            "total": float(o.total),
+            "created_at": o.created_at.isoformat() if o.created_at else None,
+            "items": [{"name": i.name, "qty": i.qty, "price": float(i.unit_price)} for i in o.items if not i.is_void],
+        }
+        for o in rows
+    ]
 
 
 @router.get("/{slug}/orders/by-phone")

@@ -182,33 +182,50 @@ export function StorefrontMenuPage({
   const [upiRef, setUpiRef] = useState('');
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
 
-  // Sync live backend order statuses for customer's phone when account drawer opens
+  // Sync live backend order history & statuses for signed-in customer (and/or phone number)
   useEffect(() => {
+    const mapRows = (rows: any[]): CustomerOrderRecord[] =>
+      rows.map((o: any) => ({
+        id: o.id,
+        cafeSlug: activeSlug,
+        cafeName: o.cafe_name || cafeDisplayName,
+        createdAt: o.created_at || new Date().toISOString(),
+        status: o.status || 'PENDING_ACCEPT',
+        paymentMethod: o.payment_method === 'UPI' ? 'UPI' : 'COD',
+        total: Math.round(Number(o.total) || 0),
+        items: (o.items || []).map((i: any) => ({
+          slug: slugifyItemName(i.name),
+          name: i.name,
+          price: Math.round(Number(i.price) || 0),
+          qty: Number(i.qty) || 1,
+        })),
+      }));
+
+    if (session?.token) {
+      fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/my-orders`, {
+        headers: { Authorization: `Bearer ${session.token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((rows) => {
+          if (Array.isArray(rows)) setRemoteOrders(mapRows(rows));
+        })
+        .catch(() => undefined);
+    }
+
     const ph = (profile.defaultPhone || customerPhone).replace(/[^\d+]/g, '');
     if (!accountOpen || ph.length < 10) return;
     fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders/by-phone?phone=${encodeURIComponent(ph)}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        if (!Array.isArray(rows)) return;
-        const mapped: CustomerOrderRecord[] = rows.map((o: any) => ({
-          id: o.id,
-          cafeSlug: activeSlug,
-          cafeName: o.cafe_name || cafeDisplayName,
-          createdAt: o.created_at || new Date().toISOString(),
-          status: o.status || 'PENDING_ACCEPT',
-          paymentMethod: 'COD',
-          total: Math.round(Number(o.total) || 0),
-          items: (o.items || []).map((i: any) => ({
-            slug: slugifyItemName(i.name),
-            name: i.name,
-            price: Math.round(Number(i.price) || 0),
-            qty: Number(i.qty) || 1,
-          })),
-        }));
-        setRemoteOrders(mapped);
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        setRemoteOrders((prev) => {
+          const byId = new Map(prev.map((x) => [x.id, x]));
+          for (const m of mapRows(rows)) byId.set(m.id, m);
+          return Array.from(byId.values());
+        });
       })
       .catch(() => undefined);
-  }, [accountOpen, activeSlug, profile.defaultPhone, customerPhone]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accountOpen, activeSlug, session?.token, profile.defaultPhone, customerPhone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mergedOrderHistory = useMemo(() => {
     const byId = new Map<string, CustomerOrderRecord>();
@@ -504,9 +521,11 @@ export function StorefrontMenuPage({
       }
 
       let createdOrderId = `ord-${Date.now()}`;
+      const orderHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.token) orderHeaders.Authorization = `Bearer ${session.token}`;
       const res = await fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: orderHeaders,
         body: JSON.stringify({
           customer_name: session?.name || (isDineInTable ? `Table ${cleanTableLabel} Guest` : 'Guest Customer'),
           customer_phone: phoneDigits,
