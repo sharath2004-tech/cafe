@@ -1,0 +1,21 @@
+{
+  "name": "Urban Crave POS",
+  "short_name": "Urban Crave",
+  "description": "Offline-first Cafe POS, Kitchen Display, Table Service & Reports",
+  "start_url": "/#/register",
+  "display": "standalone",
+  "background_color": "#FAF6EE",
+  "theme_color": "#6E1414",
+  "icons": [
+    {
+      "src": "/urban-crave-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/urban-crave-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

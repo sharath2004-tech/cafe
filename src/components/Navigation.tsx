@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActiveNav, Operator, Shift } from '../types';
 import { useNow } from '../hooks/useNow';
 import { formatClock } from '../lib/time';
+import {
+  getPendingSyncCount,
+  isSyncingNow,
+  SYNC_STATUS_EVENT,
+} from '../lib/backend';
 import {
   isSoundAlertsEnabled,
   playOrderAlert,
@@ -29,6 +34,8 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 
@@ -110,7 +117,26 @@ export function Navigation({
 }: NavigationProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isSoundAlertsEnabled());
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncCount());
+  const [syncingNow, setSyncingNow] = useState(() => isSyncingNow());
   const now = useNow(30000);
+
+  useEffect(() => {
+    const refresh = () => {
+      setIsOnline(navigator.onLine);
+      setPendingSyncCount(getPendingSyncCount());
+      setSyncingNow(isSyncingNow());
+    };
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    window.addEventListener(SYNC_STATUS_EVENT, refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', refresh);
+      window.removeEventListener(SYNC_STATUS_EVENT, refresh);
+    };
+  }, []);
 
   const toggleSoundAlerts = async () => {
     const next = !soundEnabled;
@@ -314,6 +340,48 @@ export function Navigation({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          {/* Live Offline-First / Cloud Sync Pill */}
+          <div
+            title={
+              !isOnline
+                ? `Offline mode — billing, KOT printing & tables work locally. ${pendingSyncCount} change(s) queued for auto-sync.`
+                : syncingNow
+                ? 'Syncing local changes to cloud…'
+                : pendingSyncCount > 0
+                ? `${pendingSyncCount} change(s) waiting to sync`
+                : 'Online & synced with cloud'
+            }
+            className={`h-[34px] sm:h-[36px] px-2 sm:px-2.5 rounded-md border text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 ${
+              !isOnline
+                ? 'bg-[#FFF2D1] border-[#825400]/40 text-[#825400]'
+                : syncingNow || pendingSyncCount > 0
+                ? 'bg-[#FDF4E7] border-[#6E1414]/30 text-[#6E1414]'
+                : 'hidden sm:inline-flex bg-[#EAF5EE] border-[#256044]/25 text-[#256044]'
+            }`}
+          >
+            {!isOnline ? (
+              <>
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                <span>Offline{pendingSyncCount > 0 ? ` · ${pendingSyncCount}` : ''}</span>
+              </>
+            ) : syncingNow ? (
+              <>
+                <Wifi className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+                <span className="hidden md:inline">Syncing…</span>
+              </>
+            ) : pendingSyncCount > 0 ? (
+              <>
+                <Wifi className="w-3.5 h-3.5 shrink-0" />
+                <span>{pendingSyncCount} pending</span>
+              </>
+            ) : (
+              <>
+                <Wifi className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">Synced</span>
+              </>
+            )}
+          </div>
+
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FAF6EE] border border-[#E3D5BE] text-[12px]">
             <span
               className={`w-2 h-2 rounded-full ${

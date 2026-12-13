@@ -26,6 +26,13 @@ export interface BackendSession {
 }
 
 export const AUTH_EVENT = 'cafe-auth-changed';
+export const SYNC_STATUS_EVENT = 'cafe-sync-status-changed';
+
+function emitSyncStatus() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SYNC_STATUS_EVENT));
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -49,7 +56,78 @@ if (typeof window !== 'undefined') {
 }
 export const setRemember = (remember: boolean) => localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
 const DIRTY_KEY = 'counter_pos_dirty_orders_v1';
+const PENDING_MUTATIONS_KEY = 'counter_pos_pending_mutations_v1';
 const UUID_MAP_KEY = 'counter_pos_uuid_map_v1';
+
+interface PendingMutation {
+  id: string;
+  dedupeKey?: string;
+  path: string;
+  method: 'PUT' | 'POST';
+  json: unknown;
+  queuedAt: string;
+}
+
+function readPendingMutations(): PendingMutation[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PENDING_MUTATIONS_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingMutations(list: PendingMutation[]) {
+  try {
+    localStorage.setItem(PENDING_MUTATIONS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore quota errors
+  }
+  emitSyncStatus();
+}
+
+export function enqueueMutation(m: Omit<PendingMutation, 'id' | 'queuedAt'>) {
+  const list = readPendingMutations();
+  const entry: PendingMutation = {
+    ...m,
+    id: `mut-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    queuedAt: new Date().toISOString(),
+  };
+  const next = m.dedupeKey
+    ? [...list.filter((x) => x.dedupeKey !== m.dedupeKey), entry]
+    : [...list, entry];
+  writePendingMutations(next);
+}
+
+export async function flushPendingMutations(): Promise<number> {
+  if (!navigator.onLine || !getSession()?.outlet) return 0;
+  const list = readPendingMutations();
+  if (!list.length) return 0;
+  const remaining: PendingMutation[] = [];
+  let flushed = 0;
+  for (const m of list) {
+    try {
+      await api(m.path, { method: m.method, json: m.json });
+      flushed++;
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      // Keep network / 5xx failures for retry; drop permanent 4xx errors
+      if (status === 0 || status >= 500) {
+        remaining.push(m);
+      }
+    }
+  }
+  writePendingMutations(remaining);
+  return flushed;
+}
+
+export function getPendingSyncCount(): number {
+  return getDirtyCount() + readPendingMutations().length;
+}
+
+export function isSyncingNow(): boolean {
+  return syncing;
+}
 export const API_BASE: string =
   (import.meta as any).env?.VITE_API_URL ||
   ((import.meta as any).env?.PROD ? 'https://cafe-3nim.onrender.com' : '/api');
@@ -208,6 +286,7 @@ export function markOrderDirty(order: Order) {
   const q: Record<string, Order> = JSON.parse(localStorage.getItem(DIRTY_KEY) ?? '{}');
   q[order.id] = order;
   localStorage.setItem(DIRTY_KEY, JSON.stringify(q));
+  emitSyncStatus();
 }
 
 let syncing = false;
@@ -215,38 +294,51 @@ export async function syncDirtyOrders(settings: RestaurantSettings): Promise<num
   if (syncing || !navigator.onLine || !getSession()?.outlet) return 0;
   const q: Record<string, Order> = JSON.parse(localStorage.getItem(DIRTY_KEY) ?? '{}');
   const entries = Object.entries(q);
-  if (!entries.length) return 0;
+  const hasMutations = readPendingMutations().length > 0;
+  if (!entries.length && !hasMutations) return 0;
   syncing = true;
+  emitSyncStatus();
   try {
-    const payload = entries.map(([, o]) => mapOrderToBackend(o, settings));
-    const res: { id: string; ok: boolean; permanent?: boolean }[] = await api('/orders/sync', {
-      method: 'POST',
-      json: payload,
-    });
     let synced = 0;
-    for (const [idx, r] of res.entries()) {
-      if (r.ok || r.permanent) {
-        delete q[entries[idx][0]];
-        if (r.ok) synced++;
+    if (entries.length > 0) {
+      const payload = entries.map(([, o]) => mapOrderToBackend(o, settings));
+      const res: { id: string; ok: boolean; permanent?: boolean }[] = await api('/orders/sync', {
+        method: 'POST',
+        json: payload,
+      });
+      for (const [idx, r] of res.entries()) {
+        if (r.ok || r.permanent) {
+          delete q[entries[idx][0]];
+          if (r.ok) synced++;
+        }
       }
+      localStorage.setItem(DIRTY_KEY, JSON.stringify(q));
     }
-    localStorage.setItem(DIRTY_KEY, JSON.stringify(q));
+    synced += await flushPendingMutations();
     return synced;
   } catch {
     return 0;
   } finally {
     syncing = false;
+    emitSyncStatus();
   }
 }
 
 export function startAutoSync(getSettings: () => RestaurantSettings, ms = 10_000) {
   const run = () => syncDirtyOrders(getSettings());
+  const onOnline = () => {
+    emitSyncStatus();
+    run();
+  };
+  const onOffline = () => emitSyncStatus();
   const id = window.setInterval(run, ms);
-  window.addEventListener('online', run);
+  window.addEventListener('online', onOnline);
+  window.addEventListener('offline', onOffline);
   run();
   return () => {
     window.clearInterval(id);
-    window.removeEventListener('online', run);
+    window.removeEventListener('online', onOnline);
+    window.removeEventListener('offline', onOffline);
   };
 }
 
@@ -272,20 +364,27 @@ export function pushSettings(s: RestaurantSettings) {
   const sess = getSession();
   if (!sess?.outlet || (sess.role !== 'OWNER' && sess.role !== 'CAFE_ADMIN')) return;
   const { name, address, phone, receiptTaxId, upiId, paperWidth, taxRatePercent, ...ui_settings } = s;
-  api('/settings', {
-    method: 'PUT',
-    json: {
-      name: s.restaurantName || name,
-      address: address || '',
-      phone: phone || '',
-      gstin: receiptTaxId || '',
-      fssai: '',
-      upi_id: upiId || '',
-      paper_width: paperWidth ?? 80,
-      default_gst_rate: taxRatePercent ?? 5,
-      ui_settings,
-    },
-  }).catch(() => undefined);
+  const payload = {
+    name: s.restaurantName || name,
+    address: address || '',
+    phone: phone || '',
+    gstin: receiptTaxId || '',
+    fssai: '',
+    upi_id: upiId || '',
+    paper_width: paperWidth ?? 80,
+    default_gst_rate: taxRatePercent ?? 5,
+    ui_settings,
+  };
+  if (!navigator.onLine) {
+    enqueueMutation({ dedupeKey: 'settings', path: '/settings', method: 'PUT', json: payload });
+    return;
+  }
+  api('/settings', { method: 'PUT', json: payload }).catch((err) => {
+    const st = err instanceof ApiError ? err.status : 0;
+    if (st === 0 || st >= 500) {
+      enqueueMutation({ dedupeKey: 'settings', path: '/settings', method: 'PUT', json: payload });
+    }
+  });
 }
 
 export function pushCatalog(categories: Category[], menuItems: MenuItem[], modifierGroups: ModifierGroup[]) {
@@ -293,54 +392,79 @@ export function pushCatalog(categories: Category[], menuItems: MenuItem[], modif
   if (!s?.outlet || (s.role !== 'OWNER' && s.role !== 'CAFE_ADMIN')) return;
   const catMap = new Map(categories.map((c) => [c.id, c.name]));
   const grpMap = new Map(modifierGroups.map((g) => [g.id, g]));
-  api('/menu/sync', {
-    method: 'PUT',
-    json: {
-      categories: categories.map((c, idx) => ({ name: c.name, color: '#3D580B', sort: c.sortOrder ?? idx })),
-      items: menuItems
-        .filter((m) => !m.archived)
-        .map((m) => {
-          const singleGrp = m.modifierGroupIds.map((id) => grpMap.get(id)).find((g) => g?.selectionType === 'single');
-          const multiGrps = m.modifierGroupIds.map((id) => grpMap.get(id)).filter((g) => g && g.selectionType === 'multiple');
-          return {
-            category_name: catMap.get(m.category) || m.category || 'General',
-            name: m.name,
-            shortcode: m.code || m.name.slice(0, 3).toUpperCase(),
-            is_veg: m.isVeg ?? true,
-            price: m.priceCents / 100,
-            tax_rate: m.taxCategory === 'exempt' ? 0 : m.taxRatePercent ?? null,
-            variants: singleGrp
-              ? singleGrp.options.map((o) => ({ name: o.name, price: (m.priceCents + o.priceDeltaCents) / 100 }))
-              : [],
-            addons: multiGrps.flatMap((g) =>
-              g!.options.map((o) => ({ name: o.name, price: o.priceDeltaCents / 100 }))
-            ),
-            image_url: m.image || '',
-            available: m.available,
-          };
-        }),
-    },
-  }).catch(() => undefined);
+  const payload = {
+    categories: categories.map((c, idx) => ({ name: c.name, color: '#3D580B', sort: c.sortOrder ?? idx })),
+    items: menuItems
+      .filter((m) => !m.archived)
+      .map((m) => {
+        const singleGrp = m.modifierGroupIds.map((id) => grpMap.get(id)).find((g) => g?.selectionType === 'single');
+        const multiGrps = m.modifierGroupIds.map((id) => grpMap.get(id)).filter((g) => g && g.selectionType === 'multiple');
+        return {
+          category_name: catMap.get(m.category) || m.category || 'General',
+          name: m.name,
+          shortcode: m.code || m.name.slice(0, 3).toUpperCase(),
+          is_veg: m.isVeg ?? true,
+          price: m.priceCents / 100,
+          tax_rate: m.taxCategory === 'exempt' ? 0 : m.taxRatePercent ?? null,
+          variants: singleGrp
+            ? singleGrp.options.map((o) => ({ name: o.name, price: (m.priceCents + o.priceDeltaCents) / 100 }))
+            : [],
+          addons: multiGrps.flatMap((g) =>
+            g!.options.map((o) => ({ name: o.name, price: o.priceDeltaCents / 100 }))
+          ),
+          image_url: m.image || '',
+          available: m.available,
+        };
+      }),
+  };
+  if (!navigator.onLine) {
+    enqueueMutation({ dedupeKey: 'menu_sync', path: '/menu/sync', method: 'PUT', json: payload });
+    return;
+  }
+  api('/menu/sync', { method: 'PUT', json: payload }).catch((err) => {
+    const st = err instanceof ApiError ? err.status : 0;
+    if (st === 0 || st >= 500) {
+      enqueueMutation({ dedupeKey: 'menu_sync', path: '/menu/sync', method: 'PUT', json: payload });
+    }
+  });
 }
 
 export function pushTables(tables: RestaurantTable[]) {
   const s = getSession();
   if (!s?.outlet || (s.role !== 'OWNER' && s.role !== 'CAFE_ADMIN')) return;
-  api('/tables/sync', {
-    method: 'PUT',
-    json: tables.map((t) => ({
-      label: `T${t.number}`,
-      section: t.area || 'Main',
-      seats: t.capacity || 4,
-      x: 0,
-      y: 0,
-    })),
-  }).catch(() => undefined);
+  const payload = tables.map((t) => ({
+    label: `T${t.number}`,
+    section: t.area || 'Main',
+    seats: t.capacity || 4,
+    x: 0,
+    y: 0,
+  }));
+  if (!navigator.onLine) {
+    enqueueMutation({ dedupeKey: 'tables_sync', path: '/tables/sync', method: 'PUT', json: payload });
+    return;
+  }
+  api('/tables/sync', { method: 'PUT', json: payload }).catch((err) => {
+    const st = err instanceof ApiError ? err.status : 0;
+    if (st === 0 || st >= 500) {
+      enqueueMutation({ dedupeKey: 'tables_sync', path: '/tables/sync', method: 'PUT', json: payload });
+    }
+  });
 }
 
 export function pushState(key: string, data: unknown) {
   if (!getSession()?.outlet) return;
-  api(`/state/${key}`, { method: 'PUT', json: { data } }).catch(() => undefined);
+  const path = `/state/${key}`;
+  const payload = { data };
+  if (!navigator.onLine) {
+    enqueueMutation({ dedupeKey: `state:${key}`, path, method: 'PUT', json: payload });
+    return;
+  }
+  api(path, { method: 'PUT', json: payload }).catch((err) => {
+    const st = err instanceof ApiError ? err.status : 0;
+    if (st === 0 || st >= 500) {
+      enqueueMutation({ dedupeKey: `state:${key}`, path, method: 'PUT', json: payload });
+    }
+  });
 }
 
 export async function fetchCloudSnapshot() {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, API_BASE, getSession } from '../lib/backend';
+import { api, API_BASE, ApiError, enqueueMutation, getSession } from '../lib/backend';
 import { BillReviewModal } from './expenses/BillReviewModal';
 import {
   ALL_EXPENSE_CATEGORIES,
@@ -216,19 +216,26 @@ export function ExpensesView({
 
   const handleManualSave = async () => {
     setMBusy(true);
+    const payload = {
+      vendor_name: mVendor,
+      bill_date: mDate,
+      cost_type: mCostType,
+      category: mCategory,
+      amount: Number(mAmount),
+      payment_mode: mPayment,
+      notes: mNotes,
+    };
     try {
-      await api('/expenses/manual', {
-        method: 'POST',
-        json: {
-          vendor_name: mVendor,
-          bill_date: mDate,
-          cost_type: mCostType,
-          category: mCategory,
-          amount: Number(mAmount),
-          payment_mode: mPayment,
-          notes: mNotes,
-        },
-      });
+      if (!navigator.onLine) {
+        enqueueMutation({ path: '/expenses/manual', method: 'POST', json: payload });
+        setMVendor('');
+        setMAmount('');
+        setMNotes('');
+        onShowToast('Saved offline — will sync automatically when Wi-Fi returns', 'info');
+        setTab('ledger');
+        return;
+      }
+      await api('/expenses/manual', { method: 'POST', json: payload });
       setMVendor('');
       setMAmount('');
       setMNotes('');
@@ -236,7 +243,17 @@ export function ExpensesView({
       loadAll();
       setTab('ledger');
     } catch (e) {
-      onShowToast((e as Error).message, 'error');
+      const st = e instanceof ApiError ? e.status : 0;
+      if (st === 0 || st >= 500) {
+        enqueueMutation({ path: '/expenses/manual', method: 'POST', json: payload });
+        setMVendor('');
+        setMAmount('');
+        setMNotes('');
+        onShowToast('Offline — expense queued and will sync automatically', 'info');
+        setTab('ledger');
+      } else {
+        onShowToast((e as Error).message, 'error');
+      }
     } finally {
       setMBusy(false);
     }
