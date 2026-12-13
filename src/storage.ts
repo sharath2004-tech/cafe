@@ -1184,6 +1184,24 @@ export function useStorage() {
               o.orderNumber.startsWith('WEB-') ||
               o.orderNumber.startsWith('WA-') ||
               /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(o.id);
+            const serverMatch = activeCloud.find((x: Order) => x.id === o.id);
+            if (serverMatch) {
+              if (
+                serverMatch.serviceStatus !== o.serviceStatus ||
+                serverMatch.paymentStatus !== o.paymentStatus ||
+                serverMatch.amountPaidCents !== o.amountPaidCents
+              ) {
+                changed = true;
+                return {
+                  ...o,
+                  serviceStatus: serverMatch.serviceStatus,
+                  paymentStatus: serverMatch.paymentStatus,
+                  amountPaidCents: Math.max(o.amountPaidCents, serverMatch.amountPaidCents),
+                  payments: serverMatch.payments.length > 0 ? serverMatch.payments : o.payments,
+                };
+              }
+              return o;
+            }
             if (
               isCloudOrder &&
               o.serviceStatus !== 'closed' &&

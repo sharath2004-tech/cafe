@@ -237,7 +237,7 @@ function mapOrderToBackend(o: Order, settings: RestaurantSettings) {
   const status =
     o.serviceStatus === 'canceled'
       ? 'CANCELLED'
-      : o.paymentStatus === 'paid'
+      : o.paymentStatus === 'paid' || (o.payments.length > 0 && o.amountPaidCents >= o.totalDueCents)
       ? 'PAID'
       : o.serviceStatus === 'closed'
       ? 'BILLED'
@@ -290,13 +290,19 @@ export function markOrderDirty(order: Order) {
 }
 
 let syncing = false;
+let resyncRequested = false;
 export async function syncDirtyOrders(settings: RestaurantSettings): Promise<number> {
-  if (syncing || !navigator.onLine || !getSession()?.outlet) return 0;
+  if (!navigator.onLine || !getSession()?.outlet) return 0;
+  if (syncing) {
+    resyncRequested = true;
+    return 0;
+  }
   const q: Record<string, Order> = JSON.parse(localStorage.getItem(DIRTY_KEY) ?? '{}');
   const entries = Object.entries(q);
   const hasMutations = readPendingMutations().length > 0;
   if (!entries.length && !hasMutations) return 0;
   syncing = true;
+  resyncRequested = false;
   emitSyncStatus();
   try {
     let synced = 0;
@@ -321,6 +327,10 @@ export async function syncDirtyOrders(settings: RestaurantSettings): Promise<num
   } finally {
     syncing = false;
     emitSyncStatus();
+    if (resyncRequested) {
+      resyncRequested = false;
+      syncDirtyOrders(settings).catch(() => undefined);
+    }
   }
 }
 
