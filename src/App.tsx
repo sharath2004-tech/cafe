@@ -214,6 +214,7 @@ export function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [cloudSession, setCloudSession] = useState<BackendSession | null>(() => getSession());
   const [isCloudLoginOpen, setIsCloudLoginOpen] = useState(false);
+  const [logoutConfirm, setLogoutConfirm] = useState<{ redirectToLogin?: boolean } | null>(null);
 
   const effectiveRole = useMemo(
     () => getEffectiveRole(cloudSession, activeOperator),
@@ -664,12 +665,59 @@ export function App() {
     [discountRules, now]
   );
 
-  const handleLogoutCloud = () => {
+  const performLogoutCloud = (redirectToLogin = false) => {
     if (cloudSession?.refresh_token) authApi.logout(cloudSession.refresh_token);
     setSession(null);
     setCloudSession(null);
-    showToast('Signed out of Cloud POS', 'info');
+    setLogoutConfirm(null);
+    showToast('Signed out successfully', 'info');
+    if (redirectToLogin) {
+      window.location.hash = '#/login';
+    }
   };
+
+  const requestLogoutCloud = (redirectToLogin = false) => {
+    setLogoutConfirm({ redirectToLogin });
+  };
+
+  const logoutConfirmModalNode = logoutConfirm ? (
+    <div
+      className="fixed inset-0 z-[70] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+      onClick={() => setLogoutConfirm(null)}
+    >
+      <div
+        className="bg-white rounded-2xl border border-[#E3D5BE] w-full max-w-sm p-5 space-y-4 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="space-y-1">
+          <h3 className="font-serif text-[19px] font-bold text-[#2B1B12]">
+            Confirm Log Out
+          </h3>
+          <p className="text-[13px] text-[#6B584C]">
+            {cloudSession
+              ? `You are signed in as ${cloudSession.name} (${cloudSession.role}). Are you sure you want to log out?`
+              : 'Are you sure you want to log out?'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setLogoutConfirm(null)}
+            className="flex-1 h-11 rounded-xl border border-[#E3D5BE] bg-[#FAF6EE] hover:bg-[#EFE7D8] text-[#2B1B12] text-[14px] font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => performLogoutCloud(Boolean(logoutConfirm.redirectToLogin))}
+            className="flex-1 h-11 rounded-xl bg-[#AD3030] hover:bg-[#8E2424] text-white text-[14px] font-bold cursor-pointer"
+          >
+            Log Out
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
 
   const loginModalNode = (
     <BackendLoginModal
@@ -750,8 +798,9 @@ export function App() {
           session={cloudSession}
           initialAddSlug={route.addSlug}
           openCartInitially={Boolean(route.openCart)}
-          onLogout={handleLogoutCloud}
+          onLogout={() => requestLogoutCloud(false)}
         />
+        {logoutConfirmModalNode}
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
@@ -798,11 +847,12 @@ export function App() {
             cloudSession={cloudSession}
             effectiveRole={effectiveRole}
             onOpenCloudLogin={() => { window.location.hash = '#/auth/login'; }}
-            onLogoutCloud={handleLogoutCloud}
+            onLogoutCloud={() => requestLogoutCloud(false)}
             onNavigate={navigateTo}
           />
         </Suspense>
         {loginModalNode}
+        {logoutConfirmModalNode}
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
@@ -838,10 +888,7 @@ export function App() {
         }
         onOpenCloudLogin={() => {
           if (cloudSession) {
-            if (confirm(`Signed in as ${cloudSession.name} (${cloudSession.role}). Sign out to switch role?`)) {
-              handleLogoutCloud();
-              window.location.hash = '#/login';
-            }
+            requestLogoutCloud(true);
           } else {
             window.location.hash = '#/login';
           }
@@ -1066,6 +1113,7 @@ export function App() {
         onShowToast={showToast}
       />
       {loginModalNode}
+      {logoutConfirmModalNode}
       <Toast toasts={toasts} onDismiss={removeToast} />
     </div>
   );
