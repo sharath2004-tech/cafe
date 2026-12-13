@@ -96,11 +96,12 @@ export function StorefrontMenuPage({
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
 
-  // Live Order Progress Tracker (persisted across refresh & auto-polled every 8s)
-  const activeOrderKey = `storefront_active_order_${activeSlug}`;
+  // Live Order Progress Tracker (scoped per user & cafe, persisted across refresh, auto-polled every 8s)
+  const profileUserKey = (session?.email || session?.name || 'guest').trim().toLowerCase();
+  const activeOrderKey = `storefront_active_order_${activeSlug}_${profileUserKey}`;
   const [trackedOrderId, setTrackedOrderId] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(`storefront_active_order_${activeSlug}`);
+      return localStorage.getItem(activeOrderKey);
     } catch {
       return null;
     }
@@ -140,8 +141,8 @@ export function StorefrontMenuPage({
     };
   }, [trackedOrderId, activeSlug]);
 
-  // Customer Profile, Default Location & Order History (Swiggy/Zomato style)
-  const [profile, setProfile] = useState<CustomerProfileData>(() => loadCustomerProfile());
+  // Customer Profile, Default Location & Order History (isolated per logged-in customer!)
+  const [profile, setProfile] = useState<CustomerProfileData>(() => loadCustomerProfile(profileUserKey));
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountTab, setAccountTab] = useState<'orders' | 'addresses' | 'profile'>('orders');
   const [newAddrLabel, setNewAddrLabel] = useState<'Home' | 'Work' | 'Other'>('Home');
@@ -150,17 +151,33 @@ export function StorefrontMenuPage({
 
   const defaultAddr = useMemo(() => getDefaultAddress(profile), [profile]);
 
-  // Mandatory delivery location & geofence check (pre-populated from default address or login GPS!)
+  // Mandatory delivery location & geofence check (pre-populated from THIS user's default address or GPS)
   const [customerCoords, setCustomerCoords] = useState<{ lat: number; lng: number } | null>(() => {
-    const def = getDefaultAddress(loadCustomerProfile());
+    const def = getDefaultAddress(loadCustomerProfile(profileUserKey));
     if (def) return { lat: def.lat, lng: def.lng };
     const saved = getSavedCustomerLocation();
     return saved ? { lat: saved.lat, lng: saved.lng } : null;
   });
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState(() => getDefaultAddress(loadCustomerProfile())?.address || '');
-  const [customerPhone, setCustomerPhone] = useState(() => loadCustomerProfile().defaultPhone || '');
+  const [deliveryAddress, setDeliveryAddress] = useState(() => getDefaultAddress(loadCustomerProfile(profileUserKey))?.address || '');
+  const [customerPhone, setCustomerPhone] = useState(() => loadCustomerProfile(profileUserKey).defaultPhone || '');
+
+  // Reload isolated profile, phone, address, and active order whenever the signed-in customer changes
+  useEffect(() => {
+    const nextProf = loadCustomerProfile(profileUserKey);
+    setProfile(nextProf);
+    setCustomerPhone(nextProf.defaultPhone || '');
+    const def = getDefaultAddress(nextProf);
+    setDeliveryAddress(def?.address || '');
+    if (def) setCustomerCoords({ lat: def.lat, lng: def.lng });
+    setRemoteOrders([]);
+    try {
+      setTrackedOrderId(localStorage.getItem(activeOrderKey));
+    } catch {
+      setTrackedOrderId(null);
+    }
+  }, [profileUserKey, activeOrderKey]);
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'COD'>('UPI');
   const [upiRef, setUpiRef] = useState('');
   const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
@@ -530,7 +547,7 @@ export function StorefrontMenuPage({
         address: deliveryAddress.trim(),
         phone: phoneDigits,
         items: cart.map((c) => ({ slug: c.slug, name: c.name, price: c.price, qty: c.qty, image: c.image })),
-      });
+      }, profileUserKey);
       setProfile(nextProfile);
       setOrderPlacedMethod(paymentMethod);
       clearCart();
@@ -1442,7 +1459,7 @@ export function StorefrontMenuPage({
                           lat: customerCoords.lat,
                           lng: customerCoords.lng,
                           isDefault: true,
-                        });
+                        }, profileUserKey);
                         setProfile(updated);
                         setDeliveryAddress(newAddrText.trim());
                         setNewAddrText('');
@@ -1481,7 +1498,7 @@ export function StorefrontMenuPage({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const updated = setDefaultAddressId(profile, a.id);
+                                    const updated = setDefaultAddressId(profile, a.id, profileUserKey);
                                     setProfile(updated);
                                     setCustomerCoords({ lat: a.lat, lng: a.lng });
                                     setDeliveryAddress(a.address);
@@ -1494,7 +1511,7 @@ export function StorefrontMenuPage({
                               )}
                               <button
                                 type="button"
-                                onClick={() => setProfile(removeSavedAddress(profile, a.id))}
+                                onClick={() => setProfile(removeSavedAddress(profile, a.id, profileUserKey))}
                                 className="text-[#6B584C] hover:text-red-600 cursor-pointer"
                                 aria-label="Delete address"
                               >
@@ -1532,7 +1549,7 @@ export function StorefrontMenuPage({
                         value={customerPhone}
                         onChange={(e) => {
                           setCustomerPhone(e.target.value);
-                          setProfile(saveCustomerProfile({ ...profile, defaultPhone: e.target.value }));
+                          setProfile(saveCustomerProfile({ ...profile, defaultPhone: e.target.value }, profileUserKey));
                         }}
                         placeholder="+91 98765 43210"
                         className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[14px]"

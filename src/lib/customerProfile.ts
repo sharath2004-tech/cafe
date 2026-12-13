@@ -32,7 +32,12 @@ export interface CustomerProfileData {
   orders: CustomerOrderRecord[];
 }
 
-const PROFILE_KEY = 'urban_crave_customer_profile_v1';
+const PROFILE_KEY_PREFIX = 'urban_crave_customer_profile_v2_';
+
+function profileStorageKey(userKey?: string | null): string {
+  const clean = (userKey || 'guest').trim().toLowerCase().replace(/[^a-z0-9@._+-]/g, '_');
+  return `${PROFILE_KEY_PREFIX}${clean || 'guest'}`;
+}
 
 const EMPTY_PROFILE: CustomerProfileData = {
   defaultPhone: '',
@@ -40,9 +45,9 @@ const EMPTY_PROFILE: CustomerProfileData = {
   orders: [],
 };
 
-export function loadCustomerProfile(): CustomerProfileData {
+export function loadCustomerProfile(userKey?: string | null): CustomerProfileData {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY);
+    const raw = localStorage.getItem(profileStorageKey(userKey));
     if (!raw) return EMPTY_PROFILE;
     const parsed = JSON.parse(raw);
     return {
@@ -55,9 +60,9 @@ export function loadCustomerProfile(): CustomerProfileData {
   }
 }
 
-export function saveCustomerProfile(data: CustomerProfileData): CustomerProfileData {
+export function saveCustomerProfile(data: CustomerProfileData, userKey?: string | null): CustomerProfileData {
   try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
+    localStorage.setItem(profileStorageKey(userKey), JSON.stringify(data));
   } catch {
     // ignore storage quota errors
   }
@@ -70,7 +75,8 @@ export function getDefaultAddress(profile: CustomerProfileData): SavedAddress | 
 
 export function addSavedAddress(
   profile: CustomerProfileData,
-  addr: Omit<SavedAddress, 'id'>
+  addr: Omit<SavedAddress, 'id'>,
+  userKey?: string | null
 ): CustomerProfileData {
   const created: SavedAddress = {
     ...addr,
@@ -79,36 +85,39 @@ export function addSavedAddress(
   const nextAddresses = addr.isDefault
     ? [created, ...profile.addresses.map((a) => ({ ...a, isDefault: false }))]
     : [...profile.addresses, created];
-  return saveCustomerProfile({ ...profile, addresses: nextAddresses });
+  return saveCustomerProfile({ ...profile, addresses: nextAddresses }, userKey);
 }
 
 export function setDefaultAddressId(
   profile: CustomerProfileData,
-  id: string
+  id: string,
+  userKey?: string | null
 ): CustomerProfileData {
   const nextAddresses = profile.addresses.map((a) => ({ ...a, isDefault: a.id === id }));
-  return saveCustomerProfile({ ...profile, addresses: nextAddresses });
+  return saveCustomerProfile({ ...profile, addresses: nextAddresses }, userKey);
 }
 
 export function removeSavedAddress(
   profile: CustomerProfileData,
-  id: string
+  id: string,
+  userKey?: string | null
 ): CustomerProfileData {
   let nextAddresses = profile.addresses.filter((a) => a.id !== id);
   if (nextAddresses.length > 0 && !nextAddresses.some((a) => a.isDefault)) {
     nextAddresses = nextAddresses.map((a, idx) => ({ ...a, isDefault: idx === 0 }));
   }
-  return saveCustomerProfile({ ...profile, addresses: nextAddresses });
+  return saveCustomerProfile({ ...profile, addresses: nextAddresses }, userKey);
 }
 
 export function recordCustomerOrder(
   profile: CustomerProfileData,
-  order: CustomerOrderRecord
+  order: CustomerOrderRecord,
+  userKey?: string | null
 ): CustomerProfileData {
   const deduped = [order, ...profile.orders.filter((o) => o.id !== order.id)].slice(0, 40);
   return saveCustomerProfile({
     ...profile,
     defaultPhone: order.phone || profile.defaultPhone,
     orders: deduped,
-  });
+  }, userKey);
 }
