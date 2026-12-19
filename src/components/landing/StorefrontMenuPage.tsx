@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Banknote, Briefcase, Check, ChevronDown, Clock, Home, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, RotateCcw, Search, ShoppingBag, Smartphone, Trash2, User as UserIcon, UtensilsCrossed, X } from 'lucide-react';
 import QRCode from 'qrcode';
+import { AnimatePresence, motion } from 'motion/react';
 import { API_BASE, type BackendSession } from '../../lib/backend';
 import { getSavedCustomerLocation, requestCustomerLocation, saveCustomerLocation } from '../../lib/location';
 import {
@@ -790,11 +791,14 @@ export function StorefrontMenuPage({
                       const active = idx <= stepIndex;
                       return (
                         <div key={label} className="space-y-1">
-                          <div
-                            className={`h-1.5 rounded-full transition-colors ${
-                              active ? 'bg-[#256044]' : 'bg-[#E3D5BE]'
-                            }`}
-                          />
+                          <div className="h-1.5 rounded-full bg-[#E3D5BE] overflow-hidden">
+                            <motion.div
+                              className="h-full rounded-full bg-[#256044]"
+                              initial={{ width: 0 }}
+                              animate={{ width: active ? '100%' : '0%' }}
+                              transition={{ duration: 0.6, ease: 'easeOut', delay: idx * 0.12 }}
+                            />
+                          </div>
                           <div
                             className={`text-[10px] sm:text-[11px] font-semibold truncate ${
                               active ? 'text-[#256044]' : 'text-[#6B584C]'
@@ -825,13 +829,20 @@ export function StorefrontMenuPage({
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`relative h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-transform ${
                 selectedCategory === cat
-                  ? 'bg-[#6E1414] text-white shadow-xs'
+                  ? 'text-white'
                   : 'bg-white border border-[#E3D5BE] text-[#6B584C] hover:text-[#2B1B12]'
               }`}
             >
-              {cat}
+              {selectedCategory === cat && (
+                <motion.span
+                  layoutId="cat-pill"
+                  className="absolute inset-0 rounded-full bg-[#6E1414] shadow-md"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                />
+              )}
+              <span className="relative z-10">{cat}</span>
             </button>
           ))}
         </div>
@@ -860,19 +871,24 @@ export function StorefrontMenuPage({
           </div>
         ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((item) => {
+          {filtered.map((item, idx) => {
             const inCart = cart.find((c) => c.slug === item.slug);
             return (
-              <div
+              <motion.div
                 key={item.slug}
-                className="bg-white rounded-2xl border border-[#E3D5BE] p-4 flex flex-col justify-between gap-4 shadow-sm hover:border-[#6E1414]/60 transition-colors"
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: Math.min(idx, 8) * 0.04, ease: 'easeOut' }}
+                whileHover={{ y: -3 }}
+                className={`bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 shadow-sm hover:shadow-lg transition-[box-shadow,border-color] duration-200 ${inCart ? 'border-[#6E1414]/60' : 'border-[#E3D5BE]'}`}
               >
                 <div className="flex gap-4">
                   {item.image && (
                     <img
                       src={item.image}
                       alt={item.name}
-                      className="w-20 h-20 rounded-xl object-contain bg-[#FAF6EC] p-1.5 border border-[#E3D5BE]/70 shrink-0"
+                      loading="lazy"
+                      className="w-24 h-24 rounded-2xl object-cover bg-[#FAF6EC] border border-[#E3D5BE]/70 shrink-0 shadow-sm"
                     />
                   )}
                   <div className="min-w-0 flex-1 space-y-1">
@@ -905,39 +921,56 @@ export function StorefrontMenuPage({
                   </span>
 
                   {inCart ? (
-                    <div className="inline-flex items-center gap-2 bg-[#FDF4E7] border border-[#6E1414] rounded-full px-2 h-9">
+                    <motion.div
+                      key="stepper"
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+                      className="inline-flex items-center gap-2 bg-[#6E1414] rounded-full px-2 h-9 shadow-md"
+                    >
                       <button
                         type="button"
                         onClick={() => updateQty(item, -1)}
                         aria-label={`Remove one ${item.name}`}
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/10"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white hover:bg-white/20 active:scale-90 transition-transform"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="w-5 text-center font-bold text-[14px] text-[#6E1414] tabular-nums">
-                        {inCart.qty}
-                      </span>
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.span
+                          key={inCart.qty}
+                          initial={{ y: -10, opacity: 0 }}
+                          animate={{ y: 0, opacity: 1 }}
+                          exit={{ y: 10, opacity: 0 }}
+                          transition={{ duration: 0.15 }}
+                          className="w-5 text-center font-bold text-[14px] text-white tabular-nums"
+                        >
+                          {inCart.qty}
+                        </motion.span>
+                      </AnimatePresence>
                       <button
                         type="button"
                         onClick={() => updateQty(item, 1)}
                         aria-label={`Add one ${item.name}`}
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/10"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white hover:bg-white/20 active:scale-90 transition-transform"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
-                    </div>
+                    </motion.div>
                   ) : (
-                    <button
+                    <motion.button
+                      key="add"
+                      whileTap={{ scale: 0.9 }}
                       type="button"
                       onClick={() => updateQty(item, 1)}
-                      className="h-9 px-4 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="h-9 px-5 rounded-full bg-white border-2 border-[#6E1414] text-[#6E1414] hover:bg-[#6E1414] hover:text-white text-[13px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
                     >
-                      <Plus className="w-3.5 h-3.5" />
                       Add
-                    </button>
+                      <Plus className="w-3.5 h-3.5" />
+                    </motion.button>
                   )}
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
@@ -945,12 +978,20 @@ export function StorefrontMenuPage({
       </main>
 
       {/* Floating View Cart Pill (positioned above bottom nav) */}
+      <AnimatePresence>
       {totalItems > 0 && !cartOpen && (
-        <div className="fixed bottom-20 left-4 right-4 z-30 max-w-md mx-auto">
+        <motion.div
+          key="cart-bar"
+          initial={{ y: 90, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 90, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+          className="fixed bottom-20 left-4 right-4 z-30 max-w-md mx-auto"
+        >
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="w-full h-14 px-4 rounded-full bg-[#6E1414] hover:bg-[#550E0E] text-white shadow-xl flex items-center justify-between cursor-pointer"
+            className="w-full h-14 px-4 rounded-2xl bg-[#6E1414] hover:bg-[#550E0E] active:scale-[0.98] transition-transform text-white shadow-2xl flex items-center justify-between cursor-pointer"
           >
             <div className="flex items-center gap-3">
               <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold text-[13px] tabular-nums">
@@ -967,8 +1008,9 @@ export function StorefrontMenuPage({
             </div>
             <div className="font-serif text-[18px] font-bold tabular-nums">₹{grandTotal} →</div>
           </button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Zomato-Style Floating Bottom Pill Navigation */}
       <nav
@@ -1008,12 +1050,22 @@ export function StorefrontMenuPage({
       </nav>
 
       {/* Slide-Over Cart Drawer */}
+      <AnimatePresence>
       {cartOpen && (
-        <div
+        <motion.div
+          key="cart-drawer"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex justify-end"
           onClick={() => setCartOpen(false)}
         >
-          <div
+          <motion.div
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 340, damping: 36 }}
             className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1035,9 +1087,14 @@ export function StorefrontMenuPage({
             <div className="flex-1 overflow-y-auto p-5 space-y-3">
               {orderPlaced ? (
                 <div className="py-12 text-center space-y-3">
-                  <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center">
-                    <Check className="w-7 h-7" />
-                  </div>
+                  <motion.div
+                    initial={{ scale: 0, rotate: -90 }}
+                    animate={{ scale: [0, 1.25, 1], rotate: 0 }}
+                    transition={{ duration: 0.6, ease: 'easeOut' }}
+                    className="w-16 h-16 rounded-full bg-[#256044] text-white mx-auto flex items-center justify-center shadow-lg ring-8 ring-emerald-100"
+                  >
+                    <Check className="w-8 h-8" strokeWidth={3} />
+                  </motion.div>
                   <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">
                     {isDineInTable
                       ? `Order Sent to Cashier · ${cleanTableLabel}`
@@ -1067,9 +1124,15 @@ export function StorefrontMenuPage({
                   <p className="text-[13px]">Tap “+ Add” on any dish to start your order.</p>
                 </div>
               ) : (
-                cart.map((c) => (
-                  <div
+                <AnimatePresence initial={false}>
+                {cart.map((c) => (
+                  <motion.div
                     key={c.slug}
+                    layout
+                    initial={{ opacity: 0, x: 30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -40, height: 0, marginTop: 0, paddingTop: 0, paddingBottom: 0 }}
+                    transition={{ duration: 0.22 }}
                     className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -1102,8 +1165,9 @@ export function StorefrontMenuPage({
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  </div>
-                ))
+                  </motion.div>
+                ))}
+                </AnimatePresence>
               )}
             </div>
 
@@ -1342,9 +1406,10 @@ export function StorefrontMenuPage({
                 </div>
               </div>
             )}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Swiggy/Zomato-Style Customer Account Drawer: Order History | Saved Addresses | Profile */}
       {accountOpen && (
