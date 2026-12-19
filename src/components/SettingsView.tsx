@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RestaurantSettings, Operator } from '../types';
 import { Esc } from '../lib/escpos';
 import { getPairedPrinter, pairPrinter, printBytes } from '../lib/printer';
@@ -49,6 +49,10 @@ export function SettingsView({
   const [receiptFooter, setReceiptFooter] = useState(settings.receiptFooter || '');
   const [receiptTaxId, setReceiptTaxId] = useState(settings.receiptTaxId || '');
   const [upiId, setUpiId] = useState(settings.upiId || '');
+
+  useEffect(() => {
+    setUpiId(settings.upiId || '');
+  }, [settings.upiId]);
   const [paperWidth, setPaperWidth] = useState<58 | 80>(settings.paperWidth ?? 80);
   const [printerName, setPrinterName] = useState(getPairedPrinter()?.name || '');
   const [kdsWarnMinutes, setKdsWarnMinutes] = useState(String(settings.kdsWarnMinutes ?? 8));

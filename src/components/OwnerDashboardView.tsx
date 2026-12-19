@@ -52,10 +52,14 @@ export function OwnerDashboardView({
 
   const session = getSession();
 
-  const load = () => {
+  const loadDashboard = () => {
     if (!session?.outlet) return;
     api('/dashboard').then(setD).catch((e) => setErr(e.message));
     api('/auth/staff').then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch(() => undefined);
+  };
+
+  const loadSettings = () => {
+    if (!session?.outlet) return;
     api('/settings')
       .then((s) => {
         if (!s) return;
@@ -94,6 +98,11 @@ export function OwnerDashboardView({
         }
       })
       .catch(() => undefined);
+  };
+
+  const load = () => {
+    loadDashboard();
+    loadSettings();
   };
 
   const handleDetectCafeLocation = () => {
@@ -193,9 +202,10 @@ export function OwnerDashboardView({
           },
         },
       });
-      onShowToast(`Delivery range saved (${radius} km)`, 'success');
+      onShowToast(`Delivery & UPI settings saved (${radius} km)`, 'success');
       setLocationLocked(latNum !== null && lngNum !== null);
-      load();
+      window.dispatchEvent(new Event('cafe-cloud-state-updated'));
+      loadSettings();
     } catch (e: any) {
       onShowToast(e?.message || 'Failed to save delivery zone', 'error');
     } finally {
@@ -243,7 +253,7 @@ export function OwnerDashboardView({
 
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 15000);
+    const t = window.setInterval(loadDashboard, 15000);
     return () => window.clearInterval(t);
   }, [session?.outlet?.id]);
 

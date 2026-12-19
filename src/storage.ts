@@ -650,13 +650,14 @@ export function useStorage() {
         ],
         reservationId,
       };
-      saveSettingsFn({
-        ...settings,
-        nextReceiptNumber: settings.nextReceiptNumber + 1,
+      setSettingsState((prev) => {
+        const bumped = { ...prev, nextReceiptNumber: prev.nextReceiptNumber + 1 };
+        writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(bumped));
+        return bumped;
       });
       return newOrder;
     },
-    [settings, activeOperator, currentShift, saveSettingsFn]
+    [settings, activeOperator, currentShift]
   );
 
   const openShiftFn = useCallback(
@@ -1099,20 +1100,22 @@ export function useStorage() {
       if (!snap) return;
       const { settingsRes, stateRes, menuRes, tablesRes, ordersRes } = snap;
       if (settingsRes) {
-        const merged: RestaurantSettings = {
-          ...settings,
-          ...(settingsRes.ui_settings || {}),
-          name: settingsRes.name || settings.name,
-          restaurantName: settingsRes.name || settings.restaurantName,
-          address: settingsRes.address ?? settings.address,
-          phone: settingsRes.phone ?? settings.phone,
-          receiptTaxId: settingsRes.gstin ?? settings.receiptTaxId,
-          upiId: settingsRes.upi_id ?? settings.upiId,
-          paperWidth: settingsRes.paper_width ?? settings.paperWidth,
-          taxRatePercent: settingsRes.default_gst_rate ?? settings.taxRatePercent,
-        };
-        setSettingsState(merged);
-        writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+        setSettingsState((prev) => {
+          const merged: RestaurantSettings = {
+            ...prev,
+            ...(settingsRes.ui_settings || {}),
+            name: settingsRes.name || prev.name,
+            restaurantName: settingsRes.name || prev.restaurantName,
+            address: settingsRes.address ?? prev.address,
+            phone: settingsRes.phone ?? prev.phone,
+            receiptTaxId: settingsRes.gstin ?? prev.receiptTaxId,
+            upiId: settingsRes.upi_id ?? prev.upiId,
+            paperWidth: settingsRes.paper_width ?? prev.paperWidth,
+            taxRatePercent: settingsRes.default_gst_rate ?? prev.taxRatePercent,
+          };
+          writeKey(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+          return merged;
+        });
       }
       if (menuRes && Array.isArray(menuRes.categories) && menuRes.categories.length > 0) {
         const cloudCats: Category[] = menuRes.categories.map((c: any, idx: number) => ({
