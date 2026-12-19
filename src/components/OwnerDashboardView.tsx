@@ -3,6 +3,7 @@ import { api, API_BASE, getSession } from '../lib/backend';
 import { Clock, Download, Flame, LocateFixed, MapPin, TrendingUp, UserPlus, Users } from 'lucide-react';
 import type { Order } from '../types';
 import { CafeLoader3D } from './CafeLoader3D';
+import { DeliveryZoneMap } from './DeliveryZoneMap';
 
 interface CafeStaffRow {
   id: string;
@@ -45,6 +46,9 @@ export function OwnerDashboardView({
   const [allowCod, setAllowCod] = useState(true);
   const [savingZone, setSavingZone] = useState(false);
   const [detectingCafeLoc, setDetectingCafeLoc] = useState(false);
+  const [locationLocked, setLocationLocked] = useState(false);
+  const [mapQuery, setMapQuery] = useState('');
+  const [searchingPlace, setSearchingPlace] = useState(false);
 
   const session = getSession();
 
@@ -62,6 +66,7 @@ export function OwnerDashboardView({
         }
         if (ui.delivery_lng !== undefined && ui.delivery_lng !== null && ui.delivery_lng !== '') {
           setDeliveryLng(String(ui.delivery_lng));
+          setLocationLocked(ui.delivery_lat !== undefined && ui.delivery_lat !== null && ui.delivery_lat !== '');
         }
         if (ui.delivery_radius_km !== undefined && Number.isFinite(Number(ui.delivery_radius_km))) {
           setDeliveryRadiusKm(Number(ui.delivery_radius_km));
@@ -92,6 +97,10 @@ export function OwnerDashboardView({
   };
 
   const handleDetectCafeLocation = () => {
+    if (locationLocked) {
+      onShowToast('Location is locked. Tap "Change location" first.', 'info');
+      return;
+    }
     if (!navigator.geolocation) {
       onShowToast('Geolocation is not supported on this device.', 'error');
       return;
@@ -110,6 +119,31 @@ export function OwnerDashboardView({
       },
       { enableHighAccuracy: true, timeout: 12000 }
     );
+  };
+
+  const handleMapPick = (lat: number, lng: number) => {
+    setDeliveryLat(lat.toFixed(6));
+    setDeliveryLng(lng.toFixed(6));
+  };
+
+  const handleSearchPlace = async () => {
+    const q = mapQuery.trim();
+    if (!q) return;
+    setSearchingPlace(true);
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows[0]) {
+        handleMapPick(Number(rows[0].lat), Number(rows[0].lon));
+        onShowToast('Place found — fine-tune the pin, then Save Delivery Zone.', 'success');
+      } else {
+        onShowToast('Place not found. Try a more specific address.', 'warning');
+      }
+    } catch {
+      onShowToast('Could not search places right now.', 'error');
+    } finally {
+      setSearchingPlace(false);
+    }
   };
 
   const handleSaveDeliveryZone = async (e: FormEvent) => {
@@ -160,6 +194,7 @@ export function OwnerDashboardView({
         },
       });
       onShowToast(`Delivery range saved (${radius} km)`, 'success');
+      setLocationLocked(latNum !== null && lngNum !== null);
       load();
     } catch (e: any) {
       onShowToast(e?.message || 'Failed to save delivery zone', 'error');
@@ -493,8 +528,8 @@ export function OwnerDashboardView({
           <button
             type="button"
             onClick={handleDetectCafeLocation}
-            disabled={detectingCafeLoc}
-            className="h-8 px-3 rounded-lg border border-[#E3D5BE] bg-white hover:bg-[#FDF4E7] text-[#6E1414] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            disabled={detectingCafeLoc || locationLocked}
+            className="h-8 px-3 rounded-lg border border-[#E3D5BE] bg-white hover:bg-[#FDF4E7] text-[#6E1414] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <LocateFixed className="w-3.5 h-3.5" />
             <span>{detectingCafeLoc ? 'Detecting…' : 'Use Cafe GPS Location'}</span>
@@ -502,6 +537,71 @@ export function OwnerDashboardView({
         </div>
 
         <div className="p-4 space-y-4 text-[13px]">
+          {/* Cafe location map: pin = where the delivery range starts */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <div className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12]">Cafe location on map</div>
+                <p className="text-[12px] text-[#6B584C]">
+                  {locationLocked
+                    ? 'Delivery range starts from this fixed pin.'
+                    : 'Search an address, tap the map or drag the pin to where your cafe is.'}
+                </p>
+              </div>
+              {locationLocked ? (
+                <button
+                  type="button"
+                  onClick={() => setLocationLocked(false)}
+                  className="h-8 px-3 rounded-lg border border-[#E3D5BE] bg-white hover:bg-[#FDF4E7] text-[#6E1414] text-[12px] font-semibold cursor-pointer"
+                >
+                  Change location
+                </button>
+              ) : (
+                deliveryLat.trim() !== '' && deliveryLng.trim() !== '' && (
+                  <button
+                    type="button"
+                    onClick={() => setLocationLocked(true)}
+                    className="h-8 px-3 rounded-lg bg-[#6E1414] text-white text-[12px] font-semibold cursor-pointer"
+                  >
+                    Lock pin here
+                  </button>
+                )
+              )}
+            </div>
+            {!locationLocked && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={mapQuery}
+                  onChange={(e) => setMapQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSearchPlace(); } }}
+                  placeholder="Search cafe address or area…"
+                  className="flex-1 h-10 px-3 rounded-lg border border-[#E3D5BE]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSearchPlace}
+                  disabled={searchingPlace}
+                  className="h-10 px-4 rounded-lg bg-[#FDF4E7] border border-[#E3D5BE] text-[#6E1414] font-semibold cursor-pointer"
+                >
+                  {searchingPlace ? 'Searching…' : 'Search'}
+                </button>
+              </div>
+            )}
+            <DeliveryZoneMap
+              lat={deliveryLat.trim() === '' || !Number.isFinite(Number(deliveryLat)) ? null : Number(deliveryLat)}
+              lng={deliveryLng.trim() === '' || !Number.isFinite(Number(deliveryLng)) ? null : Number(deliveryLng)}
+              radiusKm={Math.max(0.5, Number(deliveryRadiusKm) || 10)}
+              locked={locationLocked}
+              onPick={handleMapPick}
+            />
+            {deliveryLat.trim() === '' && (
+              <p className="text-[12px] text-[#825400] bg-[#FFF2D1] rounded-lg px-3 py-2">
+                No cafe location set yet — the delivery range is not enforced until you place the pin and save.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
@@ -511,8 +611,9 @@ export function OwnerDashboardView({
                 type="text"
                 placeholder="e.g. 12.971599"
                 value={deliveryLat}
+                readOnly={locationLocked}
                 onChange={(e) => setDeliveryLat(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums read-only:bg-[#FAF6EE] read-only:text-[#6B584C]"
               />
             </div>
             <div className="space-y-1">
@@ -523,8 +624,9 @@ export function OwnerDashboardView({
                 type="text"
                 placeholder="e.g. 77.594566"
                 value={deliveryLng}
+                readOnly={locationLocked}
                 onChange={(e) => setDeliveryLng(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums"
+                className="w-full h-10 px-3 rounded-lg border border-[#E3D5BE] tabular-nums read-only:bg-[#FAF6EE] read-only:text-[#6B584C]"
               />
             </div>
             <div className="space-y-1">
