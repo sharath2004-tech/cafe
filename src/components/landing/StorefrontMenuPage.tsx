@@ -1058,33 +1058,53 @@ export function StorefrontMenuPage({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex justify-end"
+          className="fixed inset-0 z-50 bg-[#2B1B12]/60 backdrop-blur-sm flex items-end justify-center"
           onClick={() => setCartOpen(false)}
         >
           <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 340, damping: 36 }}
-            className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', stiffness: 320, damping: 34 }}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.5 }}
+            onDragEnd={(_, info) => { if (info.offset.y > 120) setCartOpen(false); }}
+            className="w-full max-w-lg max-h-[94vh] bg-[#FDF8EE] rounded-t-[28px] flex flex-col shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 bg-[#FAF6EC] border-b border-[#E3D5BE] flex items-center justify-between">
-              <div>
-                <h2 className="font-serif text-[20px] font-bold text-[#2B1B12]">Your Order Cart</h2>
-                <p className="text-[12px] text-[#6B584C]">Cafe Wheat · Prices in INR (₹)</p>
+            {/* Maroon ticket header */}
+            <div className="relative bg-gradient-to-br from-[#6E1414] to-[#4A0D0D] text-white px-5 pt-3 pb-5 shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/35 mx-auto mb-3" />
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                    <ShoppingBag className="w-5 h-5 text-[#D4AF63]" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-serif text-[20px] font-bold leading-tight">Your Basket</h2>
+                    <p className="text-[12px] text-white/70 truncate">
+                      {cafeDisplayName} · {totalItems} {totalItems === 1 ? 'item' : 'items'}
+                      {isDineInTable ? ` · Table ${cleanTableLabel}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(false)}
+                  aria-label="Close cart"
+                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 active:scale-90 transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setCartOpen(false)}
-                aria-label="Close cart"
-                className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#E3D5BE]/50"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              {/* ticket notches */}
+              <span className="absolute -bottom-3 -left-3 w-6 h-6 rounded-full bg-[#FDF8EE]" />
+              <span className="absolute -bottom-3 -right-3 w-6 h-6 rounded-full bg-[#FDF8EE]" />
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+            <div className="overflow-y-auto px-5 pt-5 pb-2 shrink min-h-[120px]">
+              <div className="space-y-0">
               {orderPlaced ? (
                 <div className="py-12 text-center space-y-3">
                   <motion.div
@@ -1133,46 +1153,54 @@ export function StorefrontMenuPage({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -40, height: 0, marginTop: 0, paddingTop: 0, paddingBottom: 0 }}
                     transition={{ duration: 0.22 }}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE]"
+                    className="flex items-center gap-3 py-3.5 border-b border-dashed border-[#D9C9AC] last:border-b-0"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {c.image && (
-                        <img
-                          src={c.image}
-                          alt={c.name}
-                          className="w-12 h-12 rounded-lg object-contain bg-white p-1 border border-[#E3D5BE] shrink-0"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-semibold text-[14px] text-[#2B1B12] truncate">{c.name}</div>
-                        <div className="text-[13px] font-bold text-[#6E1414]">₹{c.price * c.qty}</div>
-                      </div>
+                    {c.image ? (
+                      <img
+                        src={c.image}
+                        alt={c.name}
+                        className="w-14 h-14 rounded-2xl object-cover bg-white border border-[#E3D5BE] shrink-0 shadow-sm"
+                      />
+                    ) : (
+                      <span className="w-14 h-14 rounded-2xl bg-[#F2E9D8] shrink-0 flex items-center justify-center">
+                        <UtensilsCrossed className="w-5 h-5 text-[#B88635]" />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-serif font-bold text-[15px] text-[#2B1B12] leading-snug truncate">{c.name}</div>
+                      <div className="text-[12px] text-[#6B584C] tabular-nums">₹{c.price} each</div>
                     </div>
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, -1)}
-                        className="w-7 h-7 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="w-6 text-center font-bold text-[13px] tabular-nums">{c.qty}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, 1)}
-                        className="w-7 h-7 rounded-lg border border-[#E3D5BE] bg-white flex items-center justify-center"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <div className="inline-flex items-center h-8 rounded-full bg-[#6E1414]/10 border border-[#6E1414]/25 px-1">
+                        <button
+                          type="button"
+                          onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, -1)}
+                          aria-label={`Remove one ${c.name}`}
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/15 active:scale-90 transition"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-6 text-center font-extrabold text-[13px] text-[#6E1414] tabular-nums">{c.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, 1)}
+                          aria-label={`Add one ${c.name}`}
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/15 active:scale-90 transition"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <span className="font-serif font-bold text-[14px] text-[#2B1B12] tabular-nums">₹{c.price * c.qty}</span>
                     </div>
                   </motion.div>
                 ))}
                 </AnimatePresence>
               )}
+              </div>
             </div>
 
             {cart.length > 0 && !orderPlaced && (
-              <div className="p-4 sm:p-5 border-t border-[#E3D5BE] bg-[#FAF6EC] space-y-3 max-h-[62vh] overflow-y-auto">
+              <div className="p-4 sm:p-5 bg-[#FDF8EE] border-t border-dashed border-[#D9C9AC] space-y-3 max-h-[58vh] overflow-y-auto shadow-[0_-12px_24px_-12px_rgba(43,27,18,0.18)]">
                 {isDineInTable ? (
                   <div className="p-3 rounded-xl bg-white border border-[#6E1414]/35 space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -1338,9 +1366,9 @@ export function StorefrontMenuPage({
                 )}
 
                 {/* Detailed Order Pre-Check Summary */}
-                <div className="space-y-1 text-[13px] bg-white p-3 rounded-xl border border-[#E3D5BE]">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C] pb-1">
-                    Order Pre-Check Summary
+                <div className="space-y-1.5 text-[13px] bg-white p-4 rounded-2xl border border-dashed border-[#B88635]/60 shadow-sm">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#B88635] pb-1 text-center">
+                    — Bill Details —
                   </div>
                   <div className="flex justify-between text-[#6B584C]">
                     <span>Items Subtotal ({totalItems})</span>
@@ -1381,7 +1409,7 @@ export function StorefrontMenuPage({
                     type="button"
                     onClick={clearCart}
                     aria-label="Clear cart"
-                    className="h-12 w-12 rounded-xl border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-red-600"
+                    className="h-14 w-14 rounded-2xl border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-red-600 active:scale-90 transition"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1389,7 +1417,7 @@ export function StorefrontMenuPage({
                     type="button"
                     disabled={!canPlaceOrder}
                     onClick={handlePlaceOrder}
-                    className="flex-1 h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] cursor-pointer"
+                    className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-[#6E1414] to-[#8C1D1D] hover:from-[#550E0E] hover:to-[#6E1414] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] cursor-pointer shadow-lg active:scale-[0.98] transition"
                   >
                     {submittingOrder
                       ? 'Sending Order…'
