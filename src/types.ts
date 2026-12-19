@@ -20,6 +20,7 @@ export type NavTab = ActiveNav;
 export type Route =
   | { kind: 'landing' }
   | { kind: 'partner' }
+  | { kind: 'legal'; page: 'privacy' | 'terms' | 'cookies' }
   | { kind: 'unified_login'; mode?: 'login' | 'signup'; redirect?: string | null; addSlug?: string | null; cafeSlug?: string | null }
   | { kind: 'storefront_menu'; cafeSlug?: string | null; tableLabel?: string | null; addSlug?: string | null; openCart?: boolean }
   | { kind: 'auth'; screen?: 'login' | 'signup' | 'forgot' | 'mobile' }

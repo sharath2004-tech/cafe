@@ -38,6 +38,7 @@ import { AuthFlow } from './components/auth/AuthFlow';
 import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
 import { StorefrontMenuPage } from './components/landing/StorefrontMenuPage';
 import { PartnerApplyPage } from './components/landing/PartnerApplyPage';
+import { LegalPage } from './components/landing/LegalPage';
 import { CafeLoader3D } from './components/CafeLoader3D';
 import { authApi } from './components/auth/authApi';
 import {
@@ -97,6 +98,9 @@ function parseHashRoute(): Route {
   const clean = raw.replace(/^#\/?/, '');
   const [pathPart, queryPart] = clean.split('?');
   const params = new URLSearchParams(queryPart || '');
+  if (pathPart === 'privacy' || pathPart === 'terms' || pathPart === 'cookies') {
+    return { kind: 'legal', page: pathPart };
+  }
   if (pathPart === 'partner') {
     return { kind: 'partner' };
   }
@@ -306,7 +310,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route.kind === 'partner') {
+    if (route.kind === 'legal') {
+      document.title = `${route.page.charAt(0).toUpperCase() + route.page.slice(1)} · Urban Crave`;
+    } else if (route.kind === 'partner') {
       document.title = 'Register Your Cafe · CravePOS';
     } else if (route.kind === 'unified_login') {
       document.title = 'Sign In · Urban Crave';
@@ -365,6 +371,7 @@ export function App() {
         st.route.kind === 'super_admin_login' ||
         st.route.kind === 'unified_login' ||
         st.route.kind === 'partner' ||
+        st.route.kind === 'legal' ||
         st.route.kind === 'auth'
       ) {
         window.location.hash = '#/';
@@ -766,6 +773,10 @@ export function App() {
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
+  }
+
+  if (route.kind === 'legal') {
+    return <LegalPage kind={route.page} />;
   }
 
   if (route.kind === 'partner') {

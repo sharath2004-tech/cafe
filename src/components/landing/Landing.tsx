@@ -426,9 +426,9 @@ export function Landing({
           <div className="space-y-2">
             <div className="font-bold text-[#2B1B12]">Legal</div>
             <ul className="space-y-1 text-[#6B584C]">
-              <li>Privacy</li>
-              <li>Terms</li>
-              <li>Cookies</li>
+              <li><a href="#/privacy" className="hover:underline">Privacy</a></li>
+              <li><a href="#/terms" className="hover:underline">Terms</a></li>
+              <li><a href="#/cookies" className="hover:underline">Cookies</a></li>
             </ul>
           </div>
         </div>
