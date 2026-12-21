@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Banknote, Briefcase, Check, ChevronDown, Clock, Home, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, RotateCcw, Search, ShoppingBag, Smartphone, Trash2, User as UserIcon, UtensilsCrossed, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { AnimatePresence, motion } from 'motion/react';
-import { API_BASE, type BackendSession } from '../../lib/backend';
+import { api, API_BASE, type BackendSession } from '../../lib/backend';
 import { getSavedCustomerLocation, requestCustomerLocation, saveCustomerLocation } from '../../lib/location';
 import {
   addSavedAddress,
@@ -219,10 +219,7 @@ export function StorefrontMenuPage({
 
     // Hydrate saved addresses & default phone from cloud so Web and Android APK match 100%
     if (session?.token) {
-      fetch(`${API_BASE}/public/me/profile`, {
-        headers: { Authorization: `Bearer ${session.token}` },
-      })
-        .then((r) => (r.ok ? r.json() : null))
+      api('/public/me/profile', { silentAuth: true })
         .then((cloud) => {
           if (!cloud) return;
           const merged: CustomerProfileData = {
@@ -245,16 +242,13 @@ export function StorefrontMenuPage({
 
   const syncCustomerProfileToCloud = (nextProf: CustomerProfileData) => {
     if (!session?.token) return;
-    fetch(`${API_BASE}/public/me/profile`, {
+    api('/public/me/profile', {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.token}`,
-      },
-      body: JSON.stringify({
+      silentAuth: true,
+      json: {
         default_phone: nextProf.defaultPhone || '',
         addresses: nextProf.addresses || [],
-      }),
+      },
     }).catch(() => undefined);
   };
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'COD'>('UPI');
@@ -281,10 +275,7 @@ export function StorefrontMenuPage({
       }));
 
     if (session?.token) {
-      fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/my-orders`, {
-        headers: { Authorization: `Bearer ${session.token}` },
-      })
-        .then((r) => (r.ok ? r.json() : null))
+      api(`/public/${encodeURIComponent(activeSlug)}/my-orders`, { silentAuth: true })
         .then((rows) => {
           if (Array.isArray(rows)) setRemoteOrders(mapRows(rows));
         })
@@ -407,6 +398,33 @@ export function StorefrontMenuPage({
   }, [loadingMenu, isDefaultCafe, remoteItems, menuItems]);
 
   const cafeDisplayName = remoteOutlet?.name || (isDefaultCafe ? 'Urban Crave' : activeSlug.replace(/-/g, ' '));
+
+  // Drop any stale/removed cart items once the live menu is loaded so checkout never fails on old items
+  useEffect(() => {
+    if (remoteItems.length === 0) return;
+    const bySlug = new Map(remoteItems.map((i) => [i.slug, i]));
+    const byName = new Map(remoteItems.map((i) => [i.name.trim().toLowerCase(), i]));
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const next: StorefrontCartEntry[] = [];
+      for (const entry of prev) {
+        const match = bySlug.get(entry.slug) || byName.get(entry.name.trim().toLowerCase());
+        if (!match) {
+          changed = true;
+          continue;
+        }
+        if (match.price !== entry.price || match.image !== entry.image || match.name !== entry.name) {
+          changed = true;
+          next.push({ ...entry, slug: match.slug, name: match.name, price: match.price, image: match.image });
+        } else {
+          next.push(entry);
+        }
+      }
+      if (changed) saveStorefrontCart(next);
+      return changed ? next : prev;
+    });
+  }, [remoteItems]);
 
   // Auto-consume any pending_cart_item or ?add=<slug> once after login/signup
   const consumedAddRef = useRef<string | null>(null);
@@ -613,7 +631,7 @@ export function StorefrontMenuPage({
         .filter(Boolean);
 
       if (backendLines.length === 0) {
-        setCheckoutError('Menu items are still syncing with the cafe server. Please refresh and try again.');
+        setCheckoutError('Items in your cart are no longer on the menu. Please clear your cart and add dishes from the current menu.');
         return;
       }
 

@@ -166,6 +166,7 @@ function tryRefresh(): Promise<boolean | null> {
         const d = await r.json();
         const cur = getSession() ?? s;
         localStorage.setItem(SESSION_KEY, JSON.stringify({ ...cur, token: d.token, refresh_token: d.refresh_token }));
+        window.dispatchEvent(new Event(AUTH_EVENT));
         return true;
       } catch {
         return null;
@@ -183,7 +184,7 @@ export function forceLogout() {
   if (!window.location.hash.startsWith('#/auth')) window.location.hash = '#/auth/login';
 }
 
-export async function api<T = any>(path: string, init: RequestInit & { json?: unknown } = {}, retried = false): Promise<T> {
+export async function api<T = any>(path: string, init: RequestInit & { json?: unknown; silentAuth?: boolean } = {}, retried = false): Promise<T> {
   const s = getSession();
   const headers: Record<string, string> = { ...(init.headers as any) };
   if (s) headers.Authorization = `Bearer ${s.token}`;
@@ -203,7 +204,11 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
       if (refreshed) return api<T>(path, init, true);
       if (refreshed === null) throw new ApiError("Can't reach the server. Check your internet connection.", 0, 'network');
     }
-    forceLogout();
+    if (init.silentAuth) {
+      setSession(null);
+    } else {
+      forceLogout();
+    }
     throw new ApiError('Your session has expired. Please sign in again.', 401, 'unauthorized');
   }
 
