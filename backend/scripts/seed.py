@@ -179,6 +179,12 @@ def seed_initial_data() -> None:
             for i in range(1, 9):
                 db.add(DiningTable(outlet_id=o.id, label=str(i), section="Main" if i <= 5 else "Patio", seats=4))
 
+        # One-time automatic menu seed for existing Render/production DBs (no shell required)
+        uc = db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
+        if uc and not (uc.ui_settings or {}).get("artisan_menu_v1_seeded"):
+            from scripts.seed_cafe_wheat_menu import _apply_menu_to_outlet
+            _apply_menu_to_outlet(db, uc)
+
         db.commit()
 
 

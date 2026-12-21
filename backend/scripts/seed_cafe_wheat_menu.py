@@ -127,6 +127,74 @@ CAFE_WHEAT_MENU: list[tuple[str, str, list[tuple[str, str, bool, float, list[dic
 ]
 
 
+def _apply_menu_to_outlet(db, outlet: Outlet) -> tuple[int, int]:
+    from app.models import OrderItem
+
+    # Find existing items referenced by historical OrderItems so we don't violate FKs
+    referenced_ids = set(
+        db.scalars(
+            select(OrderItem.menu_item_id)
+            .where(OrderItem.menu_item_id.is_not(None))
+            .distinct()
+        )
+    )
+    old_items = list(db.scalars(select(MenuItem).where(MenuItem.outlet_id == outlet.id)))
+    kept_cat_ids = set()
+    for idx, item in enumerate(old_items):
+        if item.id in referenced_ids:
+            # Keep historical row but hide it from active menu and free up shortcodes
+            item.available = False
+            item.shortcode = f"Z{idx:02d}"[:3]
+            kept_cat_ids.add(item.category_id)
+        else:
+            db.delete(item)
+    db.flush()
+
+    # Remove old unused categories for this outlet
+    old_cats = list(db.scalars(select(Category).where(Category.outlet_id == outlet.id)))
+    existing_cats_by_name: dict[str, Category] = {}
+    wanted_names = {c[0] for c in CAFE_WHEAT_MENU}
+    for cat in old_cats:
+        if cat.name in wanted_names:
+            existing_cats_by_name[cat.name] = cat
+        elif cat.id not in kept_cat_ids:
+            db.delete(cat)
+    db.flush()
+
+    cat_count = 0
+    item_count = 0
+    for sort_idx, (cat_name, color, items) in enumerate(CAFE_WHEAT_MENU, start=1):
+        cat = existing_cats_by_name.get(cat_name)
+        if not cat:
+            cat = Category(outlet_id=outlet.id, name=cat_name, color=color, sort=sort_idx)
+            db.add(cat)
+            db.flush()
+        else:
+            cat.color = color
+            cat.sort = sort_idx
+        cat_count += 1
+
+        for shortcode, name, is_veg, price, variants in items:
+            db.add(
+                MenuItem(
+                    outlet_id=outlet.id,
+                    category_id=cat.id,
+                    name=name,
+                    shortcode=shortcode,
+                    is_veg=is_veg,
+                    price=price,
+                    variants=variants,
+                    addons=[],
+                    image_url="",
+                    available=True,
+                )
+            )
+            item_count += 1
+
+    outlet.ui_settings = {**(outlet.ui_settings or {}), "artisan_menu_v1_seeded": True}
+    return cat_count, item_count
+
+
 def seed_menu_for_slug(slug: str) -> tuple[int, int]:
     ensure_columns()
     Base.metadata.create_all(engine)
@@ -136,68 +204,7 @@ def seed_menu_for_slug(slug: str) -> tuple[int, int]:
         outlet = db.scalar(select(Outlet).where(Outlet.slug == slug))
         if not outlet:
             raise RuntimeError(f"Outlet '{slug}' not found")
-
-        # Find existing items referenced by historical OrderItems so we don't violate FKs
-        referenced_ids = set(
-            db.scalars(
-                select(OrderItem.menu_item_id)
-                .where(OrderItem.menu_item_id.is_not(None))
-                .distinct()
-            )
-        )
-        old_items = list(db.scalars(select(MenuItem).where(MenuItem.outlet_id == outlet.id)))
-        kept_cat_ids = set()
-        for idx, item in enumerate(old_items):
-            if item.id in referenced_ids:
-                # Keep historical row but hide it from active menu and free up shortcodes
-                item.available = False
-                item.shortcode = f"Z{idx:02d}"[:3]
-                kept_cat_ids.add(item.category_id)
-            else:
-                db.delete(item)
-        db.flush()
-
-        # Remove old unused categories for cafe-wheat
-        old_cats = list(db.scalars(select(Category).where(Category.outlet_id == outlet.id)))
-        existing_cats_by_name: dict[str, Category] = {}
-        wanted_names = {c[0] for c in CAFE_WHEAT_MENU}
-        for cat in old_cats:
-            if cat.name in wanted_names:
-                existing_cats_by_name[cat.name] = cat
-            elif cat.id not in kept_cat_ids:
-                db.delete(cat)
-        db.flush()
-
-        cat_count = 0
-        item_count = 0
-        for sort_idx, (cat_name, color, items) in enumerate(CAFE_WHEAT_MENU, start=1):
-            cat = existing_cats_by_name.get(cat_name)
-            if not cat:
-                cat = Category(outlet_id=outlet.id, name=cat_name, color=color, sort=sort_idx)
-                db.add(cat)
-                db.flush()
-            else:
-                cat.color = color
-                cat.sort = sort_idx
-            cat_count += 1
-
-            for shortcode, name, is_veg, price, variants in items:
-                db.add(
-                    MenuItem(
-                        outlet_id=outlet.id,
-                        category_id=cat.id,
-                        name=name,
-                        shortcode=shortcode,
-                        is_veg=is_veg,
-                        price=price,
-                        variants=variants,
-                        addons=[],
-                        image_url="",
-                        available=True,
-                    )
-                )
-                item_count += 1
-
+        cat_count, item_count = _apply_menu_to_outlet(db, outlet)
         db.commit()
         return cat_count, item_count
 
