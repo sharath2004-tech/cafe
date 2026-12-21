@@ -137,6 +137,7 @@ class MenuItem(Base):
     outlet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("outlets.id"), index=True)
     category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id"))
     name: Mapped[str] = mapped_column(String(150))
+    description: Mapped[str] = mapped_column(Text, default="")
     shortcode: Mapped[str] = mapped_column(String(3))
     is_veg: Mapped[bool] = mapped_column(Boolean, default=True)
     price: Mapped[float] = mapped_column(Numeric(10, 2))

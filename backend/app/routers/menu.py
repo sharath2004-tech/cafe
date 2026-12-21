@@ -26,6 +26,7 @@ class CategoryIn(BaseModel):
 class ItemIn(BaseModel):
     category_id: uuid.UUID
     name: str
+    description: str = ""
     shortcode: str = Field(min_length=3, max_length=3)
     is_veg: bool = True
     price: float = Field(ge=0)
@@ -59,7 +60,7 @@ def full_menu(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
     cats = db.scalars(select(Category).where(Category.outlet_id == ctx.outlet_id).order_by(Category.sort, Category.name))
     items = db.scalars(select(MenuItem).where(MenuItem.outlet_id == ctx.outlet_id))
     return {"categories": [row(c, "id", "name", "color", "sort") for c in cats],
-            "items": [row(i, "id", "category_id", "name", "shortcode", "is_veg", "tax_rate",
+            "items": [row(i, "id", "category_id", "name", "description", "shortcode", "is_veg", "tax_rate",
                           "variants", "addons", "image_url", "available") | {"price": float(i.price)} for i in items]}
 
 

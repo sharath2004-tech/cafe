@@ -49,15 +49,15 @@ async def ws_endpoint(ws: WebSocket, token: str):
     except Exception:
         await ws.close(code=4401)
         return
-    outlet_id = data.get("outlet_id")
-    if not outlet_id:
-        await ws.close(code=4403)
-        return
     import uuid
-    oid = uuid.UUID(outlet_id)
     with SessionLocal() as db:
-        u, o = db.get(User, uuid.UUID(data["sub"])), db.get(Outlet, oid)
-        if not u or not u.active or not o:
+        u = db.get(User, uuid.UUID(data["sub"]))
+        if not u or not u.active or not u.outlet_id:
+            await ws.close(code=4401)
+            return
+        oid = u.outlet_id
+        o = db.get(Outlet, oid)
+        if not o:
             await ws.close(code=4401)
             return
         if o.subscription_status == SubStatus.SUSPENDED:

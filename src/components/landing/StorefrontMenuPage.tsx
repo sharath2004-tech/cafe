@@ -363,7 +363,7 @@ export function StorefrontMenuPage({
           name: i.name,
           category: safeCategoryName(catById.get(String(i.category_id)) || i.category_name),
           price: Math.round(Number(i.price) || 0),
-          desc: 'Freshly prepared to order',
+          desc: (i.description || '').trim() || 'Freshly prepared to order',
           image: i.image_url || undefined,
           isVeg: i.is_veg !== false,
         }));

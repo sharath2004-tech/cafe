@@ -37,6 +37,13 @@ import {
   Upload,
 } from 'lucide-react';
 
+async function dataUrlToJpegFile(dataUrl: string, baseName: string): Promise<File> {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  const safe = (baseName || 'dish').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 40) || 'dish';
+  return new File([blob], `${safe}.jpg`, { type: 'image/jpeg' });
+}
+
 async function compressImageFile(file: File, maxW = 640, maxH = 480): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -112,6 +119,7 @@ export function MenuView({
   const [formAvailable, setFormAvailable] = useState(true);
   const [formImage, setFormImage] = useState<string | null>(null);
   const [formImageAlt, setFormImageAlt] = useState<string>('');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [formTrackStock, setFormTrackStock] = useState(false);
   const [formStockOnHand, setFormStockOnHand] = useState('0');
   const [formParLevel, setFormParLevel] = useState('16');
@@ -898,26 +906,39 @@ export function MenuView({
                 />
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="h-10 px-3.5 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                    <label className={`h-10 px-3.5 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${uploadingImage ? 'opacity-60 pointer-events-none' : ''}`}>
                       <Upload className="w-4 h-4" />
-                      <span>Upload from device</span>
+                      <span>{uploadingImage ? 'Uploading…' : 'Upload from device'}</span>
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={uploadingImage}
                         className="hidden"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           e.target.value = '';
                           if (!file) return;
+                          setUploadingImage(true);
                           try {
-                            const url = getSession()?.outlet
-                              ? await uploadImage(file)
-                              : await compressImageFile(file);
-                            setFormImage(url);
+                            // Always compress & convert to JPEG first so AVIF/JFIF/large phone photos work fast and stay tiny
+                            const compressedDataUrl = await compressImageFile(file);
+                            let finalUrl = compressedDataUrl;
+                            if (getSession()?.outlet) {
+                              try {
+                                const jpegFile = await dataUrlToJpegFile(compressedDataUrl, formName || file.name.replace(/\.[^.]+$/, ''));
+                                finalUrl = await uploadImage(jpegFile);
+                              } catch {
+                                // Fall back to the compact compressed data URL so saving still succeeds
+                                finalUrl = compressedDataUrl;
+                              }
+                            }
+                            setFormImage(finalUrl);
                             setFormImageAlt(formName || file.name.replace(/\.[^.]+$/, ''));
-                            onShowToast(getSession()?.outlet ? 'Image uploaded to backend' : 'Image saved locally', 'success');
-                          } catch {
-                            onShowToast('Could not load image file', 'error');
+                            onShowToast('Image ready — click Save Item to publish', 'success');
+                          } catch (err: any) {
+                            onShowToast(err?.message || 'Could not load image file', 'error');
+                          } finally {
+                            setUploadingImage(false);
                           }
                         }}
                       />

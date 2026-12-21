@@ -35,6 +35,7 @@ def ensure_columns() -> None:
         for tbl, col, ddl in [
             ("outlets", "city", "VARCHAR(100) DEFAULT ''"),
             ("outlets", "owner_email", "VARCHAR(200) DEFAULT ''"),
+            ("menu_items", "description", "TEXT DEFAULT ''"),
             ("menu_items", "storage_provider", "VARCHAR(20) DEFAULT 'local'"),
             ("menu_items", "object_key", "VARCHAR(300) DEFAULT ''"),
             ("bills", "storage_provider", "VARCHAR(20) DEFAULT 'local'"),
@@ -172,6 +173,13 @@ def seed_initial_data() -> None:
         if uc and not (uc.ui_settings or {}).get("artisan_menu_v1_seeded"):
             from scripts.seed_cafe_wheat_menu import _apply_menu_to_outlet
             _apply_menu_to_outlet(db, uc)
+
+        # Backfill descriptions from ARTISAN PIZZAS.docx for any item whose description is still empty
+        if uc:
+            from scripts.seed_cafe_wheat_menu import CAFE_WHEAT_DESCRIPTIONS
+            for item in db.scalars(select(MenuItem).where(MenuItem.outlet_id == uc.id)):
+                if not (item.description or "").strip() and item.name in CAFE_WHEAT_DESCRIPTIONS:
+                    item.description = CAFE_WHEAT_DESCRIPTIONS[item.name]
 
         db.commit()
 

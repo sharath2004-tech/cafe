@@ -421,6 +421,7 @@ export function pushCatalog(categories: Category[], menuItems: MenuItem[], modif
         return {
           category_name: catMap.get(m.category) || m.category || 'General',
           name: m.name,
+          description: m.description || '',
           shortcode: m.code || m.name.slice(0, 3).toUpperCase(),
           is_veg: m.isVeg ?? true,
           price: m.priceCents / 100,

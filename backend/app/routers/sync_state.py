@@ -94,6 +94,7 @@ class CatSync(BaseModel):
 class ItemSync(BaseModel):
     category_name: str
     name: str
+    description: str = ""
     shortcode: str = Field(min_length=1, max_length=10)
     is_veg: bool = True
     price: float = Field(ge=0)
@@ -148,7 +149,7 @@ async def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Sessio
         if not row:
             row = MenuItem(outlet_id=oid, category_id=cat.id, shortcode=code, name=it.name, price=it.price)
             db.add(row)
-        row.category_id, row.name, row.is_veg = cat.id, it.name, it.is_veg
+        row.category_id, row.name, row.description, row.is_veg = cat.id, it.name, it.description, it.is_veg
         row.price, row.tax_rate = it.price, it.tax_rate
         row.variants, row.addons = it.variants, it.addons
         row.image_url, row.available = it.image_url, it.available

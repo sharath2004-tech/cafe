@@ -1139,7 +1139,7 @@ export function useStorage() {
             code: item.shortcode || String(item.name || 'ITM').slice(0, 3).toUpperCase(),
             name: item.name,
             category: item.category_id,
-            description: '',
+            description: item.description || '',
             priceCents: Math.round((Number(item.price) || 0) * 100),
             taxCategory: item.tax_rate === 0 ? 'exempt' : 'standard',
             taxRatePercent: item.tax_rate ?? settings.taxRatePercent ?? 5,
