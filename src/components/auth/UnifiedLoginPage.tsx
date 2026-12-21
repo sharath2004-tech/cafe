@@ -69,7 +69,7 @@ export function UnifiedLoginPage({
   cafeSlug,
   onAuthComplete,
 }: UnifiedLoginPageProps) {
-  const activeCafeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
+  const activeCafeSlug = (cafeSlug || 'urban-crave').trim().toLowerCase();
   const [tab, setTab] = useState<'email_otp' | 'phone_otp' | 'staff_pin'>('email_otp');
 
   // Email OTP state
@@ -438,7 +438,7 @@ export function UnifiedLoginPage({
           <div>
             <div className="font-serif text-xl font-bold leading-tight">Urban Crave</div>
             <div className="text-[11px] uppercase tracking-[0.2em] text-amber-200/80">
-              Cafe Wheat · POS &amp; Storefront
+              Urban Crave · POS &amp; Storefront
             </div>
           </div>
         </a>
@@ -457,7 +457,7 @@ export function UnifiedLoginPage({
         </div>
 
         <div className="text-[12px] text-white/55">
-          © 2026 Cafe Wheat · Powered by CravePOS
+          © 2026 Urban Crave · Powered by CravePOS
         </div>
       </div>
 
@@ -764,7 +764,7 @@ export function UnifiedLoginPage({
                     required
                     value={staffIdentifier}
                     onChange={(e) => setStaffIdentifier(e.target.value)}
-                    placeholder="cw_cashier / cw_kitchen / admin@cafe-wheat.in"
+                    placeholder="owner / cashier / kitchen"
                     className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414] text-[15px]"
                   />
                 </div>

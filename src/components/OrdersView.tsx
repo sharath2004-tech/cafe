@@ -625,7 +625,7 @@ export function OrdersView({
       {!cloudSession?.outlet ? (
         <div className="mt-4 shrink-0 bg-[#FFF2D1] border border-[#825400]/40 rounded-xl px-4 py-3 text-[13px] text-[#2B1B12] flex items-center justify-between gap-3 flex-wrap">
           <span>
-            <b>Not signed in to Cloud POS.</b> Sign in as cafe staff (e.g. <code>cw_cashier</code> / PIN <code>2222</code> for <code>cafe-wheat</code>) to receive live mobile app &amp; QR orders.
+            <b>Not signed in to Cloud POS.</b> Sign in as cafe staff (e.g. <code>cashier</code> / PIN <code>2222</code> for <code>urban-crave</code>) to receive live mobile app &amp; QR orders.
           </span>
           <a
             href="#/login"

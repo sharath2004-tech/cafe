@@ -20,7 +20,7 @@ def ensure_columns() -> None:
     wanted = [
         ("email", "VARCHAR(200)"), ("auth_provider", "VARCHAR(20) DEFAULT 'pin'"), ("phone", "VARCHAR(20)"),
         ("email_verified", "BOOLEAN DEFAULT FALSE"), ("password_hash", "VARCHAR(100)"),
-        ("must_change_password", "BOOLEAN DEFAULT FALSE"), ("created_at", "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP"),
+        ("must_change_password", "BOOLEAN DEFAULT FALSE"), ("created_at", "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "sqlite" else "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP"),
     ]
     with engine.begin() as conn:
         if engine.dialect.name == "postgresql":
@@ -109,24 +109,26 @@ def seed_initial_data() -> None:
                      pin_hash=hash_pin("4444"), role=Role.KITCHEN),
             ])
 
-            pizza_cat = Category(outlet_id=cw.id, name="Wood-Fired Pizza", color="#6E1414", sort=1)
-            burgers_cat = Category(outlet_id=cw.id, name="Burgers & Sides", color="#8C2D19", sort=2)
-            wok_cat = Category(outlet_id=cw.id, name="Wok & Noodles", color="#1F3A2E", sort=3)
-            db.add_all([pizza_cat, burgers_cat, wok_cat])
-            db.flush()
-
-            db.add_all([
-                MenuItem(outlet_id=cw.id, category_id=pizza_cat.id, name="Wood-Fired Pepperoni Pizza", shortcode="WFP",
-                         is_veg=False, price=349, image_url="/images/full-pizza.png"),
-                MenuItem(outlet_id=cw.id, category_id=burgers_cat.id, name="Classic Cafe Smash Burger", shortcode="CSB",
-                         is_veg=False, price=229, image_url="/images/burger.png"),
-                MenuItem(outlet_id=cw.id, category_id=burgers_cat.id, name="Crispy Peri-Peri French Fries", shortcode="PPF",
-                         is_veg=True, price=149, image_url="/images/fries.png"),
-                MenuItem(outlet_id=cw.id, category_id=wok_cat.id, name="Wok-Tossed Veg Fried Rice", shortcode="WFR",
-                         is_veg=True, price=219, image_url="/images/fried-rice.png"),
-                MenuItem(outlet_id=cw.id, category_id=wok_cat.id, name="Street-Style Hakka Noodles", shortcode="SHN",
-                         is_veg=True, price=209, image_url="/images/noodles.png"),
-            ])
+            from scripts.seed_cafe_wheat_menu import CAFE_WHEAT_MENU
+            for sort_idx, (cat_name, color, items) in enumerate(CAFE_WHEAT_MENU, start=1):
+                cat = Category(outlet_id=cw.id, name=cat_name, color=color, sort=sort_idx)
+                db.add(cat)
+                db.flush()
+                for shortcode, name, is_veg, price, variants in items:
+                    db.add(
+                        MenuItem(
+                            outlet_id=cw.id,
+                            category_id=cat.id,
+                            name=name,
+                            shortcode=shortcode,
+                            is_veg=is_veg,
+                            price=price,
+                            variants=variants,
+                            addons=[],
+                            image_url="",
+                            available=True,
+                        )
+                    )
             for i in range(1, 9):
                 db.add(DiningTable(outlet_id=cw.id, label=f"T{i}", section="Main Hall", seats=4, x=(i - 1) % 4, y=(i - 1) // 4))
 
@@ -154,55 +156,26 @@ def seed_initial_data() -> None:
             db.add(User(outlet_id=o.id, name="Captain", username="captain", email_verified=True, pin_hash=hash_pin("3333"), role=Role.CAPTAIN))
             db.add(User(outlet_id=o.id, name="Kitchen Chef", username="kitchen", email_verified=True, pin_hash=hash_pin("4444"), role=Role.KITCHEN))
 
-            continental = Category(outlet_id=o.id, name="Continental", color="#6E1414", sort=1)
-            italian = Category(outlet_id=o.id, name="Italian", color="#B88635", sort=2)
-            chinese = Category(outlet_id=o.id, name="Chinese", color="#8C2D19", sort=3)
-            beverages = Category(outlet_id=o.id, name="Beverages", color="#4A3525", sort=4)
-            db.add_all([continental, italian, chinese, beverages])
-            db.flush()
-
-            db.add_all([
-                MenuItem(
-                    outlet_id=o.id, category_id=continental.id, name="Herb Crusted Grilled Chicken",
-                    shortcode="HGC", is_veg=False, price=420,
-                    variants=[{"name": "Regular", "price": 420}, {"name": "Large", "price": 560}],
-                    addons=[{"name": "Extra Garlic Mash", "price": 80}],
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=continental.id, name="Truffle Mushroom Crostini",
-                    shortcode="TMC", is_veg=True, price=280,
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=italian.id, name="Wood-Fired Margherita",
-                    shortcode="WFM", is_veg=True, price=360,
-                    variants=[{"name": "Medium 10\"", "price": 360}, {"name": "Large 12\"", "price": 490}],
-                    addons=[{"name": "Burrata", "price": 120}, {"name": "Extra Olives", "price": 50}],
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=italian.id, name="Hand-Rolled Tagliatelle Alfredo",
-                    shortcode="HTA", is_veg=True, price=390,
-                    addons=[{"name": "Grilled Chicken", "price": 110}],
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=chinese.id, name="Crispy Chilli Paneer",
-                    shortcode="CCP", is_veg=True, price=310,
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=chinese.id, name="Schezwan Hakka Noodles",
-                    shortcode="SHN", is_veg=True, price=290,
-                    variants=[{"name": "Veg", "price": 290}, {"name": "Chicken", "price": 350}],
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=beverages.id, name="Artisan Cappuccino",
-                    shortcode="ACP", is_veg=True, price=180,
-                    variants=[{"name": "Regular", "price": 180}, {"name": "Large", "price": 220}],
-                    addons=[{"name": "Oat Milk", "price": 45}],
-                ),
-                MenuItem(
-                    outlet_id=o.id, category_id=beverages.id, name="Classic Masala Chai",
-                    shortcode="MCH", is_veg=True, price=110,
-                ),
-            ])
+            from scripts.seed_cafe_wheat_menu import CAFE_WHEAT_MENU
+            for sort_idx, (cat_name, color, items) in enumerate(CAFE_WHEAT_MENU, start=1):
+                cat = Category(outlet_id=o.id, name=cat_name, color=color, sort=sort_idx)
+                db.add(cat)
+                db.flush()
+                for shortcode, name, is_veg, price, variants in items:
+                    db.add(
+                        MenuItem(
+                            outlet_id=o.id,
+                            category_id=cat.id,
+                            name=name,
+                            shortcode=shortcode,
+                            is_veg=is_veg,
+                            price=price,
+                            variants=variants,
+                            addons=[],
+                            image_url="",
+                            available=True,
+                        )
+                    )
             for i in range(1, 9):
                 db.add(DiningTable(outlet_id=o.id, label=str(i), section="Main" if i <= 5 else "Patio", seats=4))
 

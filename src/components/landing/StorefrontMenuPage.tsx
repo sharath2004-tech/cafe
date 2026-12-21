@@ -58,6 +58,41 @@ interface RemotePublicOutlet {
   delivery?: RemoteDeliveryConfig;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function safeCategoryName(raw?: string | null): string {
+  const s = (raw || '').trim();
+  if (!s || UUID_RE.test(s)) return 'Specials';
+  return s;
+}
+
+interface CachedStorefrontMenu {
+  outlet: RemotePublicOutlet | null;
+  items: Array<StorefrontCatalogItem & { backendId?: string }>;
+}
+
+function readCachedStorefrontMenu(slug: string): CachedStorefrontMenu | null {
+  try {
+    const raw = localStorage.getItem(`storefront_menu_cache_v1_${slug}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedStorefrontMenu;
+    if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return null;
+    // Reject any stale cache that has UUIDs as category names
+    if (parsed.items.some((i) => !i.category || UUID_RE.test(i.category))) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedStorefrontMenu(slug: string, data: CachedStorefrontMenu) {
+  try {
+    localStorage.setItem(`storefront_menu_cache_v1_${slug}`, JSON.stringify(data));
+  } catch {
+    // ignore quota errors
+  }
+}
+
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
   const toRad = (d: number) => (d * Math.PI) / 180;
@@ -70,7 +105,7 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
 }
 
 export function StorefrontMenuPage({
-  cafeSlug = 'cafe-wheat',
+  cafeSlug = 'urban-crave',
   tableLabel = null,
   menuItems,
   session,
@@ -78,14 +113,17 @@ export function StorefrontMenuPage({
   openCartInitially = false,
   onLogout,
 }: StorefrontMenuPageProps) {
-  const activeSlug = (cafeSlug || 'cafe-wheat').trim().toLowerCase();
+  const activeSlug = (cafeSlug || 'urban-crave').trim().toLowerCase();
   const isDineInTable = Boolean(tableLabel && tableLabel.trim());
   const cleanTableLabel = (tableLabel || '').trim();
-  const isDefaultCafe = activeSlug === 'cafe-wheat';
-  const [remoteOutlet, setRemoteOutlet] = useState<RemotePublicOutlet | null>(null);
-  const [remoteItems, setRemoteItems] = useState<Array<StorefrontCatalogItem & { backendId?: string }>>([]);
+  const isDefaultCafe = activeSlug === 'urban-crave';
+  const initialCache = useMemo(() => readCachedStorefrontMenu(activeSlug), [activeSlug]);
+  const [remoteOutlet, setRemoteOutlet] = useState<RemotePublicOutlet | null>(() => initialCache?.outlet ?? null);
+  const [remoteItems, setRemoteItems] = useState<Array<StorefrontCatalogItem & { backendId?: string }>>(
+    () => initialCache?.items ?? []
+  );
   const [cafeNotFound, setCafeNotFound] = useState(false);
-  const [loadingMenu, setLoadingMenu] = useState(!isDefaultCafe);
+  const [loadingMenu, setLoadingMenu] = useState(() => !initialCache);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [vegOnly, setVegOnly] = useState(false);
@@ -293,7 +331,14 @@ export function StorefrontMenuPage({
   useEffect(() => {
     let cancelled = false;
     setCafeNotFound(false);
-    setLoadingMenu(!isDefaultCafe);
+    const cached = readCachedStorefrontMenu(activeSlug);
+    if (cached) {
+      setRemoteOutlet(cached.outlet);
+      setRemoteItems(cached.items);
+      setLoadingMenu(false);
+    } else {
+      setLoadingMenu(true);
+    }
     fetch(`${API_BASE}/public/${encodeURIComponent(activeSlug)}/menu`)
       .then(async (res) => {
         if (!res.ok) {
@@ -310,19 +355,22 @@ export function StorefrontMenuPage({
           setRemoteOutlet(data.outlet);
         }
         const catById = new Map<string, string>(
-          (data.categories || []).map((c: { id: string; name: string }) => [c.id, c.name])
+          (data.categories || []).map((c: { id: string; name: string }) => [String(c.id), safeCategoryName(c.name)])
         );
         const mapped = (data.items || []).map((i: any) => ({
           backendId: i.id,
           slug: slugifyItemName(i.name),
           name: i.name,
-          category: catById.get(i.category_id) || 'Specials',
+          category: safeCategoryName(catById.get(String(i.category_id)) || i.category_name),
           price: Math.round(Number(i.price) || 0),
           desc: 'Freshly prepared to order',
           image: i.image_url || undefined,
           isVeg: i.is_veg !== false,
         }));
         setRemoteItems(mapped);
+        if (mapped.length > 0) {
+          writeCachedStorefrontMenu(activeSlug, { outlet: data.outlet ?? null, items: mapped });
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -335,6 +383,9 @@ export function StorefrontMenuPage({
 
   // Always use the live cloud menu from Postgres when available so Web, Android App, and POS stay 100% identical
   const catalog = useMemo<StorefrontCatalogItem[]>(() => {
+    if (loadingMenu) {
+      return [];
+    }
     if (remoteItems.length > 0) {
       return remoteItems;
     }
@@ -346,16 +397,16 @@ export function StorefrontMenuPage({
       .map((m) => ({
         slug: slugifyItemName(m.name),
         name: m.name,
-        category: m.category || 'Specials',
+        category: safeCategoryName(m.category),
         price: Math.round(m.priceCents / 100),
         desc: m.description || 'Freshly prepared to order',
         image: m.image,
         isVeg: !/chicken|pepperoni|mutton|fish|egg|salmon|prawn/i.test(m.name),
       }));
     return localLive.length > 0 ? localLive : CAFE_WHEAT_CATALOG;
-  }, [isDefaultCafe, remoteItems, menuItems]);
+  }, [loadingMenu, isDefaultCafe, remoteItems, menuItems]);
 
-  const cafeDisplayName = remoteOutlet?.name || (isDefaultCafe ? 'Cafe Wheat' : activeSlug.replace(/-/g, ' '));
+  const cafeDisplayName = remoteOutlet?.name || (isDefaultCafe ? 'Urban Crave' : activeSlug.replace(/-/g, ' '));
 
   // Auto-consume any pending_cart_item or ?add=<slug> after login/signup
   useEffect(() => {
@@ -823,6 +874,17 @@ export function StorefrontMenuPage({
         )}
 
         {/* Category Pills */}
+        {loadingMenu ? (
+          <div className="flex gap-2 overflow-hidden pb-1">
+            {[56, 88, 76, 96, 72].map((w, i) => (
+              <div
+                key={i}
+                style={{ width: w }}
+                className="h-9 rounded-full bg-[#EFE5D1] animate-pulse shrink-0"
+              />
+            ))}
+          </div>
+        ) : (
         <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {categories.map((cat) => (
             <button
@@ -846,6 +908,7 @@ export function StorefrontMenuPage({
             </button>
           ))}
         </div>
+        )}
 
         {/* Menu Grid */}
         {cafeNotFound ? (
@@ -858,12 +921,30 @@ export function StorefrontMenuPage({
               href="#/menu"
               className="inline-flex h-10 px-5 rounded-xl bg-[#6E1414] text-white text-[13px] font-bold items-center"
             >
-              Browse Cafe Wheat Menu
+              Browse Urban Crave Menu
             </a>
           </div>
         ) : loadingMenu ? (
-          <div className="bg-white rounded-2xl border border-[#E3D5BE]">
-            <CafeLoader3D label={`Loading ${cafeDisplayName}'s menu…`} sublabel="Fresh from the kitchen" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="bg-white rounded-2xl border border-[#E3D5BE] p-4 flex flex-col justify-between gap-4 shadow-sm animate-pulse"
+              >
+                <div className="flex gap-4">
+                  <div className="w-24 h-24 rounded-2xl bg-[#F2E9D8] shrink-0" />
+                  <div className="flex-1 space-y-2.5 pt-1">
+                    <div className="h-3 w-20 rounded bg-[#F2E9D8]" />
+                    <div className="h-4 w-3/4 rounded bg-[#EFE5D1]" />
+                    <div className="h-3 w-full rounded bg-[#F2E9D8]" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-[#F2E9D8]">
+                  <div className="h-6 w-14 rounded bg-[#EFE5D1]" />
+                  <div className="h-9 w-20 rounded-full bg-[#F2E9D8]" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#E3D5BE] p-10 text-center text-[14px] text-[#6B584C]">

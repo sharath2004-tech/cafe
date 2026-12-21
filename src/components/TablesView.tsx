@@ -77,13 +77,13 @@ export function TablesView({
   const [qrTable, setQrTable] = useState<RestaurantTable | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
-  const cafeSlug = getSession()?.outlet?.slug || 'cafe-wheat';
+  const cafeSlug = getSession()?.outlet?.slug || 'urban-crave';
   const publicOrigin =
     typeof window !== 'undefined' &&
     window.location.origin &&
     !window.location.origin.includes('localhost')
       ? window.location.origin
-      : 'https://cafe-wheat-seven.vercel.app';
+      : 'https://www.theurbancrave.in';
 
   const getTableQrUrl = (tableNum: number) =>
     `${publicOrigin}/#/c/${encodeURIComponent(cafeSlug)}?table=T${tableNum}`;

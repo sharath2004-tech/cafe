@@ -114,7 +114,7 @@ function parseHashRoute(): Route {
     };
   }
   if (pathPart.startsWith('c/')) {
-    const slug = pathPart.slice(2).split('/')[0]?.trim().toLowerCase() || 'cafe-wheat';
+    const slug = pathPart.slice(2).split('/')[0]?.trim().toLowerCase() || 'urban-crave';
     return {
       kind: 'storefront_menu',
       cafeSlug: slug,
@@ -129,7 +129,7 @@ function parseHashRoute(): Route {
   if (pathPart === 'menu') {
     return {
       kind: 'storefront_menu',
-      cafeSlug: params.get('cafe') || 'cafe-wheat',
+      cafeSlug: params.get('cafe') || 'urban-crave',
       tableLabel: params.get('table'),
       addSlug: params.get('add'),
       openCart: params.get('cart') === 'open',
@@ -810,12 +810,12 @@ export function App() {
 
   if (
     route.kind === 'storefront_menu' &&
-    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug) || Boolean(route.tableLabel) || (route.cafeSlug && route.cafeSlug !== 'cafe-wheat'))
+    (!cloudSession || cloudSession.role === 'CUSTOMER' || route.openCart || Boolean(route.addSlug) || Boolean(route.tableLabel) || (route.cafeSlug && route.cafeSlug !== 'urban-crave'))
   ) {
     return (
       <>
         <StorefrontMenuPage
-          cafeSlug={route.cafeSlug || 'cafe-wheat'}
+          cafeSlug={route.cafeSlug || 'urban-crave'}
           tableLabel={route.tableLabel || null}
           menuItems={menuItems}
           session={cloudSession}
