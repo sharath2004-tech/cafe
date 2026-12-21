@@ -430,7 +430,7 @@ export function pushCatalog(categories: Category[], menuItems: MenuItem[], modif
           shortcode: m.code || m.name.slice(0, 3).toUpperCase(),
           is_veg: m.isVeg ?? true,
           price: m.priceCents / 100,
-          tax_rate: m.taxCategory === 'exempt' ? 0 : m.taxRatePercent ?? null,
+          tax_rate: m.taxCategory === 'exempt' ? 0 : (m.taxRatePercent && m.taxRatePercent > 0 ? m.taxRatePercent : null),
           variants: singleGrp
             ? singleGrp.options.map((o) => ({ name: o.name, price: (m.priceCents + o.priceDeltaCents) / 100 }))
             : [],

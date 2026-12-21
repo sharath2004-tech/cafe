@@ -109,7 +109,15 @@ export function getStorefrontCart(): StorefrontCartEntry[] {
 }
 
 export function saveStorefrontCart(cart: StorefrontCartEntry[]): void {
-  localStorage.setItem(STOREFRONT_CART_KEY, JSON.stringify(cart));
+  try {
+    // Never bloat localStorage with inline base64 data: images (causes QuotaExceededError)
+    const slim = cart.map((c) =>
+      c.image && c.image.startsWith('data:') ? { ...c, image: undefined } : c
+    );
+    localStorage.setItem(STOREFRONT_CART_KEY, JSON.stringify(slim));
+  } catch {
+    // Ignore storage quota / private-mode errors so adding to cart never crashes the UI
+  }
 }
 
 export function addSlugToStorefrontCart(

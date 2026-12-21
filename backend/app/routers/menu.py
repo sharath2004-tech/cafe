@@ -60,8 +60,11 @@ def full_menu(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db)):
     cats = db.scalars(select(Category).where(Category.outlet_id == ctx.outlet_id).order_by(Category.sort, Category.name))
     items = db.scalars(select(MenuItem).where(MenuItem.outlet_id == ctx.outlet_id))
     return {"categories": [row(c, "id", "name", "color", "sort") for c in cats],
-            "items": [row(i, "id", "category_id", "name", "description", "shortcode", "is_veg", "tax_rate",
-                          "variants", "addons", "image_url", "available") | {"price": float(i.price)} for i in items]}
+            "items": [row(i, "id", "category_id", "name", "description", "shortcode", "is_veg",
+                          "variants", "addons", "image_url", "available") | {
+                          "price": float(i.price),
+                          "tax_rate": float(i.tax_rate) if i.tax_rate is not None else None,
+                      } for i in items]}
 
 
 @router.post("/categories")

@@ -1134,6 +1134,11 @@ export function useStorage() {
             : {};
         const cloudItems: MenuItem[] = menuRes.items.map((item: any) => {
           const st = invStock[String(item.name || '').trim().toLowerCase()];
+          const parsedTax =
+            item.tax_rate !== null && item.tax_rate !== undefined && item.tax_rate !== ''
+              ? Number(item.tax_rate)
+              : null;
+          const isExempt = parsedTax !== null && Number.isFinite(parsedTax) && parsedTax === 0;
           return {
             id: item.id,
             code: item.shortcode || String(item.name || 'ITM').slice(0, 3).toUpperCase(),
@@ -1141,8 +1146,8 @@ export function useStorage() {
             category: item.category_id,
             description: item.description || '',
             priceCents: Math.round((Number(item.price) || 0) * 100),
-            taxCategory: item.tax_rate === 0 ? 'exempt' : 'standard',
-            taxRatePercent: item.tax_rate ?? settings.taxRatePercent ?? 5,
+            taxCategory: isExempt ? 'exempt' : 'standard',
+            taxRatePercent: isExempt ? 0 : (parsedTax !== null && Number.isFinite(parsedTax) && parsedTax > 0 ? parsedTax : settings.taxRatePercent ?? 5),
             isVeg: item.is_veg !== false,
             station: 'grill',
             available: item.available !== false,
