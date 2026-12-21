@@ -139,6 +139,12 @@ export function MenuView({
     { id: string; name: string; priceDeltaCents: number }[]
   >([]);
 
+  const categoryNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of categories) map.set(c.id, c.name);
+    return map;
+  }, [categories]);
+
   // Item count per category map
   const catItemCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -706,8 +712,8 @@ export function MenuView({
                             </div>
                           </td>
 
-                          <td className="p-3 capitalize text-[#6B584C]">
-                            {item.category}
+                          <td className="p-3 text-[#6B584C]">
+                            {categoryNameById.get(item.category) || item.category}
                           </td>
 
                           <td className="p-3 font-bold tabular-nums text-[#2B1B12]">

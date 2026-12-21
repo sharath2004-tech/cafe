@@ -144,7 +144,7 @@ class EmailOtpVerifyIn(BaseModel):
     email: str
     code: str
     name: str | None = None
-    cafe_slug: str = "cafe-wheat"
+    cafe_slug: str = "urban-crave"
 
     _e = field_validator("email")(lambda cls, v: _norm_email(v))
 
@@ -173,7 +173,7 @@ def email_otp_verify(p: EmailOtpVerifyIn, request: Request, db: Session = Depend
             db.commit()
         return _auth_payload(u, db)
     cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
-        select(Outlet).where(Outlet.slug == "cafe-wheat")
+        select(Outlet).where(Outlet.slug == "urban-crave")
     )
     display_name = (p.name.strip() if p.name and p.name.strip() else p.email.split("@")[0])[:100]
     u = User(
@@ -199,7 +199,7 @@ class RegisterIn(BaseModel):
     email: str
     password: str
     phone: str | None = None
-    cafe_slug: str = "cafe-wheat"
+    cafe_slug: str = "urban-crave"
 
     _e = field_validator("email")(lambda cls, v: _norm_email(v))
     _p = field_validator("password")(lambda cls, v: _check_password(v))
@@ -220,7 +220,7 @@ async def register(p: RegisterIn, request: Request, db: Session = Depends(get_db
     existing = db.scalar(select(User).where(User.email == p.email))
     if existing is not None:
         raise HTTPException(409, "An account with this email already exists. Please sign in.")
-    cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(select(Outlet).where(Outlet.slug == "cafe-wheat"))
+    cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
     phone = None
     if p.phone and p.phone.strip():
         try:
@@ -487,7 +487,7 @@ def profile_setup(p: ProfileIn, db: Session = Depends(get_db)):
 
 
 # ---------- social ----------
-def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: str | None, cafe_slug: str = "cafe-wheat"):
+def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: str | None, cafe_slug: str = "urban-crave"):
     u = db.scalar(select(User).where(User.email == email))
     if not u:
         if cafe_name and cafe_name.strip():
@@ -495,7 +495,7 @@ def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: 
                               password_hash=None, provider=provider, verified=True)
         else:
             cafe = db.scalar(select(Outlet).where(Outlet.slug == cafe_slug)) or db.scalar(
-                select(Outlet).where(Outlet.slug == "cafe-wheat")
+                select(Outlet).where(Outlet.slug == "urban-crave")
             )
             u = User(
                 outlet_id=cafe.id if cafe else None,
@@ -522,7 +522,7 @@ def _social_login(db: Session, email: str, name: str, provider: str, cafe_name: 
 class GoogleIn(BaseModel):
     id_token: str
     cafe_name: str | None = None
-    cafe_slug: str = "cafe-wheat"
+    cafe_slug: str = "urban-crave"
 
 
 async def _verify_google_token(id_token: str) -> dict:
@@ -549,7 +549,7 @@ async def google_login(p: GoogleIn, db: Session = Depends(get_db)):
 class FirebasePhoneIn(BaseModel):
     id_token: str
     name: str | None = None
-    cafe_slug: str = "cafe-wheat"
+    cafe_slug: str = "urban-crave"
 
 
 @router.post("/firebase-phone")
@@ -582,7 +582,7 @@ async def firebase_phone_login(p: FirebasePhoneIn, request: Request, db: Session
         return _auth_payload(u, db)
 
     cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
-        select(Outlet).where(Outlet.slug == "cafe-wheat")
+        select(Outlet).where(Outlet.slug == "urban-crave")
     )
     display_name = (p.name.strip() if p.name and p.name.strip() else f"Guest {phone[-4:]}")[:100]
     u = User(

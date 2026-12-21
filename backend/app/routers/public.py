@@ -21,7 +21,8 @@ router = APIRouter(prefix="/public", tags=["public"])
 
 
 def _outlet(db, slug) -> Outlet:
-    o = db.scalar(select(Outlet).where(Outlet.slug == slug))
+    resolved = "urban-crave" if (slug or "").strip().lower() == "cafe-wheat" else slug
+    o = db.scalar(select(Outlet).where(Outlet.slug == resolved))
     if not o or o.subscription_status in (SubStatus.SUSPENDED, SubStatus.EXPIRED):
         raise HTTPException(404, "Cafe not available")
     return o

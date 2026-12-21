@@ -75,63 +75,7 @@ def seed_initial_data() -> None:
             sa.password_hash = hash_password(settings.super_admin_password)
             sa.email_verified = True
 
-        # Seed default active client storefront cafe: cafe-wheat
-        if not db.scalar(select(Outlet).where(Outlet.slug == "cafe-wheat")):
-            cw_org = Organization(name="Cafe Wheat Hospitality")
-            db.add(cw_org)
-            db.flush()
-            cw = Outlet(
-                org_id=cw_org.id,
-                name="Cafe Wheat · Urban Crave",
-                slug="cafe-wheat",
-                owner_email="admin@cafe-wheat.in",
-                city="Bengaluru",
-                address="Indiranagar 100ft Rd · Wood-Fired Kitchen & Cafe",
-                phone="+91 98765 43210",
-                upi_id="cafewheat@upi",
-                paper_width=80,
-                default_gst_rate=5,
-                subscription_status=SubStatus.ACTIVE,
-                subscription_expires_on=date.today() + timedelta(days=365),
-            )
-            db.add(cw)
-            db.flush()
-
-            db.add_all([
-                User(outlet_id=cw.id, name="Cafe Wheat Admin", username="cw_admin", email="admin@cafe-wheat.in",
-                     email_verified=True, auth_provider="password", password_hash=hash_password("Cafe@1234"),
-                     pin_hash=hash_pin("1234"), role=Role.CAFE_ADMIN),
-                User(outlet_id=cw.id, name="Cafe Wheat Cashier", username="cw_cashier", email="cashier@cafe-wheat.in",
-                     email_verified=True, auth_provider="password", password_hash=hash_password("Cashier@1234"),
-                     pin_hash=hash_pin("2222"), role=Role.CASHIER),
-                User(outlet_id=cw.id, name="Cafe Wheat Chef", username="cw_kitchen", email="kitchen@cafe-wheat.in",
-                     email_verified=True, auth_provider="password", password_hash=hash_password("Kitchen@1234"),
-                     pin_hash=hash_pin("4444"), role=Role.KITCHEN),
-            ])
-
-            from scripts.seed_cafe_wheat_menu import CAFE_WHEAT_MENU
-            for sort_idx, (cat_name, color, items) in enumerate(CAFE_WHEAT_MENU, start=1):
-                cat = Category(outlet_id=cw.id, name=cat_name, color=color, sort=sort_idx)
-                db.add(cat)
-                db.flush()
-                for shortcode, name, is_veg, price, variants in items:
-                    db.add(
-                        MenuItem(
-                            outlet_id=cw.id,
-                            category_id=cat.id,
-                            name=name,
-                            shortcode=shortcode,
-                            is_veg=is_veg,
-                            price=price,
-                            variants=variants,
-                            addons=[],
-                            image_url="",
-                            available=True,
-                        )
-                    )
-            for i in range(1, 9):
-                db.add(DiningTable(outlet_id=cw.id, label=f"T{i}", section="Main Hall", seats=4, x=(i - 1) % 4, y=(i - 1) // 4))
-
+        # Seed the sole cafe outlet: urban-crave
         if not db.scalar(select(Outlet).where(Outlet.slug == "urban-crave")):
             org = Organization(name="Urban Crave Hospitality")
             db.add(org)
@@ -140,6 +84,7 @@ def seed_initial_data() -> None:
                 org_id=org.id,
                 name="Urban Crave",
                 slug="urban-crave",
+                owner_email="owner@urbancrave.in",
                 address="The Kitchen · Continental · Italian · Chinese",
                 phone="+91 98765 43210",
                 upi_id="urbancrave@upi",
@@ -151,7 +96,7 @@ def seed_initial_data() -> None:
             db.add(o)
             db.flush()
 
-            db.add(User(outlet_id=o.id, name="Owner", username="owner", email="owner@urbancrave.in", email_verified=True, pin_hash=hash_pin("1234"), role=Role.OWNER))
+            db.add(User(outlet_id=o.id, name="Owner", username="owner", email="owner@urbancrave.in", email_verified=True, auth_provider="password", password_hash=hash_password("Cafe@1234"), pin_hash=hash_pin("1234"), role=Role.OWNER))
             db.add(User(outlet_id=o.id, name="Cashier", username="cashier", email_verified=True, pin_hash=hash_pin("2222"), role=Role.CASHIER))
             db.add(User(outlet_id=o.id, name="Captain", username="captain", email_verified=True, pin_hash=hash_pin("3333"), role=Role.CAPTAIN))
             db.add(User(outlet_id=o.id, name="Kitchen Chef", username="kitchen", email_verified=True, pin_hash=hash_pin("4444"), role=Role.KITCHEN))
@@ -176,11 +121,54 @@ def seed_initial_data() -> None:
                             available=True,
                         )
                     )
+            o.ui_settings = {"artisan_menu_v1_seeded": True}
             for i in range(1, 9):
-                db.add(DiningTable(outlet_id=o.id, label=str(i), section="Main" if i <= 5 else "Patio", seats=4))
+                db.add(DiningTable(outlet_id=o.id, label=f"T{i}", section="Main" if i <= 5 else "Patio", seats=4))
+            db.flush()
 
-        # One-time automatic menu seed for existing Render/production DBs (no shell required)
+        # Migrate & remove legacy cafe-wheat outlet so only urban-crave remains
+        cw = db.scalar(select(Outlet).where(Outlet.slug == "cafe-wheat"))
         uc = db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
+        if cw and uc:
+            from sqlalchemy import delete, update
+            from app.models import (
+                Bill, BillLineItem, DayClosing, Expense, Kot, MasterItem,
+                Order, OrderItem, OutletState, RecurringExpense, Vendor,
+                VendorItemAlias, VoidLog,
+            )
+
+            # Carry over custom UPI ID and delivery settings from cafe-wheat if set
+            if cw.upi_id and cw.upi_id != "cafewheat@upi" and (not uc.upi_id or uc.upi_id == "urbancrave@upi"):
+                uc.upi_id = cw.upi_id
+            cw_ui = {k: v for k, v in (cw.ui_settings or {}).items() if k != "artisan_menu_v1_seeded"}
+            if cw_ui:
+                merged_ui = dict(cw_ui)
+                merged_ui.update(uc.ui_settings or {})
+                uc.ui_settings = merged_ui
+
+            # Shift all users (so existing admin/staff/customer logins land in Urban Crave)
+            for u in db.scalars(select(User).where(User.outlet_id == cw.id)):
+                u.outlet_id = uc.id
+                if u.name and "Cafe Wheat" in u.name:
+                    u.name = u.name.replace("Cafe Wheat", "Urban Crave")
+
+            # Shift historical orders & financial records to urban-crave, detaching old cw tables/items
+            cw_table_ids = list(db.scalars(select(DiningTable.id).where(DiningTable.outlet_id == cw.id)))
+            cw_item_ids = list(db.scalars(select(MenuItem.id).where(MenuItem.outlet_id == cw.id)))
+            if cw_table_ids:
+                db.execute(update(Order).where(Order.table_id.in_(cw_table_ids)).values(table_id=None))
+            if cw_item_ids:
+                db.execute(update(OrderItem).where(OrderItem.menu_item_id.in_(cw_item_ids)).values(menu_item_id=None))
+            for model_cls in (Order, OrderItem, Kot, VoidLog, Expense, Vendor, MasterItem, VendorItemAlias, Bill, BillLineItem, RecurringExpense):
+                db.execute(update(model_cls).where(model_cls.outlet_id == cw.id).values(outlet_id=uc.id))
+
+            # Cleanly delete cafe-wheat's tables, items, categories, states, closings, and the outlet itself
+            for model_cls in (DiningTable, MenuItem, Category, OutletState, DayClosing):
+                db.execute(delete(model_cls).where(model_cls.outlet_id == cw.id))
+            db.delete(cw)
+            db.flush()
+
+        # One-time automatic menu seed for urban-crave on existing Render/production DBs
         if uc and not (uc.ui_settings or {}).get("artisan_menu_v1_seeded"):
             from scripts.seed_cafe_wheat_menu import _apply_menu_to_outlet
             _apply_menu_to_outlet(db, uc)

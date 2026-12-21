@@ -212,7 +212,7 @@ def seed_menu_for_slug(slug: str) -> tuple[int, int]:
 if __name__ == "__main__":
     import sys
 
-    slugs = sys.argv[1:] or ["urban-crave", "cafe-wheat"]
+    slugs = sys.argv[1:] or ["urban-crave"]
     for s in slugs:
         cats, items = seed_menu_for_slug(s)
         print(f"Seeded {s} menu: {cats} categories, {items} items (images empty, ready for upload).")

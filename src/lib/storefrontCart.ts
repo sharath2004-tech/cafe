@@ -1,7 +1,7 @@
 import { MENU_SHOWCASE_ITEMS } from '../components/landing/MenuScrollShowcase';
 
 export const PENDING_CART_KEY = 'pending_cart_item';
-export const STOREFRONT_CART_KEY = 'cafe_wheat_cart_v1';
+export const STOREFRONT_CART_KEY = 'urban_crave_cart_v1';
 
 export interface StorefrontCatalogItem {
   slug: string;
