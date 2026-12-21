@@ -116,11 +116,13 @@ export function addSlugToStorefrontCart(
   slug: string,
   extraCatalog: StorefrontCatalogItem[] = []
 ): StorefrontCartEntry[] {
-  const all = [...CAFE_WHEAT_CATALOG, ...extraCatalog];
+  const clean = (slug || '').trim();
+  if (!clean) return getStorefrontCart();
+  const all = [...extraCatalog, ...CAFE_WHEAT_CATALOG];
   const item =
-    all.find((i) => i.slug === slug) ??
-    all.find((i) => slugifyItemName(i.name) === slug) ??
-    CAFE_WHEAT_CATALOG[0];
+    all.find((i) => i.slug === clean) ??
+    all.find((i) => slugifyItemName(i.name) === clean);
+  if (!item) return getStorefrontCart();
 
   const current = getStorefrontCart();
   const idx = current.findIndex((c) => c.slug === item.slug);

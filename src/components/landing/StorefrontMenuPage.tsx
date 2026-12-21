@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Banknote, Briefcase, Check, ChevronDown, Clock, Home, LocateFixed, LogOut, MapPin, Minus, Phone, Plus, QrCode, RotateCcw, Search, ShoppingBag, Smartphone, Trash2, User as UserIcon, UtensilsCrossed, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { AnimatePresence, motion } from 'motion/react';
@@ -408,13 +408,18 @@ export function StorefrontMenuPage({
 
   const cafeDisplayName = remoteOutlet?.name || (isDefaultCafe ? 'Urban Crave' : activeSlug.replace(/-/g, ' '));
 
-  // Auto-consume any pending_cart_item or ?add=<slug> after login/signup
+  // Auto-consume any pending_cart_item or ?add=<slug> once after login/signup
+  const consumedAddRef = useRef<string | null>(null);
   useEffect(() => {
+    if (catalog.length === 0) return;
+    const key = initialAddSlug || '__pending__';
+    if (consumedAddRef.current === key) return;
     const pending = consumePendingCartItem(initialAddSlug);
+    consumedAddRef.current = key;
     if (pending) {
       const updated = addSlugToStorefrontCart(pending, catalog);
       setCart(updated);
-      setCartOpen(true);
+      if (updated.length > 0) setCartOpen(true);
     }
   }, [initialAddSlug, catalog]);
 

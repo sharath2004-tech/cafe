@@ -75,8 +75,12 @@ export function Landing({
   const liveMenu = menuItems.filter((m) => !m.archived && m.available).slice(0, 6);
 
   const handleOrderNow = useCallback(
-    (itemSlug: string) => {
-      const slug = itemSlug || 'wood-fired-pizza';
+    (itemSlug?: string) => {
+      const slug = (itemSlug || '').trim();
+      if (!slug) {
+        window.location.hash = cloudSession ? '#/menu' : '#/login?redirect=/menu';
+        return;
+      }
       if (!cloudSession) {
         setPendingCartItem(slug);
         window.location.hash = `#/login?redirect=/menu&add=${encodeURIComponent(slug)}`;
@@ -204,7 +208,7 @@ export function Landing({
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
               <button
                 type="button"
-                onClick={() => handleOrderNow('wood-fired-pizza')}
+                onClick={() => handleOrderNow()}
                 className="h-12 px-6 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-semibold text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
               >
                 <span>Order Now</span>
@@ -382,7 +386,7 @@ export function Landing({
             <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => handleOrderNow('wood-fired-pizza')}
+                onClick={() => handleOrderNow()}
                 className="h-12 px-7 rounded-xl bg-white text-[#6E1414] font-bold text-[15px] hover:bg-[#FAF6EC] inline-flex items-center gap-2 shadow-md transition-colors cursor-pointer"
               >
                 <span>Order Now</span>
