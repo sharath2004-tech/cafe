@@ -87,7 +87,14 @@ function readCachedStorefrontMenu(slug: string): CachedStorefrontMenu | null {
 
 function writeCachedStorefrontMenu(slug: string, data: CachedStorefrontMenu) {
   try {
-    localStorage.setItem(`storefront_menu_cache_v1_${slug}`, JSON.stringify(data));
+    // Strip large inline base64 images from localStorage cache to avoid filling the 5MB quota
+    const slim: CachedStorefrontMenu = {
+      outlet: data.outlet,
+      items: data.items.map((i) =>
+        i.image && i.image.startsWith('data:') ? { ...i, image: undefined } : i
+      ),
+    };
+    localStorage.setItem(`storefront_menu_cache_v1_${slug}`, JSON.stringify(slim));
   } catch {
     // ignore quota errors
   }
@@ -1040,18 +1047,15 @@ export function StorefrontMenuPage({
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span
-                          key={inCart.qty}
-                          initial={{ y: -10, opacity: 0 }}
-                          animate={{ y: 0, opacity: 1 }}
-                          exit={{ y: 10, opacity: 0 }}
-                          transition={{ duration: 0.15 }}
-                          className="w-5 text-center font-bold text-[14px] text-white tabular-nums"
-                        >
-                          {inCart.qty}
-                        </motion.span>
-                      </AnimatePresence>
+                      <motion.span
+                        key={inCart.qty}
+                        initial={{ scale: 0.75, opacity: 0.6 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ duration: 0.14 }}
+                        className="w-5 text-center font-bold text-[14px] text-white tabular-nums"
+                      >
+                        {inCart.qty}
+                      </motion.span>
                       <button
                         type="button"
                         onClick={() => updateQty(item, 1)}
