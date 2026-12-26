@@ -37,6 +37,8 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
             v = ch.get("value", {})
             pnid = v.get("metadata", {}).get("phone_number_id", "")
             outlet = db.scalar(select(Outlet).where(Outlet.wa_phone_number_id == pnid))
+            if not outlet and settings.wa_phone_number_id and pnid == settings.wa_phone_number_id:
+                outlet = db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
             if not outlet:
                 continue  # unknown number -> no tenant, ignore
             for m in v.get("messages", []):

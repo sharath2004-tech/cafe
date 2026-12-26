@@ -308,50 +308,30 @@ export function UnifiedLoginPage({
     }
   };
 
-  const handleRequestPhoneOtp = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleRequestPhoneOtp = async (e?: FormEvent) => {
+    e?.preventDefault();
     setError('');
-    const fbAuth = getFirebaseAuth();
-    if (!fbAuth || !isFirebasePhoneConfigured) {
-      setError(
-        'Phone OTP is ready — set VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID in Vercel and FIREBASE_API_KEY in Render.'
-      );
-      return;
-    }
     const e164 = formatPhoneE164(phoneInput);
     if (!/^\+\d{10,15}$/.test(e164)) {
-      setError('Enter a valid 10-digit mobile number.');
+      setError('Enter a valid 10-digit WhatsApp mobile number.');
       return;
     }
     setLoading(true);
     try {
-      if (recaptchaRef.current) {
-        try {
-          recaptchaRef.current.clear();
-        } catch {
-          // ignore
-        }
-        recaptchaRef.current = null;
-      }
-      const verifier = new RecaptchaVerifier(fbAuth, 'firebase-recaptcha-container', {
-        size: 'invisible',
+      const res = await fetch(`${API_BASE}/auth/otp/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: e164 }),
       });
-      recaptchaRef.current = verifier;
-      const confirmation = await signInWithPhoneNumber(fbAuth, e164, verifier);
-      setPhoneConfirmation(confirmation);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.detail === 'string' ? data.detail : 'Unable to send WhatsApp OTP. Please try again.');
+        return;
+      }
       setPhoneOtpSent(true);
       setResendTimer(30);
-    } catch (err: any) {
-      const code = err?.code || '';
-      if (code === 'auth/billing-not-enabled') {
-        setError('Firebase SMS requires enabling Blaze billing (or use a Firebase Test Phone Number for dev).');
-      } else if (code === 'auth/too-many-requests') {
-        setError('Too many SMS requests. Please wait a few minutes and try again.');
-      } else if (code === 'auth/invalid-phone-number') {
-        setError('Invalid phone number. Please check and try again.');
-      } else {
-        setError(err?.message || 'Unable to send SMS OTP. Please try again.');
-      }
+    } catch {
+      setError('Unable to reach the server. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -359,39 +339,33 @@ export function UnifiedLoginPage({
 
   const handleVerifyPhoneOtp = async (e: FormEvent) => {
     e.preventDefault();
-    if (!phoneConfirmation) return;
     setError('');
+    const e164 = formatPhoneE164(phoneInput);
     setLoading(true);
     try {
-      const cred = await phoneConfirmation.confirm(phoneOtpCode.trim());
-      const idToken = await cred.user.getIdToken();
-      const res = await fetch(`${API_BASE}/auth/firebase-phone`, {
+      const res = await fetch(`${API_BASE}/auth/otp/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id_token: idToken,
+          phone: e164,
+          code: phoneOtpCode.trim(),
           name: phoneName.trim() || undefined,
           cafe_slug: activeCafeSlug,
+          auto_create_customer: true,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof data?.detail === 'string' ? data.detail : 'Phone verification failed on server.');
+        setError(typeof data?.detail === 'string' ? data.detail : 'Invalid or expired WhatsApp OTP.');
         return;
       }
       if (data?.token) {
         finalizeSession(data as BackendSession);
       } else {
-        setError('Unable to complete phone sign-in.');
+        setError('Unable to complete WhatsApp sign-in.');
       }
-    } catch (err: any) {
-      if (err?.code === 'auth/invalid-verification-code') {
-        setError('Incorrect 6-digit SMS code. Please try again.');
-      } else if (err?.code === 'auth/code-expired') {
-        setError('SMS code expired. Please request a new one.');
-      } else {
-        setError(err?.message || 'Unable to verify SMS code.');
-      }
+    } catch {
+      setError('Unable to verify WhatsApp OTP. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -662,7 +636,7 @@ export function UnifiedLoginPage({
                     />
                   </div>
                   <p className="text-[12px] text-[#6B584C]">
-                    Verified via Google Firebase SMS. Include country code (e.g. +1...) for non-India numbers.
+                    We&apos;ll send a 6-digit verification code directly to your WhatsApp.
                   </p>
                 </div>
 
@@ -678,13 +652,13 @@ export function UnifiedLoginPage({
                   className="w-full h-12 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Send SMS OTP</span>
+                  <span>Send WhatsApp OTP</span>
                 </button>
               </form>
             ) : (
               <form onSubmit={handleVerifyPhoneOtp} className="space-y-4">
                 <div className="flex items-center justify-between text-[12px] text-[#6B584C]">
-                  <span>SMS sent to <b>{formatPhoneE164(phoneInput)}</b></span>
+                  <span>WhatsApp OTP sent to <b>{formatPhoneE164(phoneInput)}</b></span>
                   <button
                     type="button"
                     onClick={() => {
@@ -717,7 +691,7 @@ export function UnifiedLoginPage({
 
                 <div className="space-y-1.5">
                   <label className="text-[12px] font-bold uppercase tracking-wider text-[#6B584C]">
-                    6-Digit SMS Code
+                    6-Digit WhatsApp Code
                   </label>
                   <div className="relative">
                     <KeyRound className="w-4 h-4 text-[#6B584C] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -749,6 +723,17 @@ export function UnifiedLoginPage({
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Verify &amp; Continue</span>
                 </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    disabled={resendTimer > 0 || loading}
+                    onClick={() => handleRequestPhoneOtp()}
+                    className="text-[12px] font-semibold text-[#6B584C] hover:text-[#2B1B12] disabled:opacity-50 cursor-pointer"
+                  >
+                    {resendTimer > 0 ? `Resend WhatsApp OTP in ${resendTimer}s` : 'Resend WhatsApp OTP'}
+                  </button>
+                </div>
               </form>
             )
           ) : (

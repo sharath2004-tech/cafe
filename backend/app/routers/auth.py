@@ -437,6 +437,9 @@ async def otp_request(p: PhoneIn, request: Request, db: Session = Depends(get_db
 class PhoneVerifyIn(BaseModel):
     phone: str
     code: str
+    name: str | None = None
+    cafe_slug: str = "urban-crave"
+    auto_create_customer: bool = False
 
     _ph = field_validator("phone")(lambda cls, v: _norm_phone(v))
 
@@ -450,6 +453,27 @@ def otp_verify(p: PhoneVerifyIn, request: Request, db: Session = Depends(get_db)
     if u:
         if not u.active:
             raise HTTPException(403, "This account is disabled")
+        return _auth_payload(u, db)
+    if p.auto_create_customer:
+        cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
+            select(Outlet).where(Outlet.slug == "urban-crave")
+        )
+        digits = "".join(ch for ch in p.phone if ch.isdigit())[-10:]
+        display_name = (p.name.strip() if p.name and p.name.strip() else f"Guest {digits[-4:]}")[:100]
+        u = User(
+            outlet_id=cafe.id if cafe else None,
+            name=display_name,
+            username=_unique_username(db, f"wa_{digits[-6:]}"),
+            email=None,
+            phone=p.phone,
+            email_verified=True,
+            auth_provider="whatsapp_otp",
+            password_hash=None,
+            pin_hash=hash_pin(secrets.token_hex(8)),
+            role=Role.CUSTOMER,
+        )
+        db.add(u)
+        db.commit()
         return _auth_payload(u, db)
     return {"needs_profile": True, "signup_token": make_signup_token(p.phone)}
 

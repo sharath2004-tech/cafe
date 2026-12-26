@@ -142,6 +142,10 @@ async def deliver_code(identifier: str, code: str, purpose: str):
             if settings.smtp_host:
                 await anyio.to_thread.run_sync(_send_email_sync, identifier, subject, text)
                 return
+        if "@" not in identifier and settings.wa_access_token and settings.wa_phone_number_id:
+            from .whatsapp import send_wa_otp
+            await send_wa_otp(identifier, code)
+            return
         if identifier.startswith("+") and settings.twilio_account_sid:
             async with httpx.AsyncClient(timeout=15) as c:
                 await c.post(

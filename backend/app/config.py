@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     wa_access_token: str = ""
     wa_phone_number_id: str = ""
     wa_confirm_template: str = "order_confirmation"
+    wa_otp_template: str = "login_otp"
+    wa_template_lang: str = "en"
 
     gemini_api_key: str = ""
     openai_api_key: str = ""
