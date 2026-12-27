@@ -36,7 +36,7 @@ except OSError:
 app.mount("/uploads", StaticFiles(directory=str(upload_path)), name="uploads")
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"ok": True}
 
