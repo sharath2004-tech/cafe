@@ -11,15 +11,20 @@ GRAPH = "https://graph.facebook.com/v21.0"
 
 
 async def _post(phone_number_id: str, payload: dict) -> bool:
-    if not settings.wa_access_token or not phone_number_id:
+    token = (settings.wa_access_token or "").strip()
+    pnid = (phone_number_id or "").strip()
+    if not token or not pnid:
+        print(f"[WA] send skipped: missing WA_ACCESS_TOKEN={bool(token)} or phone_number_id={pnid!r}", flush=True)
         log.warning("WA token or phone_number_id not configured; skipping %s", payload.get("type"))
         return False
     async with httpx.AsyncClient(timeout=10) as c:
-        r = await c.post(f"{GRAPH}/{phone_number_id}/messages", json=payload,
-                         headers={"Authorization": f"Bearer {settings.wa_access_token}"})
+        r = await c.post(f"{GRAPH}/{pnid}/messages", json=payload,
+                         headers={"Authorization": f"Bearer {token}"})
         if r.status_code >= 400:
+            print(f"[WA] send failed status={r.status_code} to={payload.get('to')} body={r.text}", flush=True)
             log.error("WA send failed %s %s", r.status_code, r.text)
             return False
+        print(f"[WA] send ok status={r.status_code} type={payload.get('type')} to={payload.get('to')}", flush=True)
         return True
 
 

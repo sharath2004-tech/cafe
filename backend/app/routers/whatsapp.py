@@ -380,7 +380,11 @@ async def _finalize_wa_booking(
 @router.get("")
 def verify(request: Request):
     q = request.query_params
-    if q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") == settings.wa_verify_token:
+    mode = q.get("hub.mode")
+    token = q.get("hub.verify_token")
+    expected = (settings.wa_verify_token or "").strip()
+    print(f"[WA] GET verify mode={mode} token_match={token == expected}", flush=True)
+    if mode == "subscribe" and token == expected:
         return Response(q.get("hub.challenge", ""), media_type="text/plain")
     raise HTTPException(403, "Bad verify token")
 
@@ -388,27 +392,44 @@ def verify(request: Request):
 @router.post("")
 async def incoming(request: Request, db: Session = Depends(get_db)):
     raw = await request.body()
-    if settings.wa_app_secret:
+    app_secret = (settings.wa_app_secret or "").strip()
+    if app_secret:
         sig = request.headers.get("x-hub-signature-256", "")
-        want = "sha256=" + hmac.new(settings.wa_app_secret.encode(), raw, hashlib.sha256).hexdigest()
+        want = "sha256=" + hmac.new(app_secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, want):
+            print("[WA] POST rejected: bad x-hub-signature-256 (check WA_APP_SECRET)", flush=True)
             raise HTTPException(403, "Bad signature")
     body = await request.json()
-    for entry in body.get("entry", []):
+    entries = body.get("entry", [])
+    print(f"[WA] POST received entries={len(entries)}", flush=True)
+    for entry in entries:
         for ch in entry.get("changes", []):
             v = ch.get("value", {})
-            pnid = v.get("metadata", {}).get("phone_number_id", "")
-            outlet = db.scalar(select(Outlet).where(Outlet.wa_phone_number_id == pnid))
-            if not outlet and settings.wa_phone_number_id and pnid == settings.wa_phone_number_id:
-                outlet = db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
+            pnid = str(v.get("metadata", {}).get("phone_number_id", "")).strip()
+            msgs = v.get("messages", [])
+            if not msgs:
+                statuses = v.get("statuses", [])
+                if statuses:
+                    print(f"[WA] status update pnid={pnid} count={len(statuses)}", flush=True)
+                continue
+
+            outlet = db.scalar(select(Outlet).where(Outlet.wa_phone_number_id == pnid)) if pnid else None
+            env_pnid = (settings.wa_phone_number_id or "").strip()
+            if not outlet and (not env_pnid or pnid == env_pnid):
+                outlet = (
+                    db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
+                    or db.scalar(select(Outlet).order_by(Outlet.created_at.asc()))
+                )
             if not outlet:
+                print(f"[WA] no outlet matched pnid={pnid!r} env_pnid={env_pnid!r}", flush=True)
                 continue
 
             contacts = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in v.get("contacts", [])}
-            for m in v.get("messages", []):
+            for m in msgs:
                 sender = m.get("from", "")
                 if not sender:
                     continue
+                print(f"[WA] msg from={sender} type={m.get('type')} pnid={pnid} outlet={outlet.slug}", flush=True)
                 guest_name = contacts.get(sender, "")
                 sess = _get_sess((outlet.id, sender))
                 mtype = m.get("type", "")
