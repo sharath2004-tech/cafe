@@ -14,32 +14,33 @@ import { buildTickets } from './lib/kds';
 import { activeScheduledRules } from './lib/discounts';
 import { canSend, stockStatus } from './lib/stock';
 import { useNow } from './hooks/useNow';
-import { Navigation } from './components/Navigation';
-import { RegisterView } from './components/RegisterView';
-import { OrdersView } from './components/OrdersView';
-import { KitchenView } from './components/kitchen/KitchenView';
-import { TablesView } from './components/TablesView';
-import { ReservationsView } from './components/reservations/ReservationsView';
-import { MenuView } from './components/MenuView';
-import { InventoryView } from './components/inventory/InventoryView';
-import { DiscountsView } from './components/discounts/DiscountsView';
-import { CustomersView } from './components/CustomersView';
-import { ShiftsView } from './components/ShiftsView';
-import { SettingsView } from './components/SettingsView';
-import { ReceiptModal } from './components/ReceiptModal';
 import { Toast, ToastMessage } from './components/Toast';
-import { BackendLoginModal } from './components/BackendLoginModal';
-import { IncomingOrdersBanner } from './components/IncomingOrdersBanner';
-import { ExpensesView } from './components/ExpensesView';
-import { OwnerDashboardView } from './components/OwnerDashboardView';
-import { SuperAdminView } from './components/SuperAdminView';
-import { SuperAdminLoginView } from './components/SuperAdminLoginView';
-import { AuthFlow } from './components/auth/AuthFlow';
-import { UnifiedLoginPage } from './components/auth/UnifiedLoginPage';
-import { StorefrontMenuPage } from './components/landing/StorefrontMenuPage';
-import { PartnerApplyPage } from './components/landing/PartnerApplyPage';
-import { LegalPage } from './components/landing/LegalPage';
 import { CafeLoader3D } from './components/CafeLoader3D';
+
+const Navigation = lazy(() => import('./components/Navigation').then((m) => ({ default: m.Navigation })));
+const RegisterView = lazy(() => import('./components/RegisterView').then((m) => ({ default: m.RegisterView })));
+const OrdersView = lazy(() => import('./components/OrdersView').then((m) => ({ default: m.OrdersView })));
+const KitchenView = lazy(() => import('./components/kitchen/KitchenView').then((m) => ({ default: m.KitchenView })));
+const TablesView = lazy(() => import('./components/TablesView').then((m) => ({ default: m.TablesView })));
+const ReservationsView = lazy(() => import('./components/reservations/ReservationsView').then((m) => ({ default: m.ReservationsView })));
+const MenuView = lazy(() => import('./components/MenuView').then((m) => ({ default: m.MenuView })));
+const InventoryView = lazy(() => import('./components/inventory/InventoryView').then((m) => ({ default: m.InventoryView })));
+const DiscountsView = lazy(() => import('./components/discounts/DiscountsView').then((m) => ({ default: m.DiscountsView })));
+const CustomersView = lazy(() => import('./components/CustomersView').then((m) => ({ default: m.CustomersView })));
+const ShiftsView = lazy(() => import('./components/ShiftsView').then((m) => ({ default: m.ShiftsView })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const ReceiptModal = lazy(() => import('./components/ReceiptModal').then((m) => ({ default: m.ReceiptModal })));
+const BackendLoginModal = lazy(() => import('./components/BackendLoginModal').then((m) => ({ default: m.BackendLoginModal })));
+const IncomingOrdersBanner = lazy(() => import('./components/IncomingOrdersBanner').then((m) => ({ default: m.IncomingOrdersBanner })));
+const ExpensesView = lazy(() => import('./components/ExpensesView').then((m) => ({ default: m.ExpensesView })));
+const OwnerDashboardView = lazy(() => import('./components/OwnerDashboardView').then((m) => ({ default: m.OwnerDashboardView })));
+const SuperAdminView = lazy(() => import('./components/SuperAdminView').then((m) => ({ default: m.SuperAdminView })));
+const SuperAdminLoginView = lazy(() => import('./components/SuperAdminLoginView').then((m) => ({ default: m.SuperAdminLoginView })));
+const AuthFlow = lazy(() => import('./components/auth/AuthFlow').then((m) => ({ default: m.AuthFlow })));
+const UnifiedLoginPage = lazy(() => import('./components/auth/UnifiedLoginPage').then((m) => ({ default: m.UnifiedLoginPage })));
+const StorefrontMenuPage = lazy(() => import('./components/landing/StorefrontMenuPage').then((m) => ({ default: m.StorefrontMenuPage })));
+const PartnerApplyPage = lazy(() => import('./components/landing/PartnerApplyPage').then((m) => ({ default: m.PartnerApplyPage })));
+const LegalPage = lazy(() => import('./components/landing/LegalPage').then((m) => ({ default: m.LegalPage })));
 import { authApi } from './components/auth/authApi';
 import {
   AUTH_EVENT,
@@ -758,31 +759,39 @@ export function App() {
   if (route.kind === 'auth') {
     return (
       <>
-        <AuthFlow
-          initialScreen={route.screen ?? 'login'}
-          onSuccess={(s) => {
-            setCloudSession(s);
-            if (s.outlet) hydrateFromCloud().catch(() => undefined);
-            showToast(`Welcome, ${s.name}`, 'success');
-            navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
-          }}
-          onBack={() => {
-            window.location.hash = '#/';
-          }}
-        />
+        <Suspense fallback={<CafeLoader3D fullScreen label="Opening sign in…" />}>
+          <AuthFlow
+            initialScreen={route.screen ?? 'login'}
+            onSuccess={(s) => {
+              setCloudSession(s);
+              if (s.outlet) hydrateFromCloud().catch(() => undefined);
+              showToast(`Welcome, ${s.name}`, 'success');
+              navigateTo(DEFAULT_NAV_BY_ROLE[s.role]);
+            }}
+            onBack={() => {
+              window.location.hash = '#/';
+            }}
+          />
+        </Suspense>
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
   }
 
   if (route.kind === 'legal') {
-    return <LegalPage kind={route.page} />;
+    return (
+      <Suspense fallback={<CafeLoader3D fullScreen label="Loading…" />}>
+        <LegalPage kind={route.page} />
+      </Suspense>
+    );
   }
 
   if (route.kind === 'partner') {
     return (
       <>
-        <PartnerApplyPage />
+        <Suspense fallback={<CafeLoader3D fullScreen label="Loading…" />}>
+          <PartnerApplyPage />
+        </Suspense>
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
@@ -791,18 +800,20 @@ export function App() {
   if (route.kind === 'unified_login') {
     return (
       <>
-        <UnifiedLoginPage
-          initialMode={route.mode ?? 'login'}
-          redirectPath={route.redirect}
-          pendingAddSlug={route.addSlug}
-          cafeSlug={route.cafeSlug}
-          onAuthComplete={(s, targetHash) => {
-            setCloudSession(s);
-            if (s.outlet && s.role !== 'CUSTOMER') hydrateFromCloud().catch(() => undefined);
-            showToast(`Welcome, ${s.name}`, 'success');
-            window.location.hash = targetHash;
-          }}
-        />
+        <Suspense fallback={<CafeLoader3D fullScreen label="Opening sign in…" />}>
+          <UnifiedLoginPage
+            initialMode={route.mode ?? 'login'}
+            redirectPath={route.redirect}
+            pendingAddSlug={route.addSlug}
+            cafeSlug={route.cafeSlug}
+            onAuthComplete={(s, targetHash) => {
+              setCloudSession(s);
+              if (s.outlet && s.role !== 'CUSTOMER') hydrateFromCloud().catch(() => undefined);
+              showToast(`Welcome, ${s.name}`, 'success');
+              window.location.hash = targetHash;
+            }}
+          />
+        </Suspense>
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
@@ -814,15 +825,17 @@ export function App() {
   ) {
     return (
       <>
-        <StorefrontMenuPage
-          cafeSlug={route.cafeSlug || 'urban-crave'}
-          tableLabel={route.tableLabel || null}
-          menuItems={menuItems}
-          session={cloudSession}
-          initialAddSlug={route.addSlug}
-          openCartInitially={Boolean(route.openCart)}
-          onLogout={() => requestLogoutCloud(false)}
-        />
+        <Suspense fallback={<CafeLoader3D fullScreen label="Loading menu…" />}>
+          <StorefrontMenuPage
+            cafeSlug={route.cafeSlug || 'urban-crave'}
+            tableLabel={route.tableLabel || null}
+            menuItems={menuItems}
+            session={cloudSession}
+            initialAddSlug={route.addSlug}
+            openCartInitially={Boolean(route.openCart)}
+            onLogout={() => requestLogoutCloud(false)}
+          />
+        </Suspense>
         {logoutConfirmModalNode}
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
@@ -837,20 +850,26 @@ export function App() {
 
   if (route.kind === 'super_admin_login') {
     if (cloudSession?.role === 'SUPER_ADMIN') {
-      return <SuperAdminView onShowToast={showToast} />;
+      return (
+        <Suspense fallback={<CafeLoader3D fullScreen label="Loading admin…" />}>
+          <SuperAdminView onShowToast={showToast} />
+        </Suspense>
+      );
     }
     return (
       <>
-        <SuperAdminLoginView
-          onSuccess={(s) => {
-            setCloudSession(s);
-            navigateTo('admin');
-            showToast('Signed in as Platform Super-Admin', 'success');
-          }}
-          onBackToPos={() => {
-            window.location.hash = '#/';
-          }}
-        />
+        <Suspense fallback={<CafeLoader3D fullScreen label="Opening admin…" />}>
+          <SuperAdminLoginView
+            onSuccess={(s) => {
+              setCloudSession(s);
+              navigateTo('admin');
+              showToast('Signed in as Platform Super-Admin', 'success');
+            }}
+            onBackToPos={() => {
+              window.location.hash = '#/';
+            }}
+          />
+        </Suspense>
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
     );
@@ -874,7 +893,7 @@ export function App() {
             onNavigate={navigateTo}
           />
         </Suspense>
-        {loginModalNode}
+        <Suspense fallback={null}>{loginModalNode}</Suspense>
         {logoutConfirmModalNode}
         <Toast toasts={toasts} onDismiss={removeToast} />
       </>
@@ -889,6 +908,7 @@ export function App() {
         : route.nav;
 
   return (
+    <Suspense fallback={<CafeLoader3D fullScreen label="Loading POS…" />}>
     <div className="min-h-screen flex bg-[#FAF6EE] text-[#2B1B12] font-sans antialiased selection:bg-[#FDF4E7] selection:text-[#6E1414]">
       <Navigation
         activeNav={effectiveAppNav}
@@ -1140,6 +1160,7 @@ export function App() {
       {logoutConfirmModalNode}
       <Toast toasts={toasts} onDismiss={removeToast} />
     </div>
+    </Suspense>
   );
 }
 

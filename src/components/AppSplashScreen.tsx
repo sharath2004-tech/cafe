@@ -19,8 +19,8 @@ export function AppSplashScreen() {
     } catch {
       // ignore
     }
-    const exitTimer = window.setTimeout(() => setExiting(true), 2900);
-    const doneTimer = window.setTimeout(() => setVisible(false), 3600);
+    const exitTimer = window.setTimeout(() => setExiting(true), 450);
+    const doneTimer = window.setTimeout(() => setVisible(false), 850);
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(doneTimer);
@@ -32,7 +32,7 @@ export function AppSplashScreen() {
   return (
     <div
       aria-label="Opening Urban Crave"
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none transition-all duration-700 ease-out ${
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none transition-all duration-400 ease-out ${
         exiting ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
       style={{

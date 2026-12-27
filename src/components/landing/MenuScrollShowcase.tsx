@@ -38,7 +38,7 @@ export const MENU_SHOWCASE_ITEMS: MenuShowcaseItem[] = [
     priceLabel: '₹349',
     tagline:
       'Hand-stretched sourdough crust, blistered in our wood-fired oven with bubbling mozzarella.',
-    image: '/images/full-pizza.png',
+    image: '/images/full-pizza.webp',
     bgColor: '#231815',
     watermark: 'PIZZA',
     floatingAssets: ['/images/float-basil.svg'],
@@ -52,7 +52,7 @@ export const MENU_SHOWCASE_ITEMS: MenuShowcaseItem[] = [
     priceLabel: '₹229',
     tagline:
       'Toasted brioche bun, double-seared patty, melted cheddar, and house smoky sauce.',
-    image: '/images/burger.png',
+    image: '/images/burger.webp',
     bgColor: '#8C2D19',
     watermark: 'BURGER',
     floatingAssets: ['/images/float-basil.svg', '/images/float-fry.svg'],
@@ -66,7 +66,7 @@ export const MENU_SHOWCASE_ITEMS: MenuShowcaseItem[] = [
     priceLabel: '₹149',
     tagline:
       'Golden double-fried shoestring fries tossed in flaky sea salt and signature herbs.',
-    image: '/images/fries.png',
+    image: '/images/fries.webp',
     bgColor: '#B87B14',
     watermark: 'FRIES',
     floatingAssets: ['/images/float-fry.svg'],
@@ -80,7 +80,7 @@ export const MENU_SHOWCASE_ITEMS: MenuShowcaseItem[] = [
     priceLabel: '₹219',
     tagline:
       'High-flame wok-tossed aromatic rice with crunchy bell peppers and fresh spring onions.',
-    image: '/images/fried-rice.png',
+    image: '/images/fried-rice.webp',
     bgColor: '#1F3A2E',
     watermark: 'FRIED RICE',
     floatingAssets: ['/images/float-scallion.svg'],
@@ -94,7 +94,7 @@ export const MENU_SHOWCASE_ITEMS: MenuShowcaseItem[] = [
     priceLabel: '₹209',
     tagline:
       'Smoky, glossy stir-fried noodles tossed with julienned veggies, garlic, and sesame.',
-    image: '/images/noodles.png',
+    image: '/images/noodles.webp',
     bgColor: '#7A1C1C',
     watermark: 'NOODLES',
     floatingAssets: ['/images/float-scallion.svg'],

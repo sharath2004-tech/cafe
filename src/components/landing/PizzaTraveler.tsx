@@ -222,7 +222,7 @@ export function PizzaTraveler({
         {/* Rotating Transparent Pizza PNG (matches Slide 1 of MenuScrollShowcase) */}
         <motion.div style={{ rotate }} className="relative w-full h-full flex items-center justify-center">
           <img
-            src="/images/full-pizza.png"
+            src="/images/full-pizza.webp"
             alt=""
             loading="eager"
             decoding="async"
