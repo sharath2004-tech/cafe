@@ -15,6 +15,7 @@ from ..db import get_db
 from ..models import Category, MenuItem, Order, OrderItem, OrderStatus, OrderType, Outlet, OutletState
 from ..services.gst import compute_totals
 from ..services.hub import hub
+from ..services.identity import find_user_by_phone, normalize_e164
 from ..services.whatsapp import send_buttons, send_list, send_order_link, send_text
 
 router = APIRouter(prefix="/webhooks/whatsapp", tags=["whatsapp"])
@@ -209,14 +210,17 @@ async def _finalize_wa_order(
         return
 
     totals = compute_totals(calc_lines)
+    customer_phone = normalize_e164(to) or (f"+{to}" if not to.startswith("+") else to)
+    matched_user = find_user_by_phone(db, customer_phone, include_profile_fallback=True, customer_only_fallback=True)
     order = Order(
         id=uuid.uuid4(),
         outlet_id=outlet.id,
         order_type=order_type,
         source="WHATSAPP",
         status=OrderStatus.PENDING_ACCEPT,
-        customer_name=guest_name or f"WhatsApp {to[-4:]}",
-        customer_phone=f"+{to}" if not to.startswith("+") else to,
+        customer_name=guest_name or (matched_user.name if matched_user else f"WhatsApp {to[-4:]}"),
+        customer_phone=customer_phone,
+        created_by=matched_user.id if matched_user else None,
         payment_method=payment_method,
         delivery_address=delivery_address,
         subtotal=totals["subtotal"],

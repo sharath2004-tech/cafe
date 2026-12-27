@@ -16,6 +16,7 @@ from ..models import (DiningTable, Kot, MenuItem, Order, OrderItem, OrderStatus,
 from ..security import Ctx, current_ctx, decode_token
 from ..services.gst import compute_totals
 from ..services.hub import hub
+from ..services.identity import find_user_by_phone, normalize_e164, phone_tail10
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -328,10 +329,16 @@ def update_customer_profile(p: CustomerProfileIn, ctx: Ctx = Depends(current_ctx
     u = db.get(User, ctx.user.id)
     if not u:
         raise HTTPException(404, "User not found")
+    raw_phone = p.default_phone.strip()[:25]
     u.profile_data = {
-        "default_phone": p.default_phone.strip()[:25],
+        "default_phone": raw_phone,
         "addresses": p.addresses[:20],
     }
+    norm = normalize_e164(raw_phone)
+    if norm and not u.phone:
+        other = find_user_by_phone(db, norm, include_profile_fallback=False)
+        if not other:
+            u.phone = norm
     db.commit()
     return u.profile_data
 
@@ -344,10 +351,12 @@ def customer_my_orders(slug: str, ctx: Ctx = Depends(current_ctx), db: Session =
 
     outlet = _outlet(db, slug)
     conds = [Order.created_by == ctx.user.id]
-    if ctx.user.phone:
-        tail = "".join(ch for ch in ctx.user.phone if ch.isdigit())[-10:]
-        if len(tail) == 10:
-            conds.append(Order.customer_phone.like(f"%{tail}"))
+    pdata = ctx.user.profile_data if isinstance(ctx.user.profile_data, dict) else {}
+    phone_tails = {
+        t for t in (phone_tail10(ctx.user.phone), phone_tail10(str(pdata.get("default_phone") or ""))) if t
+    }
+    for tail in phone_tails:
+        conds.append(Order.customer_phone.like(f"%{tail}"))
     if ctx.user.name and ctx.user.name.strip():
         conds.append(
             (Order.source.in_(["WEB", "WHATSAPP"])) & (func.lower(Order.customer_name) == ctx.user.name.strip().lower())

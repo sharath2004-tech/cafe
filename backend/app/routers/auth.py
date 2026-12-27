@@ -18,6 +18,7 @@ from ..security import (Ctx, current_ctx, decode_signup_token, hash_password, ha
                         make_token, require_role, verify_password, verify_pin)
 from ..services.authkit import (check_otp, client_ip, deliver_code, issue_otp, issue_refresh, rate_limit,
                                 revoke_all_refresh, revoke_refresh, rotate_refresh)
+from ..services.identity import find_user_by_phone, merge_phone_customer_into, normalize_e164
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -60,6 +61,7 @@ def _auth_payload(u: User, db: Session) -> dict:
         "role": u.role,
         "name": u.name,
         "email": u.email,
+        "phone": u.phone,
         "cafe_id": str(u.outlet_id) if u.outlet_id else None,
         "must_change_password": bool(u.must_change_password),
         "outlet": None if not outlet else {
@@ -449,10 +451,17 @@ def otp_verify(p: PhoneVerifyIn, request: Request, db: Session = Depends(get_db)
     rate_limit(f"otpver:{client_ip(request)}:{p.phone}", 10, 600)
     if not check_otp(db, p.phone, "login", p.code):
         raise HTTPException(400, "Invalid OTP, please try again")
-    u = db.scalar(select(User).where(User.phone == p.phone))
+    u = find_user_by_phone(db, p.phone, include_profile_fallback=True, customer_only_fallback=True)
     if u:
         if not u.active:
             raise HTTPException(403, "This account is disabled")
+        if not u.phone:
+            u.phone = p.phone
+            pdata = dict(u.profile_data) if isinstance(u.profile_data, dict) else {}
+            if not pdata.get("default_phone"):
+                pdata["default_phone"] = p.phone
+                u.profile_data = pdata
+            db.commit()
         return _auth_payload(u, db)
     if p.auto_create_customer:
         cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
@@ -599,10 +608,17 @@ async def firebase_phone_login(p: FirebasePhoneIn, request: Request, db: Session
     except ValueError:
         raise HTTPException(401, "Invalid phone number format")
 
-    u = db.scalar(select(User).where(User.phone == phone))
+    u = find_user_by_phone(db, phone, include_profile_fallback=True, customer_only_fallback=True)
     if u:
         if not u.active:
             raise HTTPException(403, "This account is disabled")
+        if not u.phone:
+            u.phone = phone
+            pdata = dict(u.profile_data) if isinstance(u.profile_data, dict) else {}
+            if not pdata.get("default_phone"):
+                pdata["default_phone"] = phone
+                u.profile_data = pdata
+            db.commit()
         return _auth_payload(u, db)
 
     cafe = db.scalar(select(Outlet).where(Outlet.slug == p.cafe_slug)) or db.scalar(
@@ -672,6 +688,43 @@ def logout(p: RefreshIn, db: Session = Depends(get_db)):
     return {"status": "signed_out"}
 
 
+class LinkPhoneIn(BaseModel):
+    phone: str
+    code: str
+
+    _ph = field_validator("phone")(lambda cls, v: _norm_phone(v))
+
+
+@router.post("/link-phone")
+def link_phone(p: LinkPhoneIn, request: Request, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """Verify an OTP and link a phone number to the signed-in account (merging a phone-only customer if present)."""
+    rate_limit(f"linkph:{client_ip(request)}:{p.phone}", 10, 600)
+    if not check_otp(db, p.phone, "login", p.code):
+        raise HTTPException(400, "Invalid or expired OTP code. Please try again.")
+    u = db.get(User, ctx.user.id)
+    if not u or not u.active:
+        raise HTTPException(404, "User not found")
+    norm = normalize_e164(p.phone) or p.phone
+    other = find_user_by_phone(db, norm, include_profile_fallback=False)
+    if other and other.id != u.id:
+        if other.role == Role.CUSTOMER and other.email is None:
+            merge_phone_customer_into(db, u, other)
+        else:
+            raise HTTPException(409, "This phone number is already linked to another account.")
+    u.phone = norm
+    pdata = dict(u.profile_data) if isinstance(u.profile_data, dict) else {}
+    pdata["default_phone"] = norm
+    u.profile_data = pdata
+    db.commit()
+    return _auth_payload(u, db)
+
+
 @router.get("/me")
 def me(ctx: Ctx = Depends(current_ctx)):
-    return {"id": str(ctx.user.id), "name": ctx.user.name, "email": ctx.user.email, "role": ctx.user.role}
+    return {
+        "id": str(ctx.user.id),
+        "name": ctx.user.name,
+        "email": ctx.user.email,
+        "phone": ctx.user.phone,
+        "role": ctx.user.role,
+    }
