@@ -196,3 +196,36 @@ async def send_wa_order_ready(db, order: Order) -> bool:
         f"is freshly prepared and {action}. Enjoy your meal!"
     )
     return await send_text(pnid, normalize_phone(order.customer_phone), body)
+
+
+async def send_wa_table_assigned(
+    db,
+    outlet_id,
+    phone: str,
+    guest_name: str,
+    table_label: str,
+    date_iso: str = "",
+    time_val: str = "",
+    party_size: int | None = None,
+) -> bool:
+    """Notify a customer on WhatsApp when POS assigns a table to their reservation."""
+    if not phone or _is_wa_opted_out(db, phone):
+        return False
+    outlet = db.get(Outlet, outlet_id)
+    pnid = (outlet.wa_phone_number_id if outlet else "") or settings.wa_phone_number_id
+    details = []
+    if date_iso:
+        details.append(f"• Date: *{date_iso}*")
+    if time_val:
+        details.append(f"• Time: *{time_val}*")
+    if party_size:
+        details.append(f"• Guests: *{party_size}*")
+    details.append(f"• Assigned Table: *{table_label}*")
+    details_block = "\n".join(details)
+    body = (
+        f"🪑 *Table Assigned at {outlet.name if outlet else 'Urban Crave'}!*\n\n"
+        f"Hi {guest_name or 'there'}, your table is ready for your reservation:\n"
+        f"{details_block}\n\n"
+        "We look forward to hosting you!"
+    )
+    return await send_text(pnid, normalize_phone(phone), body)

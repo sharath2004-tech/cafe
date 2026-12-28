@@ -843,15 +843,39 @@ export function ReservationsView({
                     {formatHHMM(drawerRes.time)} ({drawerRes.durationMin}m)
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-[#6B584C]">Table</dt>
-                  <dd className="font-semibold text-[#2B1B12]">
-                    {drawerRes.tableId
-                      ? (() => {
-                          const t = tables.find((tbl) => tbl.id === drawerRes.tableId);
-                          return t ? `T${t.number} · ${t.area}` : 'Unassigned';
-                        })()
-                      : 'Unassigned'}
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#6B584C] shrink-0">Table</dt>
+                  <dd className="flex-1 max-w-[210px]">
+                    <select
+                      aria-label="Assign table"
+                      value={drawerRes.tableId || ''}
+                      onChange={(e) => {
+                        const nextId = e.target.value || null;
+                        const tbl = nextId ? tables.find((t) => t.id === nextId) : null;
+                        const label = tbl ? `T${tbl.number} (${tbl.area})` : '';
+                        onSaveReservation({
+                          ...drawerRes,
+                          tableId: nextId,
+                          ...(label ? { tableLabel: label } : {}),
+                        } as Reservation);
+                        if (tbl) {
+                          onShowToast(
+                            drawerRes.phone
+                              ? `Assigned T${tbl.number} — WhatsApp sent to ${drawerRes.guestName}`
+                              : `Assigned T${tbl.number} to ${drawerRes.guestName}`,
+                            'success'
+                          );
+                        }
+                      }}
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#E3D5BE] bg-[#FAF6EC] text-[13px] font-semibold text-[#2B1B12] cursor-pointer focus:outline-none focus:border-[#6E1414]"
+                    >
+                      <option value="">Unassigned (Select table)</option>
+                      {tables.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          T{t.number} · {t.seats}-top · {t.area}
+                        </option>
+                      ))}
+                    </select>
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">

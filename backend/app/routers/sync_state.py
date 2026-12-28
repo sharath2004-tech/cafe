@@ -14,6 +14,7 @@ from ..models import Category, DiningTable, MenuItem, Order, Outlet, OutletState
 from ..security import Ctx, roles, tenant_ctx
 from ..services.hub import hub
 from ..services.storage_svc import get_storage
+from ..services.whatsapp import send_wa_table_assigned
 
 router = APIRouter(tags=["sync"])
 staff = roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER, Role.CAPTAIN)
@@ -277,11 +278,27 @@ class StateIn(BaseModel):
     data: Any
 
 
+def _resolve_table_label(db: Session, outlet_id, table_id: str, fallback_label: str = "") -> str:
+    if fallback_label and fallback_label.strip():
+        return fallback_label.strip()
+    try:
+        tid = uuid.UUID(str(table_id))
+        t = db.scalar(select(DiningTable).where(DiningTable.id == tid, DiningTable.outlet_id == outlet_id))
+        if t:
+            return f"{t.label} ({t.section})" if t.section else t.label
+    except (ValueError, TypeError):
+        pass
+    import re
+    m = re.search(r"(\d+)$", str(table_id))
+    return f"T{m.group(1)}" if m else str(table_id)
+
+
 @router.put("/state/{key}")
 async def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session = Depends(get_db)):
     if key not in ALLOWED_STATE_KEYS:
         raise HTTPException(422, f"Unsupported state key: {key}")
     row = db.scalar(select(OutletState).where(OutletState.outlet_id == ctx.outlet_id, OutletState.key == key))
+    prev_data = row.data if row else None
     if not row:
         row = OutletState(outlet_id=ctx.outlet_id, key=key, data=p.data)
         db.add(row)
@@ -289,4 +306,33 @@ async def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session
         row.data = p.data
     db.commit()
     await hub.emit(ctx.outlet_id, "state.updated", {"key": key})
+
+    # Notify customers on WhatsApp whenever POS assigns/changes a table on their reservation
+    if key == "reservations" and isinstance(p.data, list):
+        prev_by_id = {
+            str(r.get("id")): r
+            for r in (prev_data if isinstance(prev_data, list) else [])
+            if isinstance(r, dict) and r.get("id")
+        }
+        for r in p.data:
+            if not isinstance(r, dict):
+                continue
+            new_tid = r.get("tableId")
+            if not new_tid or r.get("status") in ("cancelled", "no_show"):
+                continue
+            prev_r = prev_by_id.get(str(r.get("id")))
+            prev_tid = prev_r.get("tableId") if prev_r else None
+            phone = str(r.get("phone") or "").strip()
+            if phone and str(new_tid) != str(prev_tid or ""):
+                label = _resolve_table_label(db, ctx.outlet_id, str(new_tid), str(r.get("tableLabel") or ""))
+                await send_wa_table_assigned(
+                    db,
+                    ctx.outlet_id,
+                    phone=phone,
+                    guest_name=str(r.get("guestName") or ""),
+                    table_label=label,
+                    date_iso=str(r.get("date") or ""),
+                    time_val=str(r.get("time") or ""),
+                    party_size=int(r["partySize"]) if r.get("partySize") else None,
+                )
     return {"ok": True}
