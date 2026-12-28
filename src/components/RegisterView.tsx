@@ -973,7 +973,7 @@ export function RegisterView({
                   } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414]`}
                 >
                   <div
-                    className={`w-full aspect-[3/2] relative ${
+                    className={`w-full aspect-[3/2] shrink-0 overflow-hidden relative bg-[#F2E9D8] ${
                       isUnavailable ? 'opacity-45 grayscale-[60%]' : ''
                     }`}
                   >
@@ -982,7 +982,7 @@ export function RegisterView({
                       variant="tile"
                       priority={idx < 8 ? 'high' : 'auto'}
                       sizes="(min-width: 1280px) 180px, (min-width: 768px) 200px, 48vw"
-                      className="w-full h-full"
+                      className="absolute inset-0 w-full h-full"
                     />
                     {selectedQty > 0 && (
                       <span className="absolute top-2 right-2 min-w-[26px] h-6 px-2 rounded-full bg-[#6E1414] text-white border border-[#B88635] text-[12px] font-bold flex items-center justify-center tabular-nums shadow">
