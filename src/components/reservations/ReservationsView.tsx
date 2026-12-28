@@ -59,9 +59,10 @@ const TIMELINE_START_MIN = 11 * 60;
 const TIMELINE_END_MIN = 23 * 60;
 const TOTAL_SLOTS = 24;
 
-function statusPill(status: ReservationStatus) {
+function statusPill(status: ReservationStatus | string) {
   switch (status) {
     case 'booked':
+    case 'confirmed':
       return { label: 'Booked', cls: 'bg-white border border-[#2B1B12] text-[#2B1B12]' };
     case 'arrived':
       return { label: 'Arrived', cls: 'bg-[#FFF2D1] border border-[#825400] text-[#825400]' };
@@ -71,6 +72,8 @@ function statusPill(status: ReservationStatus) {
       return { label: 'No-show', cls: 'bg-[#FDECEC] border border-[#AD3030] text-[#AD3030]' };
     case 'cancelled':
       return { label: 'Cancelled', cls: 'bg-[#FAF6EE] border border-[#E3D5BE] text-[#6B584C]' };
+    default:
+      return { label: 'Booked', cls: 'bg-white border border-[#2B1B12] text-[#2B1B12]' };
   }
 }
 
@@ -142,7 +145,7 @@ export function ReservationsView({
 
   const summary = useMemo(() => {
     const upcoming = dayReservations.filter(
-      (r) => r.status === 'booked' || r.status === 'arrived'
+      (r) => r.status === 'booked' || (r.status as string) === 'confirmed' || r.status === 'arrived'
     );
     const bookedCovers = upcoming.reduce((s, r) => s + r.partySize, 0);
     const arrived = dayReservations.filter((r) => r.status === 'arrived').length;

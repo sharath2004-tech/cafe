@@ -417,7 +417,7 @@ async def _finalize_wa_booking(
         "time": time_val,
         "durationMin": 90,
         "tableId": None,
-        "status": "confirmed",
+        "status": "booked",
         "notes": "Booked directly via WhatsApp",
         "customerId": None,
         "createdAt": datetime.now(timezone.utc).isoformat(),
