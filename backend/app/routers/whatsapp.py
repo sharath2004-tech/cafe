@@ -23,7 +23,10 @@ router = APIRouter(prefix="/webhooks/whatsapp", tags=["whatsapp"])
 # Per-(outlet_id, customer_phone) conversational state (expires after 30 min idle)
 _sessions: dict[tuple, dict] = {}
 _opted_out_phones: set[str] = set()
+_seen_msg_ids: dict[str, float] = {}
 SESSION_TTL = 1800
+MSG_DEDUPE_TTL = 3600
+MAX_MSG_AGE_SEC = 120
 
 # Short 60s in-memory cache for outlet & menu reads so browsing replies need 0 DB round-trips
 CACHE_TTL = 60.0
@@ -499,14 +502,30 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                 continue
 
             contacts = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in v.get("contacts", [])}
+            now_ts = time.time()
+            if len(_seen_msg_ids) > 500:
+                _seen_msg_ids.clear()
             for m in msgs:
                 sender = m.get("from", "")
                 if not sender:
                     continue
-                print(f"[WA] msg from={sender} type={m.get('type')} pnid={pnid} outlet={outlet['slug']}", flush=True)
+                mid = m.get("id", "")
+                if mid:
+                    if mid in _seen_msg_ids and now_ts - _seen_msg_ids[mid] < MSG_DEDUPE_TTL:
+                        print(f"[WA] duplicate msg skipped id={mid}", flush=True)
+                        continue
+                    _seen_msg_ids[mid] = now_ts
+                raw_ts = m.get("timestamp")
+                if raw_ts and str(raw_ts).isdigit() and (now_ts - int(raw_ts)) > MAX_MSG_AGE_SEC:
+                    print(f"[WA] stale retry skipped id={mid} age={int(now_ts - int(raw_ts))}s", flush=True)
+                    continue
+                mtype = m.get("type", "")
+                if mtype not in ("text", "interactive"):
+                    print(f"[WA] non-chat msg ignored type={mtype} from={sender}", flush=True)
+                    continue
+                print(f"[WA] msg from={sender} type={mtype} pnid={pnid} outlet={outlet['slug']}", flush=True)
                 guest_name = contacts.get(sender, "")
                 sess = _get_sess((outlet["id"], sender))
-                mtype = m.get("type", "")
 
                 # Extract interactive reply ID or plain text
                 action_id = ""
