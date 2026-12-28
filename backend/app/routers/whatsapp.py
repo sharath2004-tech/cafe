@@ -275,7 +275,7 @@ async def _finalize_wa_order(
         sess["step"] = "idle"
         return
 
-    totals = compute_totals(calc_lines)
+    totals = compute_totals(calc_lines, "FLAT", 0)
     customer_phone = normalize_e164(to) or (f"+{to}" if not to.startswith("+") else to)
     matched_user = find_user_by_phone(db, customer_phone, include_profile_fallback=True, customer_only_fallback=True)
     order = Order(
@@ -291,7 +291,7 @@ async def _finalize_wa_order(
         delivery_address=delivery_address,
         subtotal=totals["subtotal"],
         discount_amount=0,
-        tax_amount=totals["tax"],
+        tax_amount=totals["tax_amount"],
         total=totals["total"],
         items=order_items,
     )
