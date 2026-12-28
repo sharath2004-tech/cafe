@@ -732,10 +732,10 @@ export function StorefrontMenuPage({
                     {isDineInTable
                       ? `Table ${cleanTableLabel}`
                       : defaultAddr
-                      ? defaultAddr.label
-                      : customerCoords
-                      ? 'Current Location'
-                      : 'Set Location'}
+                        ? defaultAddr.label
+                        : customerCoords
+                          ? 'Current Location'
+                          : 'Set Location'}
                   </span>
                   {!isDineInTable && <ChevronDown className="w-4 h-4 text-[#6B584C] shrink-0" />}
                 </div>
@@ -743,8 +743,8 @@ export function StorefrontMenuPage({
                   {isDineInTable
                     ? `${cafeDisplayName} · In-Cafe Dine-In`
                     : defaultAddr?.address
-                    ? defaultAddr.address
-                    : `${cafeDisplayName}${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km away` : ''}`}
+                      ? defaultAddr.address
+                      : `${cafeDisplayName}${distanceKm !== null ? ` · ${distanceKm.toFixed(1)} km away` : ''}`}
                 </p>
               </div>
             </button>
@@ -755,11 +755,10 @@ export function StorefrontMenuPage({
                 type="button"
                 onClick={() => setVegOnly((v) => !v)}
                 aria-pressed={vegOnly}
-                className={`h-9 px-2.5 rounded-full border text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  vegOnly
-                    ? 'bg-[#EAF5EE] border-[#256044] text-[#256044]'
-                    : 'bg-white border-[#E3D5BE] text-[#6B584C]'
-                }`}
+                className={`h-9 px-2.5 rounded-full border text-[11px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors cursor-pointer ${vegOnly
+                  ? 'bg-[#EAF5EE] border-[#256044] text-[#256044]'
+                  : 'bg-white border-[#E3D5BE] text-[#6B584C]'
+                  }`}
               >
                 <span className={`w-2.5 h-2.5 rounded-full ${vegOnly ? 'bg-[#256044]' : 'bg-[#D0C3AE]'}`} />
                 <span>Veg</span>
@@ -812,24 +811,24 @@ export function StorefrontMenuPage({
             const stepIndex = isRejected
               ? -1
               : isDone
-              ? 3
-              : kst === 'READY' || kst === 'SERVED'
-              ? 2
-              : st === 'RUNNING' || kst === 'PREPARING' || kst === 'PENDING'
-              ? 1
-              : 0;
+                ? 3
+                : kst === 'READY' || kst === 'SERVED'
+                  ? 2
+                  : st === 'RUNNING' || kst === 'PREPARING' || kst === 'PENDING'
+                    ? 1
+                    : 0;
             const steps = ['Order Placed', 'Preparing', 'Ready', 'Completed'];
             const statusHeadline = isRejected
               ? 'Order was declined by the cafe'
               : stepIndex === 3
-              ? 'Order Completed — Thank you!'
-              : stepIndex === 2
-              ? liveOrder.table_label
-                ? `Ready! Being served to Table ${liveOrder.table_label}`
-                : 'Your order is Ready!'
-              : stepIndex === 1
-              ? 'Accepted · Kitchen is preparing your food'
-              : 'Waiting for cafe confirmation…';
+                ? 'Order Completed — Thank you!'
+                : stepIndex === 2
+                  ? liveOrder.table_label
+                    ? `Ready! Being served to Table ${liveOrder.table_label}`
+                    : 'Your order is Ready!'
+                  : stepIndex === 1
+                    ? 'Accepted · Kitchen is preparing your food'
+                    : 'Waiting for cafe confirmation…';
 
             return (
               <div className="bg-white rounded-2xl border-2 border-[#6E1414]/25 p-4 shadow-sm space-y-3">
@@ -884,9 +883,8 @@ export function StorefrontMenuPage({
                             />
                           </div>
                           <div
-                            className={`text-[10px] sm:text-[11px] font-semibold truncate ${
-                              active ? 'text-[#256044]' : 'text-[#6B584C]'
-                            }`}
+                            className={`text-[10px] sm:text-[11px] font-semibold truncate ${active ? 'text-[#256044]' : 'text-[#6B584C]'
+                              }`}
                           >
                             {label}
                           </div>
@@ -918,29 +916,28 @@ export function StorefrontMenuPage({
             ))}
           </div>
         ) : (
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`relative h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-transform ${
-                selectedCategory === cat
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`relative h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-transform ${selectedCategory === cat
                   ? 'text-white'
                   : 'bg-white border border-[#E3D5BE] text-[#6B584C] hover:text-[#2B1B12]'
-              }`}
-            >
-              {selectedCategory === cat && (
-                <motion.span
-                  layoutId="cat-pill"
-                  className="absolute inset-0 rounded-full bg-[#6E1414] shadow-md"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                />
-              )}
-              <span className="relative z-10">{cat}</span>
-            </button>
-          ))}
-        </div>
+                  }`}
+              >
+                {selectedCategory === cat && (
+                  <motion.span
+                    layoutId="cat-pill"
+                    className="absolute inset-0 rounded-full bg-[#6E1414] shadow-md"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  />
+                )}
+                <span className="relative z-10">{cat}</span>
+              </button>
+            ))}
+          </div>
         )}
 
         {/* Menu Grid */}
@@ -984,107 +981,105 @@ export function StorefrontMenuPage({
             No menu items published for {cafeDisplayName} yet.
           </div>
         ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((item, idx) => {
-            const inCart = cart.find((c) => c.slug === item.slug);
-            return (
-              <motion.div
-                key={item.slug}
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: Math.min(idx, 8) * 0.04, ease: 'easeOut' }}
-                whileHover={{ y: -3 }}
-                className={`bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 shadow-sm hover:shadow-lg transition-[box-shadow,border-color] duration-200 ${inCart ? 'border-[#6E1414]/60' : 'border-[#E3D5BE]'}`}
-              >
-                <div className="flex gap-4">
-                  {item.image && (
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      loading="lazy"
-                      className="w-24 h-24 rounded-2xl object-cover bg-[#FAF6EC] border border-[#E3D5BE]/70 shrink-0 shadow-sm"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`w-3 h-3 rounded-sm border flex items-center justify-center ${
-                          item.isVeg ? 'border-emerald-600' : 'border-red-600'
-                        }`}
-                      >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filtered.map((item, idx) => {
+              const inCart = cart.find((c) => c.slug === item.slug);
+              return (
+                <motion.div
+                  key={item.slug}
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: Math.min(idx, 8) * 0.04, ease: 'easeOut' }}
+                  whileHover={{ y: -3 }}
+                  className={`bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 shadow-sm hover:shadow-lg transition-[box-shadow,border-color] duration-200 ${inCart ? 'border-[#6E1414]/60' : 'border-[#E3D5BE]'}`}
+                >
+                  <div className="flex gap-4">
+                    {item.image && (
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        loading="lazy"
+                        className="w-24 h-24 rounded-2xl object-cover bg-[#FAF6EC] border border-[#E3D5BE]/70 shrink-0 shadow-sm"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-1.5">
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            item.isVeg ? 'bg-emerald-600' : 'bg-red-600'
-                          }`}
-                        />
-                      </span>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#B88635]">
-                        {item.category}
-                      </span>
+                          className={`w-3 h-3 rounded-sm border flex items-center justify-center ${item.isVeg ? 'border-emerald-600' : 'border-red-600'
+                            }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-600' : 'bg-red-600'
+                              }`}
+                          />
+                        </span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#B88635]">
+                          {item.category}
+                        </span>
+                      </div>
+                      <h3 className="font-serif text-[17px] font-bold text-[#2B1B12] leading-snug">
+                        {item.name}
+                      </h3>
+                      <p className="text-[12px] text-[#6B584C] line-clamp-2">{item.desc}</p>
                     </div>
-                    <h3 className="font-serif text-[17px] font-bold text-[#2B1B12] leading-snug">
-                      {item.name}
-                    </h3>
-                    <p className="text-[12px] text-[#6B584C] line-clamp-2">{item.desc}</p>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-[#F2E9D8]">
-                  <span className="font-serif text-[20px] font-bold text-[#6E1414] tabular-nums">
-                    ₹{item.price}
-                  </span>
+                  <div className="flex items-center justify-between pt-2 border-t border-[#F2E9D8]">
+                    <span className="font-serif text-[20px] font-bold text-[#6E1414] tabular-nums">
+                      ₹{item.price}
+                    </span>
 
-                  {inCart ? (
-                    <motion.div
-                      key="stepper"
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 26 }}
-                      className="inline-flex items-center gap-2 bg-[#6E1414] rounded-full px-2 h-9 shadow-md"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item, -1)}
-                        aria-label={`Remove one ${item.name}`}
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-white hover:bg-white/20 active:scale-90 transition-transform"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <motion.span
-                        key={inCart.qty}
-                        initial={{ scale: 0.75, opacity: 0.6 }}
+                    {inCart ? (
+                      <motion.div
+                        key="stepper"
+                        initial={{ scale: 0.8, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
-                        transition={{ duration: 0.14 }}
-                        className="w-5 text-center font-bold text-[14px] text-white tabular-nums"
+                        transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+                        className="inline-flex items-center gap-2 bg-[#6E1414] rounded-full px-2 h-9 shadow-md"
                       >
-                        {inCart.qty}
-                      </motion.span>
-                      <button
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item, -1)}
+                          aria-label={`Remove one ${item.name}`}
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-white hover:bg-white/20 active:scale-90 transition-transform"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <motion.span
+                          key={inCart.qty}
+                          initial={{ scale: 0.75, opacity: 0.6 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ duration: 0.14 }}
+                          className="w-5 text-center font-bold text-[14px] text-white tabular-nums"
+                        >
+                          {inCart.qty}
+                        </motion.span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item, 1)}
+                          aria-label={`Add one ${item.name}`}
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-white hover:bg-white/20 active:scale-90 transition-transform"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </motion.div>
+                    ) : (
+                      <motion.button
+                        key="add"
+                        whileTap={{ scale: 0.9 }}
                         type="button"
                         onClick={() => updateQty(item, 1)}
-                        aria-label={`Add one ${item.name}`}
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-white hover:bg-white/20 active:scale-90 transition-transform"
+                        className="h-9 px-5 rounded-full bg-white border-2 border-[#6E1414] text-[#6E1414] hover:bg-[#6E1414] hover:text-white text-[13px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
                       >
+                        Add
                         <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </motion.div>
-                  ) : (
-                    <motion.button
-                      key="add"
-                      whileTap={{ scale: 0.9 }}
-                      type="button"
-                      onClick={() => updateQty(item, 1)}
-                      className="h-9 px-5 rounded-full bg-white border-2 border-[#6E1414] text-[#6E1414] hover:bg-[#6E1414] hover:text-white text-[13px] font-extrabold uppercase tracking-wide inline-flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
-                    >
-                      Add
-                      <Plus className="w-3.5 h-3.5" />
-                    </motion.button>
-                  )}
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+                      </motion.button>
+                    )}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
         )}
 
         {/* FSSAI & Legal Compliance Footer */}
@@ -1108,37 +1103,37 @@ export function StorefrontMenuPage({
 
       {/* Floating View Cart Pill (positioned above bottom nav) */}
       <AnimatePresence>
-      {totalItems > 0 && !cartOpen && (
-        <motion.div
-          key="cart-bar"
-          initial={{ y: 90, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 90, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-          className="fixed bottom-20 left-4 right-4 z-30 max-w-md mx-auto"
-        >
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="w-full h-14 px-4 rounded-2xl bg-[#6E1414] hover:bg-[#550E0E] active:scale-[0.98] transition-transform text-white shadow-2xl flex items-center justify-between cursor-pointer"
+        {totalItems > 0 && !cartOpen && (
+          <motion.div
+            key="cart-bar"
+            initial={{ y: 90, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 90, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            className="fixed bottom-20 left-4 right-4 z-30 max-w-md mx-auto"
           >
-            <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold text-[13px] tabular-nums">
-                {totalItems}
-              </span>
-              <div className="text-left">
-                <div className="text-[13px] font-bold leading-tight">
-                  View Cart · {totalItems} {totalItems === 1 ? 'item' : 'items'}
-                </div>
-                <div className="text-[11px] text-white/80">
-                  {isDineInTable ? `Table ${cleanTableLabel}` : 'Incl. GST & charges'}
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="w-full h-14 px-4 rounded-2xl bg-[#6E1414] hover:bg-[#550E0E] active:scale-[0.98] transition-transform text-white shadow-2xl flex items-center justify-between cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold text-[13px] tabular-nums">
+                  {totalItems}
+                </span>
+                <div className="text-left">
+                  <div className="text-[13px] font-bold leading-tight">
+                    View Cart · {totalItems} {totalItems === 1 ? 'item' : 'items'}
+                  </div>
+                  <div className="text-[11px] text-white/80">
+                    {isDineInTable ? `Table ${cleanTableLabel}` : 'Incl. GST & charges'}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="font-serif text-[18px] font-bold tabular-nums">₹{grandTotal} →</div>
-          </button>
-        </motion.div>
-      )}
+              <div className="font-serif text-[18px] font-bold tabular-nums">₹{grandTotal} →</div>
+            </button>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* Zomato-Style Floating Bottom Pill Navigation */}
@@ -1149,9 +1144,8 @@ export function StorefrontMenuPage({
         <button
           type="button"
           onClick={() => { setAccountOpen(false); setCartOpen(false); }}
-          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            !accountOpen && !cartOpen ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
-          }`}
+          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${!accountOpen && !cartOpen ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
+            }`}
         >
           <UtensilsCrossed className="w-3.5 h-3.5" />
           <span>Menu</span>
@@ -1159,9 +1153,8 @@ export function StorefrontMenuPage({
         <button
           type="button"
           onClick={() => { setCartOpen(false); setAccountTab('orders'); setAccountOpen(true); }}
-          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            accountOpen && accountTab === 'orders' ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
-          }`}
+          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${accountOpen && accountTab === 'orders' ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
+            }`}
         >
           <Clock className="w-3.5 h-3.5" />
           <span>History</span>
@@ -1169,9 +1162,8 @@ export function StorefrontMenuPage({
         <button
           type="button"
           onClick={() => { setCartOpen(false); setAccountTab('profile'); setAccountOpen(true); }}
-          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-            accountOpen && accountTab !== 'orders' ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
-          }`}
+          className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${accountOpen && accountTab !== 'orders' ? 'bg-[#2B1B12] text-white shadow-xs' : 'text-[#6B584C] hover:text-[#2B1B12]'
+            }`}
         >
           <UserIcon className="w-3.5 h-3.5" />
           <span>Profile</span>
@@ -1180,392 +1172,390 @@ export function StorefrontMenuPage({
 
       {/* Slide-Over Cart Drawer */}
       <AnimatePresence>
-      {cartOpen && (
-        <motion.div
-          key="cart-drawer"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 bg-[#2B1B12]/60 backdrop-blur-sm flex items-end justify-center"
-          onClick={() => setCartOpen(false)}
-        >
+        {cartOpen && (
           <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.5 }}
-            onDragEnd={(_, info) => { if (info.offset.y > 120) setCartOpen(false); }}
-            className="w-full max-w-lg max-h-[94vh] bg-[#FDF8EE] rounded-t-[28px] flex flex-col shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            key="cart-drawer"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-[#2B1B12]/60 backdrop-blur-sm flex items-end justify-center"
+            onClick={() => setCartOpen(false)}
           >
-            {/* Maroon ticket header */}
-            <div className="relative bg-gradient-to-br from-[#6E1414] to-[#4A0D0D] text-white px-5 pt-3 pb-5 shrink-0">
-              <div className="w-10 h-1 rounded-full bg-white/35 mx-auto mb-3" />
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                    <ShoppingBag className="w-5 h-5 text-[#D4AF63]" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="font-serif text-[20px] font-bold leading-tight">Your Basket</h2>
-                    <p className="text-[12px] text-white/70 truncate">
-                      {cafeDisplayName} · {totalItems} {totalItems === 1 ? 'item' : 'items'}
-                      {isDineInTable ? ` · Table ${cleanTableLabel}` : ''}
-                    </p>
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 320, damping: 34 }}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.5 }}
+              onDragEnd={(_, info) => { if (info.offset.y > 120) setCartOpen(false); }}
+              className="w-full max-w-lg max-h-[94vh] bg-[#FDF8EE] rounded-t-[28px] flex flex-col shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Maroon ticket header */}
+              <div className="relative bg-gradient-to-br from-[#6E1414] to-[#4A0D0D] text-white px-5 pt-3 pb-5 shrink-0">
+                <div className="w-10 h-1 rounded-full bg-white/35 mx-auto mb-3" />
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                      <ShoppingBag className="w-5 h-5 text-[#D4AF63]" />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="font-serif text-[20px] font-bold leading-tight">Your Basket</h2>
+                      <p className="text-[12px] text-white/70 truncate">
+                        {cafeDisplayName} · {totalItems} {totalItems === 1 ? 'item' : 'items'}
+                        {isDineInTable ? ` · Table ${cleanTableLabel}` : ''}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCartOpen(false)}
-                  aria-label="Close cart"
-                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 active:scale-90 transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              {/* ticket notches */}
-              <span className="absolute -bottom-3 -left-3 w-6 h-6 rounded-full bg-[#FDF8EE]" />
-              <span className="absolute -bottom-3 -right-3 w-6 h-6 rounded-full bg-[#FDF8EE]" />
-            </div>
-
-            <div className="overflow-y-auto px-5 pt-5 pb-2 shrink min-h-[120px]">
-              <div className="space-y-0">
-              {orderPlaced ? (
-                <div className="py-12 text-center space-y-3">
-                  <motion.div
-                    initial={{ scale: 0, rotate: -90 }}
-                    animate={{ scale: [0, 1.25, 1], rotate: 0 }}
-                    transition={{ duration: 0.6, ease: 'easeOut' }}
-                    className="w-16 h-16 rounded-full bg-[#256044] text-white mx-auto flex items-center justify-center shadow-lg ring-8 ring-emerald-100"
-                  >
-                    <Check className="w-8 h-8" strokeWidth={3} />
-                  </motion.div>
-                  <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">
-                    {isDineInTable
-                      ? `Order Sent to Cashier · ${cleanTableLabel}`
-                      : orderPlacedMethod === 'COD'
-                      ? 'Order Sent · Awaiting Call Confirmation'
-                      : 'Order Sent to Cafe!'}
-                  </h3>
-                  <p className="text-[14px] text-[#6B584C]">
-                    {isDineInTable
-                      ? `Our cashier at ${cafeDisplayName} has received your ${cleanTableLabel} order and will confirm & fire it to the kitchen right away.`
-                      : orderPlacedMethod === 'COD'
-                      ? `Our cashier at ${cafeDisplayName} will call you shortly to confirm your Cash on Delivery order before starting preparation.`
-                      : `Your ${cafeDisplayName} UPI order has been sent directly to the counter & kitchen.`}
-                  </p>
                   <button
                     type="button"
-                    onClick={() => { setOrderPlaced(false); setCartOpen(false); }}
-                    className="h-11 px-6 rounded-xl bg-[#6E1414] text-white font-semibold text-[14px]"
+                    onClick={() => setCartOpen(false)}
+                    aria-label="Close cart"
+                    className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 active:scale-90 transition"
                   >
-                    Continue Browsing
+                    <X className="w-5 h-5" />
                   </button>
                 </div>
-              ) : cart.length === 0 ? (
-                <div className="py-16 text-center text-[#6B584C] space-y-2">
-                  <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
-                  <p className="text-[15px] font-semibold">Your cart is empty</p>
-                  <p className="text-[13px]">Tap “+ Add” on any dish to start your order.</p>
-                </div>
-              ) : (
-                <AnimatePresence initial={false}>
-                {cart.map((c) => (
-                  <motion.div
-                    key={c.slug}
-                    layout
-                    initial={{ opacity: 0, x: 30 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -40, height: 0, marginTop: 0, paddingTop: 0, paddingBottom: 0 }}
-                    transition={{ duration: 0.22 }}
-                    className="flex items-center gap-3 py-3.5 border-b border-dashed border-[#D9C9AC] last:border-b-0"
-                  >
-                    {c.image ? (
-                      <img
-                        src={c.image}
-                        alt={c.name}
-                        className="w-14 h-14 rounded-2xl object-cover bg-white border border-[#E3D5BE] shrink-0 shadow-sm"
-                      />
-                    ) : (
-                      <span className="w-14 h-14 rounded-2xl bg-[#F2E9D8] shrink-0 flex items-center justify-center">
-                        <UtensilsCrossed className="w-5 h-5 text-[#B88635]" />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="font-serif font-bold text-[15px] text-[#2B1B12] leading-snug truncate">{c.name}</div>
-                      <div className="text-[12px] text-[#6B584C] tabular-nums">₹{c.price} each</div>
-                    </div>
-                    <div className="flex flex-col items-end gap-1.5">
-                      <div className="inline-flex items-center h-8 rounded-full bg-[#6E1414]/10 border border-[#6E1414]/25 px-1">
-                        <button
-                          type="button"
-                          onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, -1)}
-                          aria-label={`Remove one ${c.name}`}
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/15 active:scale-90 transition"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="w-6 text-center font-extrabold text-[13px] text-[#6E1414] tabular-nums">{c.qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, 1)}
-                          aria-label={`Add one ${c.name}`}
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/15 active:scale-90 transition"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <span className="font-serif font-bold text-[14px] text-[#2B1B12] tabular-nums">₹{c.price * c.qty}</span>
-                    </div>
-                  </motion.div>
-                ))}
-                </AnimatePresence>
-              )}
+                {/* ticket notches */}
+                <span className="absolute -bottom-3 -left-3 w-6 h-6 rounded-full bg-[#FDF8EE]" />
+                <span className="absolute -bottom-3 -right-3 w-6 h-6 rounded-full bg-[#FDF8EE]" />
               </div>
-            </div>
 
-            {cart.length > 0 && !orderPlaced && (
-              <div className="p-4 sm:p-5 bg-[#FDF8EE] border-t border-dashed border-[#D9C9AC] space-y-3 max-h-[58vh] overflow-y-auto shadow-[0_-12px_24px_-12px_rgba(43,27,18,0.18)]">
-                {isDineInTable ? (
-                  <div className="p-3 rounded-xl bg-white border border-[#6E1414]/35 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-bold uppercase tracking-wider text-[#6E1414]">
-                        Dine-In Table Order · {cleanTableLabel}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#EAF5EE] text-[#256044] text-[11px] font-bold">
-                        In-Cafe QR
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-[#6B584C]">
-                      Your items will go straight to the cashier for confirmation and then to the kitchen (KOT). Pay at the counter or table when done.
-                    </p>
-                    <input
-                      type="tel"
-                      value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="Mobile number (optional — for bill / WhatsApp)"
-                      className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
-                    />
-                  </div>
-                ) : (
-                <>
-                {/* Mandatory Delivery Location & Radius Check */}
-                <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12] inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#6E1414]" />
-                      Delivery Location {deliveryCfg.require_location ? '(Required)' : ''}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleDetectCustomerLocation}
-                      disabled={locating}
-                      className="h-8 px-2.5 rounded-lg bg-[#FDF4E7] border border-[#E3D5BE] text-[12px] font-bold text-[#6E1414] hover:bg-[#F5E6CC] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <LocateFixed className="w-3.5 h-3.5" />
-                      <span>{locating ? 'Locating…' : customerCoords ? 'Update GPS' : 'Detect Location'}</span>
-                    </button>
-                  </div>
-
-                  {locationError && (
-                    <div className="text-[12px] text-[#AD3030] font-medium">{locationError}</div>
-                  )}
-
-                  {customerCoords ? (
-                    isOutOfRange ? (
-                      <div className="p-2 rounded-lg bg-[#FDECEC] border border-[#AD3030]/30 text-[12px] text-[#AD3030] font-semibold">
-                        Outside delivery range — you are {distanceKm?.toFixed(1)} km away. {cafeDisplayName} delivers within {deliveryCfg.radius_km} km only.
-                      </div>
-                    ) : (
-                      <div className="p-2 rounded-lg bg-[#EAF5EE] border border-[#256044]/25 text-[12px] text-[#256044] font-semibold">
-                        {distanceKm !== null
-                          ? `Within delivery zone (${distanceKm.toFixed(1)} km away · max ${deliveryCfg.radius_km} km)`
-                          : `Location verified (${customerCoords.lat.toFixed(4)}, ${customerCoords.lng.toFixed(4)})`}
-                      </div>
-                    )
-                  ) : (
-                    <div className="text-[12px] text-[#6B584C]">
-                      Tap <b>Detect Location</b> to confirm you are within {deliveryCfg.radius_km} km of {cafeDisplayName}.
-                    </div>
-                  )}
-
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => { setCustomerPhone(e.target.value); setCheckoutError(''); }}
-                    placeholder="Mobile number (required for delivery / COD call)"
-                    className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
-                  />
-                  <input
-                    type="text"
-                    value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Flat / Street / Landmark"
-                    className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
-                  />
-                </div>
-
-                {/* Payment Method: Direct UPI vs Cash on Delivery */}
-                <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
-                  <div className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12]">
-                    Payment Method
-                  </div>
-                  <div className={`grid gap-2 ${allowCod ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('UPI')}
-                      className={`h-10 px-3 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                        paymentMethod === 'UPI'
-                          ? 'bg-[#6E1414] text-white border-[#6E1414]'
-                          : 'bg-[#FAF6EC] text-[#2B1B12] border-[#E3D5BE]'
-                      }`}
-                    >
-                      <Smartphone className="w-3.5 h-3.5" />
-                      UPI Direct
-                    </button>
-                    {allowCod && (
+              <div className="overflow-y-auto px-5 pt-5 pb-2 shrink min-h-[120px]">
+                <div className="space-y-0">
+                  {orderPlaced ? (
+                    <div className="py-12 text-center space-y-3">
+                      <motion.div
+                        initial={{ scale: 0, rotate: -90 }}
+                        animate={{ scale: [0, 1.25, 1], rotate: 0 }}
+                        transition={{ duration: 0.6, ease: 'easeOut' }}
+                        className="w-16 h-16 rounded-full bg-[#256044] text-white mx-auto flex items-center justify-center shadow-lg ring-8 ring-emerald-100"
+                      >
+                        <Check className="w-8 h-8" strokeWidth={3} />
+                      </motion.div>
+                      <h3 className="font-serif text-[22px] font-bold text-[#2B1B12]">
+                        {isDineInTable
+                          ? `Order Sent to Cashier · ${cleanTableLabel}`
+                          : orderPlacedMethod === 'COD'
+                            ? 'Order Sent · Awaiting Call Confirmation'
+                            : 'Order Sent to Cafe!'}
+                      </h3>
+                      <p className="text-[14px] text-[#6B584C]">
+                        {isDineInTable
+                          ? `Our cashier at ${cafeDisplayName} has received your ${cleanTableLabel} order and will confirm & fire it to the kitchen right away.`
+                          : orderPlacedMethod === 'COD'
+                            ? `Our cashier at ${cafeDisplayName} will call you shortly to confirm your Cash on Delivery order before starting preparation.`
+                            : `Your ${cafeDisplayName} UPI order has been sent directly to the counter & kitchen.`}
+                      </p>
                       <button
                         type="button"
-                        onClick={() => setPaymentMethod('COD')}
-                        className={`h-10 px-3 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                          paymentMethod === 'COD'
-                            ? 'bg-[#6E1414] text-white border-[#6E1414]'
-                            : 'bg-[#FAF6EC] text-[#2B1B12] border-[#E3D5BE]'
-                        }`}
+                        onClick={() => { setOrderPlaced(false); setCartOpen(false); }}
+                        className="h-11 px-6 rounded-xl bg-[#6E1414] text-white font-semibold text-[14px]"
                       >
-                        <Banknote className="w-3.5 h-3.5" />
-                        Cash on Delivery
+                        Continue Browsing
                       </button>
-                    )}
-                  </div>
-
-                  {paymentMethod === 'UPI' ? (
-                    ownerUpiId ? (
-                      <div className="p-2.5 rounded-lg bg-[#FAF6EC] border border-[#E3D5BE] space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-[12px]">
-                          <span className="text-[#6B584C]">Pay directly to UPI ID:</span>
-                          <b className="font-mono text-[#6E1414] select-all">{ownerUpiId}</b>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          {upiQrDataUrl && (
-                            <img
-                              src={upiQrDataUrl}
-                              alt="UPI QR Code"
-                              className="w-24 h-24 rounded-lg border border-[#E3D5BE] bg-white p-1 shrink-0"
-                            />
-                          )}
-                          <div className="flex-1 space-y-1.5">
-                            <a
-                              href={upiPayUri}
-                              className="w-full h-9 px-3 rounded-lg bg-[#256044] hover:bg-[#1C4B35] text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5"
-                            >
-                              <QrCode className="w-3.5 h-3.5" />
-                              Pay ₹{grandTotal} in UPI App
-                            </a>
-                            <input
-                              type="text"
-                              value={upiRef}
-                              onChange={(e) => setUpiRef(e.target.value)}
-                              placeholder="UPI Ref / UTR (optional)"
-                              className="w-full h-8 px-2.5 rounded border border-[#E3D5BE] bg-white text-[12px]"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-[12px] text-[#825400] bg-[#FFF2D1] p-2 rounded-lg">
-                        Cafe UPI ID not set yet — owner can add it in Owner Dashboard settings.
-                      </div>
-                    )
+                    </div>
+                  ) : cart.length === 0 ? (
+                    <div className="py-16 text-center text-[#6B584C] space-y-2">
+                      <ShoppingBag className="w-10 h-10 mx-auto opacity-30" />
+                      <p className="text-[15px] font-semibold">Your cart is empty</p>
+                      <p className="text-[13px]">Tap “+ Add” on any dish to start your order.</p>
+                    </div>
                   ) : (
-                    <div className="p-2.5 rounded-lg bg-[#FFF2D1] border border-[#825400]/25 text-[12px] text-[#825400] flex items-start gap-2">
-                      <Phone className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>
-                        <b>Cash on Delivery:</b> Cashier will call <b>{customerPhone || 'your number'}</b> to confirm your order before kitchen preparation starts.
-                      </span>
-                    </div>
+                    <AnimatePresence initial={false}>
+                      {cart.map((c) => (
+                        <motion.div
+                          key={c.slug}
+                          layout
+                          initial={{ opacity: 0, x: 30 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -40, height: 0, marginTop: 0, paddingTop: 0, paddingBottom: 0 }}
+                          transition={{ duration: 0.22 }}
+                          className="flex items-center gap-3 py-3.5 border-b border-dashed border-[#D9C9AC] last:border-b-0"
+                        >
+                          {c.image ? (
+                            <img
+                              src={c.image}
+                              alt={c.name}
+                              className="w-14 h-14 rounded-2xl object-cover bg-white border border-[#E3D5BE] shrink-0 shadow-sm"
+                            />
+                          ) : (
+                            <span className="w-14 h-14 rounded-2xl bg-[#F2E9D8] shrink-0 flex items-center justify-center">
+                              <UtensilsCrossed className="w-5 h-5 text-[#B88635]" />
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-serif font-bold text-[15px] text-[#2B1B12] leading-snug truncate">{c.name}</div>
+                            <div className="text-[12px] text-[#6B584C] tabular-nums">₹{c.price} each</div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1.5">
+                            <div className="inline-flex items-center h-8 rounded-full bg-[#6E1414]/10 border border-[#6E1414]/25 px-1">
+                              <button
+                                type="button"
+                                onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, -1)}
+                                aria-label={`Remove one ${c.name}`}
+                                className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/15 active:scale-90 transition"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="w-6 text-center font-extrabold text-[13px] text-[#6E1414] tabular-nums">{c.qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => updateQty({ ...c, category: '', desc: '', isVeg: true }, 1)}
+                                aria-label={`Add one ${c.name}`}
+                                className="w-6 h-6 rounded-full flex items-center justify-center text-[#6E1414] hover:bg-[#6E1414]/15 active:scale-90 transition"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <span className="font-serif font-bold text-[14px] text-[#2B1B12] tabular-nums">₹{c.price * c.qty}</span>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
                   )}
-                </div>
-                </>
-                )}
-
-                {/* Detailed Order Pre-Check Summary */}
-                <div className="space-y-1.5 text-[13px] bg-white p-4 rounded-2xl border border-dashed border-[#B88635]/60 shadow-sm">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#B88635] pb-1 text-center">
-                    — Bill Details —
-                  </div>
-                  <div className="flex justify-between text-[#6B584C]">
-                    <span>Items Subtotal ({totalItems})</span>
-                    <span className="tabular-nums">₹{subtotal}</span>
-                  </div>
-                  <div className="flex justify-between text-[#6B584C]">
-                    <span>GST (5%)</span>
-                    <span className="tabular-nums">₹{gst}</span>
-                  </div>
-                  {(rawDeliveryCharge > 0 || freeAbove > 0) && (
-                    <div className="flex justify-between text-[#6B584C]">
-                      <span>Delivery Charge</span>
-                      <span className="tabular-nums font-semibold">
-                        {deliveryFee === 0 ? <span className="text-[#256044]">FREE</span> : `₹${deliveryFee}`}
-                      </span>
-                    </div>
-                  )}
-                  {extraFee > 0 && (
-                    <div className="flex justify-between text-[#6B584C]">
-                      <span>{extraFeeLabel}</span>
-                      <span className="tabular-nums">₹{extraFee}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-[16px] font-bold text-[#2B1B12] pt-1.5 border-t border-[#E3D5BE]">
-                    <span>Grand Total ({isDineInTable ? `Table ${cleanTableLabel}` : paymentMethod})</span>
-                    <span className="font-serif text-[#6E1414] tabular-nums">₹{grandTotal}</span>
-                  </div>
-                </div>
-
-                {checkoutError && (
-                  <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[12px] text-red-700 font-medium">
-                    {checkoutError}
-                  </div>
-                )}
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={clearCart}
-                    aria-label="Clear cart"
-                    className="h-14 w-14 rounded-2xl border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-red-600 active:scale-90 transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canPlaceOrder}
-                    onClick={handlePlaceOrder}
-                    className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-[#6E1414] to-[#8C1D1D] hover:from-[#550E0E] hover:to-[#6E1414] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] cursor-pointer shadow-lg active:scale-[0.98] transition"
-                  >
-                    {submittingOrder
-                      ? 'Sending Order…'
-                      : isDineInTable
-                      ? `Send ${cleanTableLabel} Order to Cashier · ₹${grandTotal}`
-                      : locationMissing
-                      ? 'Detect Location to Order'
-                      : isOutOfRange
-                      ? `Out of ${deliveryCfg.radius_km} km Range`
-                      : !phoneValid
-                      ? 'Enter 10-Digit Mobile Number'
-                      : `Confirm ${paymentMethod} Order · ₹${grandTotal}`}
-                  </button>
                 </div>
               </div>
-            )}
+
+              {cart.length > 0 && !orderPlaced && (
+                <div className="p-4 sm:p-5 bg-[#FDF8EE] border-t border-dashed border-[#D9C9AC] space-y-3 max-h-[58vh] overflow-y-auto shadow-[0_-12px_24px_-12px_rgba(43,27,18,0.18)]">
+                  {isDineInTable ? (
+                    <div className="p-3 rounded-xl bg-white border border-[#6E1414]/35 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-bold uppercase tracking-wider text-[#6E1414]">
+                          Dine-In Table Order · {cleanTableLabel}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#EAF5EE] text-[#256044] text-[11px] font-bold">
+                          In-Cafe QR
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-[#6B584C]">
+                        Your items will go straight to the cashier for confirmation and then to the kitchen (KOT). Pay at the counter or table when done.
+                      </p>
+                      <input
+                        type="tel"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="Mobile number (optional — for bill / WhatsApp)"
+                        className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      {/* Mandatory Delivery Location & Radius Check */}
+                      <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12] inline-flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#6E1414]" />
+                            Delivery Location {deliveryCfg.require_location ? '(Required)' : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleDetectCustomerLocation}
+                            disabled={locating}
+                            className="h-8 px-2.5 rounded-lg bg-[#FDF4E7] border border-[#E3D5BE] text-[12px] font-bold text-[#6E1414] hover:bg-[#F5E6CC] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <LocateFixed className="w-3.5 h-3.5" />
+                            <span>{locating ? 'Locating…' : customerCoords ? 'Update GPS' : 'Detect Location'}</span>
+                          </button>
+                        </div>
+
+                        {locationError && (
+                          <div className="text-[12px] text-[#AD3030] font-medium">{locationError}</div>
+                        )}
+
+                        {customerCoords ? (
+                          isOutOfRange ? (
+                            <div className="p-2 rounded-lg bg-[#FDECEC] border border-[#AD3030]/30 text-[12px] text-[#AD3030] font-semibold">
+                              Outside delivery range — you are {distanceKm?.toFixed(1)} km away. {cafeDisplayName} delivers within {deliveryCfg.radius_km} km only.
+                            </div>
+                          ) : (
+                            <div className="p-2 rounded-lg bg-[#EAF5EE] border border-[#256044]/25 text-[12px] text-[#256044] font-semibold">
+                              {distanceKm !== null
+                                ? `Within delivery zone (${distanceKm.toFixed(1)} km away · max ${deliveryCfg.radius_km} km)`
+                                : `Location verified (${customerCoords.lat.toFixed(4)}, ${customerCoords.lng.toFixed(4)})`}
+                            </div>
+                          )
+                        ) : (
+                          <div className="text-[12px] text-[#6B584C]">
+                            Tap <b>Detect Location</b> to confirm you are within {deliveryCfg.radius_km} km of {cafeDisplayName}.
+                          </div>
+                        )}
+
+                        <input
+                          type="tel"
+                          required
+                          value={customerPhone}
+                          onChange={(e) => { setCustomerPhone(e.target.value); setCheckoutError(''); }}
+                          placeholder="Mobile number (required for delivery / COD call)"
+                          className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
+                        />
+                        <input
+                          type="text"
+                          value={deliveryAddress}
+                          onChange={(e) => setDeliveryAddress(e.target.value)}
+                          placeholder="Flat / Street / Landmark"
+                          className="w-full h-9 px-3 rounded-lg border border-[#E3D5BE] text-[13px] focus:outline-none focus:border-[#6E1414]"
+                        />
+                      </div>
+
+                      {/* Payment Method: Direct UPI vs Cash on Delivery */}
+                      <div className="p-3 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
+                        <div className="text-[12px] font-bold uppercase tracking-wider text-[#2B1B12]">
+                          Payment Method
+                        </div>
+                        <div className={`grid gap-2 ${allowCod ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                          <button
+                            type="button"
+                            onClick={() => setPaymentMethod('UPI')}
+                            className={`h-10 px-3 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${paymentMethod === 'UPI'
+                              ? 'bg-[#6E1414] text-white border-[#6E1414]'
+                              : 'bg-[#FAF6EC] text-[#2B1B12] border-[#E3D5BE]'
+                              }`}
+                          >
+                            <Smartphone className="w-3.5 h-3.5" />
+                            UPI Direct
+                          </button>
+                          {allowCod && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentMethod('COD')}
+                              className={`h-10 px-3 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${paymentMethod === 'COD'
+                                ? 'bg-[#6E1414] text-white border-[#6E1414]'
+                                : 'bg-[#FAF6EC] text-[#2B1B12] border-[#E3D5BE]'
+                                }`}
+                            >
+                              <Banknote className="w-3.5 h-3.5" />
+                              Cash on Delivery
+                            </button>
+                          )}
+                        </div>
+
+                        {paymentMethod === 'UPI' ? (
+                          ownerUpiId ? (
+                            <div className="p-2.5 rounded-lg bg-[#FAF6EC] border border-[#E3D5BE] space-y-2">
+                              <div className="flex items-center justify-between gap-2 text-[12px]">
+                                <span className="text-[#6B584C]">Pay directly to UPI ID:</span>
+                                <b className="font-mono text-[#6E1414] select-all">{ownerUpiId}</b>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                {upiQrDataUrl && (
+                                  <img
+                                    src={upiQrDataUrl}
+                                    alt="UPI QR Code"
+                                    className="w-24 h-24 rounded-lg border border-[#E3D5BE] bg-white p-1 shrink-0"
+                                  />
+                                )}
+                                <div className="flex-1 space-y-1.5">
+                                  <a
+                                    href={upiPayUri}
+                                    className="w-full h-9 px-3 rounded-lg bg-[#256044] hover:bg-[#1C4B35] text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5"
+                                  >
+                                    <QrCode className="w-3.5 h-3.5" />
+                                    Pay ₹{grandTotal} in UPI App
+                                  </a>
+                                  <input
+                                    type="text"
+                                    value={upiRef}
+                                    onChange={(e) => setUpiRef(e.target.value)}
+                                    placeholder="UPI Ref / UTR (optional)"
+                                    className="w-full h-8 px-2.5 rounded border border-[#E3D5BE] bg-white text-[12px]"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-[12px] text-[#825400] bg-[#FFF2D1] p-2 rounded-lg">
+                              Cafe UPI ID not set yet — owner can add it in Owner Dashboard settings.
+                            </div>
+                          )
+                        ) : (
+                          <div className="p-2.5 rounded-lg bg-[#FFF2D1] border border-[#825400]/25 text-[12px] text-[#825400] flex items-start gap-2">
+                            <Phone className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>
+                              <b>Cash on Delivery:</b> Cashier will call <b>{customerPhone || 'your number'}</b> to confirm your order before kitchen preparation starts.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  {/* Detailed Order Pre-Check Summary */}
+                  <div className="space-y-1.5 text-[13px] bg-white p-4 rounded-2xl border border-dashed border-[#B88635]/60 shadow-sm">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#B88635] pb-1 text-center">
+                      — Bill Details —
+                    </div>
+                    <div className="flex justify-between text-[#6B584C]">
+                      <span>Items Subtotal ({totalItems})</span>
+                      <span className="tabular-nums">₹{subtotal}</span>
+                    </div>
+                    <div className="flex justify-between text-[#6B584C]">
+                      <span>GST (5%)</span>
+                      <span className="tabular-nums">₹{gst}</span>
+                    </div>
+                    {(rawDeliveryCharge > 0 || freeAbove > 0) && (
+                      <div className="flex justify-between text-[#6B584C]">
+                        <span>Delivery Charge</span>
+                        <span className="tabular-nums font-semibold">
+                          {deliveryFee === 0 ? <span className="text-[#256044]">FREE</span> : `₹${deliveryFee}`}
+                        </span>
+                      </div>
+                    )}
+                    {extraFee > 0 && (
+                      <div className="flex justify-between text-[#6B584C]">
+                        <span>{extraFeeLabel}</span>
+                        <span className="tabular-nums">₹{extraFee}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-[16px] font-bold text-[#2B1B12] pt-1.5 border-t border-[#E3D5BE]">
+                      <span>Grand Total ({isDineInTable ? `Table ${cleanTableLabel}` : paymentMethod})</span>
+                      <span className="font-serif text-[#6E1414] tabular-nums">₹{grandTotal}</span>
+                    </div>
+                  </div>
+
+                  {checkoutError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[12px] text-red-700 font-medium">
+                      {checkoutError}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={clearCart}
+                      aria-label="Clear cart"
+                      className="h-14 w-14 rounded-2xl border border-[#E3D5BE] bg-white flex items-center justify-center text-[#6B584C] hover:text-red-600 active:scale-90 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canPlaceOrder}
+                      onClick={handlePlaceOrder}
+                      className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-[#6E1414] to-[#8C1D1D] hover:from-[#550E0E] hover:to-[#6E1414] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] cursor-pointer shadow-lg active:scale-[0.98] transition"
+                    >
+                      {submittingOrder
+                        ? 'Sending Order…'
+                        : isDineInTable
+                          ? `Send ${cleanTableLabel} Order to Cashier · ₹${grandTotal}`
+                          : locationMissing
+                            ? 'Detect Location to Order'
+                            : isOutOfRange
+                              ? `Out of ${deliveryCfg.radius_km} km Range`
+                              : !phoneValid
+                                ? 'Enter 10-Digit Mobile Number'
+                                : `Confirm ${paymentMethod} Order · ₹${grandTotal}`}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </motion.div>
           </motion.div>
-        </motion.div>
-      )}
+        )}
       </AnimatePresence>
 
       {/* Swiggy/Zomato-Style Customer Account Drawer: Order History | Saved Addresses | Profile */}
@@ -1587,14 +1577,25 @@ export function StorefrontMenuPage({
                   {session?.email || profile.defaultPhone || 'Order history, saved locations & profile'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setAccountOpen(false)}
-                aria-label="Close account drawer"
-                className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#E3D5BE]/50 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {session && (
+                  <button
+                    type="button"
+                    onClick={() => { setAccountOpen(false); onLogout(); }}
+                    className="h-8 px-2.5 rounded-lg border border-[#F2C6C6] bg-[#FFF5F5] hover:bg-[#FDECEC] text-[#AD3030] text-[11.5px] font-bold cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen(false)}
+                  aria-label="Close account drawer"
+                  className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B584C] hover:bg-[#E3D5BE]/50 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* 3 Tabs */}
@@ -1602,27 +1603,24 @@ export function StorefrontMenuPage({
               <button
                 type="button"
                 onClick={() => setAccountTab('orders')}
-                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${
-                  accountTab === 'orders' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
-                }`}
+                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${accountTab === 'orders' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
+                  }`}
               >
                 Orders ({mergedOrderHistory.length})
               </button>
               <button
                 type="button"
                 onClick={() => setAccountTab('addresses')}
-                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${
-                  accountTab === 'addresses' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
-                }`}
+                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${accountTab === 'addresses' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
+                  }`}
               >
                 Addresses ({profile.addresses.length})
               </button>
               <button
                 type="button"
                 onClick={() => setAccountTab('profile')}
-                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${
-                  accountTab === 'profile' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
-                }`}
+                className={`h-9 rounded-lg text-[12px] font-bold cursor-pointer ${accountTab === 'profile' ? 'bg-[#6E1414] text-white' : 'text-[#6B584C] hover:text-[#2B1B12]'
+                  }`}
               >
                 Profile
               </button>
@@ -1650,10 +1648,10 @@ export function StorefrontMenuPage({
                           {ord.status === 'PENDING_ACCEPT'
                             ? 'Awaiting Call'
                             : ord.status === 'RUNNING'
-                            ? 'Preparing'
-                            : ord.status === 'BILLED'
-                            ? 'Completed'
-                            : ord.status}
+                              ? 'Preparing'
+                              : ord.status === 'BILLED'
+                                ? 'Completed'
+                                : ord.status}
                         </span>
                       </div>
                       <div className="text-[12px] text-[#2B1B12]">
@@ -1712,11 +1710,10 @@ export function StorefrontMenuPage({
                           key={lbl}
                           type="button"
                           onClick={() => setNewAddrLabel(lbl)}
-                          className={`flex-1 h-9 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
-                            newAddrLabel === lbl
-                              ? 'bg-[#6E1414] text-white border-[#6E1414]'
-                              : 'bg-white text-[#2B1B12] border-[#E3D5BE]'
-                          }`}
+                          className={`flex-1 h-9 rounded-lg border text-[12px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${newAddrLabel === lbl
+                            ? 'bg-[#6E1414] text-white border-[#6E1414]'
+                            : 'bg-white text-[#2B1B12] border-[#E3D5BE]'
+                            }`}
                         >
                           {lbl === 'Home' ? <Home className="w-3.5 h-3.5" /> : lbl === 'Work' ? <Briefcase className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
                           {lbl}
@@ -1762,9 +1759,8 @@ export function StorefrontMenuPage({
                       {profile.addresses.map((a) => (
                         <div
                           key={a.id}
-                          className={`p-3.5 rounded-xl border space-y-1.5 ${
-                            a.isDefault ? 'bg-[#FDF4E7] border-[#6E1414]' : 'bg-white border-[#E3D5BE]'
-                          }`}
+                          className={`p-3.5 rounded-xl border space-y-1.5 ${a.isDefault ? 'bg-[#FDF4E7] border-[#6E1414]' : 'bg-white border-[#E3D5BE]'
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-[13px] text-[#2B1B12] inline-flex items-center gap-1.5">
@@ -1816,7 +1812,7 @@ export function StorefrontMenuPage({
               )}
 
               {accountTab === 'profile' && (
-                <div className="space-y-4">
+                <div className="space-y-4 pb-10">
                   <div className="p-4 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] space-y-3">
                     <div>
                       <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">Name</div>
@@ -1956,12 +1952,47 @@ export function StorefrontMenuPage({
                       </button>
                     </div>
                   ) : (
-                    <a
-                      href={`#/login?redirect=${encodeURIComponent(isDefaultCafe ? '/menu' : `/c/${activeSlug}`)}&cafe=${encodeURIComponent(activeSlug)}`}
-                      className="w-full h-11 rounded-xl bg-[#6E1414] text-white font-bold text-[14px] inline-flex items-center justify-center"
-                    >
-                      Sign In with Email OTP / Google
-                    </a>
+                    <div className="space-y-3">
+                      <a
+                        href={`#/login?redirect=${encodeURIComponent(
+                          isDineInTable
+                            ? `/c/${activeSlug}?table=${encodeURIComponent(cleanTableLabel)}`
+                            : isDefaultCafe
+                            ? '/menu'
+                            : `/c/${activeSlug}`
+                        )}&cafe=${encodeURIComponent(activeSlug)}`}
+                        className="w-full h-11 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-bold text-[14px] inline-flex items-center justify-center transition-colors"
+                      >
+                        Sign In (WhatsApp OTP / Email / Google)
+                      </a>
+                      <div className="p-4 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                          Guest Mode · Privacy &amp; Data
+                        </div>
+                        <p className="text-[12px] text-[#6B584C] leading-relaxed">
+                          You are browsing as a guest (not signed in). Sign in above to manage or delete a registered account, or clear your saved guest data on this device below.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearStorefrontCart();
+                            setCart({});
+                            setCustomerPhone('');
+                            const cleared = saveCustomerProfile({ defaultPhone: '', addresses: [] }, profileUserKey);
+                            setProfile(cleared);
+                            setPrivacyMsg('Cleared saved guest phone, addresses, and cart on this device.');
+                          }}
+                          className="w-full h-9 px-3 rounded-lg border border-[#F2C6C6] bg-[#FFF5F5] hover:bg-[#FDECEC] text-[#AD3030] font-semibold text-[12px] cursor-pointer"
+                        >
+                          Clear Guest Data on This Device
+                        </button>
+                        {privacyMsg && (
+                          <div className="text-[12px] font-medium text-[#6E1414] bg-[#FDF4E7] border border-[#E3D5BE] rounded-lg px-3 py-2">
+                            {privacyMsg}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}
