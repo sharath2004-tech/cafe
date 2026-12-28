@@ -163,7 +163,16 @@ export function IncomingOrdersBanner({
           );
         }
         if (event === 'state.updated') {
-          window.dispatchEvent(new Event('cafe-cloud-state-updated'));
+          window.dispatchEvent(new CustomEvent('cafe-cloud-state-updated', { detail: data }));
+          if (data?.key === 'reservations') {
+            playOrderAlert();
+            const guest = data.guest_name || 'WhatsApp Guest';
+            const detail = data.date && data.time ? `${data.date} at ${data.time}` : 'New booking';
+            const party = data.party_size ? `${data.party_size} guests` : '';
+            const msg = `${guest}${party ? ` (${party})` : ''} · ${detail}`;
+            sendPushNotification('New Table Booking', msg, `res-${Date.now()}`);
+            cbRef.current.onShowToast(`New Table Booking: ${msg}`, 'info');
+          }
         }
       };
       ws.onopen = () => {

@@ -12,7 +12,7 @@ from ..models import (DiningTable, Kot, Order, OrderItem, OrderStatus, OrderType
 from ..security import Ctx, roles, tenant_ctx
 from ..services.gst import compute_totals
 from ..services.hub import hub
-from ..services.whatsapp import send_wa_confirmation
+from ..services.whatsapp import send_wa_confirmation, send_wa_order_rejected
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -238,4 +238,6 @@ async def reject(order_id: uuid.UUID, reason: str = "",
     o.status = OrderStatus.REJECTED
     db.commit()
     await hub.emit(ctx.outlet_id, "order.updated", _serialize(o))
+    if o.source == "WHATSAPP" and o.customer_phone:
+        await send_wa_order_rejected(db, o, reason)
     return {"ok": True}

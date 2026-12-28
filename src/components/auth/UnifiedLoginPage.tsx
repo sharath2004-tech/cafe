@@ -95,6 +95,7 @@ export function UnifiedLoginPage({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [dpdpConsent, setDpdpConsent] = useState(false);
 
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const googleClientId = (((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID as string | undefined) || '').trim();
@@ -169,6 +170,19 @@ export function UnifiedLoginPage({
   const finalizeSession = (session: BackendSession) => {
     setSession(session);
     if (session.role === 'CUSTOMER') {
+      // Record explicit DPDP Act (2023) consent audit timestamp on the backend
+      fetch(`${API_BASE}/auth/me/consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.token}`,
+        },
+        body: JSON.stringify({
+          consent_version: '2026-12-dpdp-v1',
+          accepted: true,
+          whatsapp_opt_in: true,
+        }),
+      }).catch(() => undefined);
       // Prompt for GPS location right after customer sign-in (Swiggy/Zomato style)
       requestCustomerLocation().catch(() => undefined);
     }
@@ -242,6 +256,10 @@ export function UnifiedLoginPage({
 
   const handleRequestEmailOtp = async (e?: FormEvent) => {
     e?.preventDefault();
+    if (!dpdpConsent) {
+      setError('Please tick the consent box to agree to our Privacy Policy & Terms before continuing.');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
@@ -310,6 +328,10 @@ export function UnifiedLoginPage({
 
   const handleRequestPhoneOtp = async (e?: FormEvent) => {
     e?.preventDefault();
+    if (!dpdpConsent) {
+      setError('Please tick the consent box to agree to our Privacy Policy & Terms before continuing.');
+      return;
+    }
     setError('');
     const e164 = formatPhoneE164(phoneInput);
     if (!/^\+\d{10,15}$/.test(e164)) {
@@ -796,6 +818,32 @@ export function UnifiedLoginPage({
 
           {/* Invisible reCAPTCHA anchor for Firebase Phone Auth */}
           <div id="firebase-recaptcha-container" />
+
+          {/* Explicit DPDP Act (2023) Consent Notice */}
+          {tab !== 'staff_pin' && (
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FAF6EC] border border-[#E3D5BE] text-[12px] text-[#4A382D] leading-snug cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={dpdpConsent}
+                onChange={(e) => {
+                  setDpdpConsent(e.target.checked);
+                  if (e.target.checked && error.includes('consent')) setError('');
+                }}
+                className="mt-0.5 w-4 h-4 accent-[#6E1414] rounded cursor-pointer shrink-0"
+              />
+              <span>
+                I confirm I am 18+ (or have guardian consent) and agree to the{' '}
+                <a href="#/privacy" className="text-[#6E1414] font-semibold underline">
+                  Privacy Policy
+                </a>{' '}
+                &amp;{' '}
+                <a href="#/terms" className="text-[#6E1414] font-semibold underline">
+                  Terms
+                </a>{' '}
+                for order processing and WhatsApp/email OTP updates.
+              </span>
+            </label>
+          )}
 
           {/* Divider + Google Sign-In */}
           <div className="relative py-1">

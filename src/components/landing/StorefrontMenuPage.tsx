@@ -191,6 +191,9 @@ export function StorefrontMenuPage({
   const [profile, setProfile] = useState<CustomerProfileData>(() => loadCustomerProfile(profileUserKey));
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountTab, setAccountTab] = useState<'orders' | 'addresses' | 'profile'>('orders');
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [privacyMsg, setPrivacyMsg] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [newAddrLabel, setNewAddrLabel] = useState<'Home' | 'Work' | 'Other'>('Home');
   const [newAddrText, setNewAddrText] = useState('');
   const [remoteOrders, setRemoteOrders] = useState<CustomerOrderRecord[]>([]);
@@ -1083,6 +1086,24 @@ export function StorefrontMenuPage({
           })}
         </div>
         )}
+
+        {/* FSSAI & Legal Compliance Footer */}
+        <footer className="mt-10 pt-6 pb-24 border-t border-[#E3D5BE] text-center space-y-2 text-[12px] text-[#6B584C]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E3D5BE] text-[11px] font-semibold text-[#2B1B12]">
+            <span className="font-bold text-[#6E1414]">FSSAI</span>
+            <span>State Lic. No. 13625008000330</span>
+          </div>
+          <p className="text-[11px] text-[#6B584C]">
+            M/S. Urban Crave · Near Vivekananda Statue, Hyd Road, Nalgonda, Telangana 508001
+          </p>
+          <div className="flex items-center justify-center gap-4 text-[11px] font-semibold">
+            <a href="#/privacy" className="text-[#6E1414] hover:underline">Privacy Policy</a>
+            <span>·</span>
+            <a href="#/terms" className="text-[#6E1414] hover:underline">Terms</a>
+            <span>·</span>
+            <a href="#/cookies" className="text-[#6E1414] hover:underline">Cookies</a>
+          </div>
+        </footer>
       </main>
 
       {/* Floating View Cart Pill (positioned above bottom nav) */}
@@ -1826,13 +1847,114 @@ export function StorefrontMenuPage({
                     </div>
                   </div>
                   {session ? (
-                    <button
-                      type="button"
-                      onClick={() => { setAccountOpen(false); onLogout(); }}
-                      className="w-full h-11 rounded-xl border border-[#E3D5BE] text-[#AD3030] font-bold text-[14px] hover:bg-[#FDECEC] cursor-pointer"
-                    >
-                      Sign Out
-                    </button>
+                    <div className="space-y-3">
+                      {/* DPDP Act & Google Play Store Privacy Controls */}
+                      <div className="p-4 rounded-xl bg-white border border-[#E3D5BE] space-y-2.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B584C]">
+                          Privacy &amp; Data (DPDP Act)
+                        </div>
+                        <p className="text-[12px] text-[#6B584C] leading-relaxed">
+                          Download a copy of your personal data or permanently delete your account. Reply <b>STOP</b> on WhatsApp anytime to opt out of WhatsApp updates.
+                        </p>
+                        {privacyMsg && (
+                          <div className="text-[12px] font-medium text-[#6E1414] bg-[#FDF4E7] border border-[#E3D5BE] rounded-lg px-3 py-2">
+                            {privacyMsg}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={privacyBusy}
+                            onClick={async () => {
+                              setPrivacyBusy(true);
+                              setPrivacyMsg('');
+                              try {
+                                const res = await fetch(`${API_BASE}/auth/me/export`, {
+                                  headers: { Authorization: `Bearer ${session.token}` },
+                                });
+                                if (!res.ok) throw new Error('Could not export data right now.');
+                                const payload = await res.json();
+                                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = 'urban-crave-my-data.json';
+                                a.click();
+                                URL.revokeObjectURL(url);
+                                setPrivacyMsg('Your data export (JSON) has been downloaded.');
+                              } catch (err: any) {
+                                setPrivacyMsg(err?.message || 'Unable to export data.');
+                              } finally {
+                                setPrivacyBusy(false);
+                              }
+                            }}
+                            className="flex-1 h-9 px-3 rounded-lg border border-[#E3D5BE] bg-[#FAF6EC] hover:bg-[#F3E9D7] text-[#2B1B12] font-semibold text-[12px] cursor-pointer disabled:opacity-60"
+                          >
+                            Download My Data
+                          </button>
+                          {session.role === 'CUSTOMER' && (
+                            <button
+                              type="button"
+                              disabled={privacyBusy}
+                              onClick={() => setConfirmDeleteOpen((v) => !v)}
+                              className="flex-1 h-9 px-3 rounded-lg border border-[#F2C6C6] bg-[#FFF5F5] hover:bg-[#FDECEC] text-[#AD3030] font-semibold text-[12px] cursor-pointer disabled:opacity-60"
+                            >
+                              Delete Account
+                            </button>
+                          )}
+                        </div>
+                        {confirmDeleteOpen && session.role === 'CUSTOMER' && (
+                          <div className="p-3 rounded-lg bg-[#FFF5F5] border border-[#F2C6C6] space-y-2">
+                            <p className="text-[11.5px] text-[#7A1C1C] leading-snug">
+                              This permanently deletes your account, phone, email, and saved addresses. Anonymized GST invoice totals are kept as required by Indian tax law.
+                            </p>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={privacyBusy}
+                                onClick={async () => {
+                                  setPrivacyBusy(true);
+                                  setPrivacyMsg('');
+                                  try {
+                                    const res = await fetch(`${API_BASE}/auth/me`, {
+                                      method: 'DELETE',
+                                      headers: { Authorization: `Bearer ${session.token}` },
+                                    });
+                                    const data = await res.json().catch(() => ({}));
+                                    if (!res.ok) throw new Error(data?.detail || 'Could not delete account.');
+                                    setConfirmDeleteOpen(false);
+                                    setAccountOpen(false);
+                                    onLogout();
+                                  } catch (err: any) {
+                                    setPrivacyMsg(err?.message || 'Unable to delete account.');
+                                  } finally {
+                                    setPrivacyBusy(false);
+                                  }
+                                }}
+                                className="flex-1 h-8 rounded-lg bg-[#AD3030] hover:bg-[#8E2424] text-white font-bold text-[12px] cursor-pointer disabled:opacity-60"
+                              >
+                                {privacyBusy ? 'Deleting…' : 'Confirm Delete'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteOpen(false)}
+                                className="px-3 h-8 rounded-lg border border-[#E3D5BE] bg-white text-[#2B1B12] font-semibold text-[12px] cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => { setAccountOpen(false); onLogout(); }}
+                        className="w-full h-11 rounded-xl border border-[#E3D5BE] text-[#AD3030] font-bold text-[14px] hover:bg-[#FDECEC] cursor-pointer"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
                   ) : (
                     <a
                       href={`#/login?redirect=${encodeURIComponent(isDefaultCafe ? '/menu' : `/c/${activeSlug}`)}&cafe=${encodeURIComponent(activeSlug)}`}

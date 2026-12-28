@@ -130,7 +130,7 @@ def menu(slug: str, db: Session = Depends(get_db)):
     from ..models import Category
     cats = db.scalars(select(Category).where(Category.outlet_id == o.id).order_by(Category.sort))
     items = db.scalars(select(MenuItem).where(MenuItem.outlet_id == o.id, MenuItem.available))
-    return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone, "upi_id": o.upi_id or "", "delivery": _delivery_config(o)},
+    return {"outlet": {"name": o.name, "address": o.address, "phone": o.phone, "upi_id": o.upi_id or "", "fssai": o.fssai or "13625008000330", "gstin": o.gstin or "", "delivery": _delivery_config(o)},
             "categories": [row(c, "id", "name", "color") for c in cats],
             "items": [row(i, "id", "category_id", "name", "description", "is_veg", "variants", "addons", "image_url") | {"price": float(i.price)}
                       for i in items]}

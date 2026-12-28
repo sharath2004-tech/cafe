@@ -11,6 +11,7 @@ from ..db import get_db
 from ..models import DiningTable, Kot, MenuItem, Order, Role
 from ..security import Ctx, roles
 from ..services.hub import hub
+from ..services.whatsapp import send_wa_order_ready
 
 router = APIRouter(prefix="/kds", tags=["kds"])
 kitchen_or_owner = roles(Role.OWNER, Role.KITCHEN, Role.CASHIER)
@@ -87,6 +88,8 @@ async def update_kot_status(
     await hub.emit(ctx.outlet_id, "kds.updated", payload)
     if p.status == "READY":
         await hub.emit(ctx.outlet_id, "kds.ready", payload)
+        if o and o.source == "WHATSAPP" and o.customer_phone:
+            await send_wa_order_ready(db, o)
     return payload
 
 

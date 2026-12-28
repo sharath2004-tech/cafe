@@ -22,6 +22,7 @@ router = APIRouter(prefix="/webhooks/whatsapp", tags=["whatsapp"])
 
 # Per-(outlet_id, customer_phone) conversational state (expires after 30 min idle)
 _sessions: dict[tuple, dict] = {}
+_opted_out_phones: set[str] = set()
 SESSION_TTL = 1800
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -179,7 +180,12 @@ async def _finalize_wa_order(
         return
 
     order_type_str = sess.get("order_type", "TAKEAWAY")
-    order_type = OrderType[order_type_str] if order_type_str in OrderType.__members__ else OrderType.TAKEAWAY
+    if order_type_str == "DELIVERY":
+        order_type = OrderType.ONLINE
+    elif order_type_str in OrderType.__members__:
+        order_type = OrderType[order_type_str]
+    else:
+        order_type = OrderType.TAKEAWAY
     delivery_address = sess.get("delivery_address", "")
 
     order_items: list[OrderItem] = []
@@ -232,11 +238,18 @@ async def _finalize_wa_order(
     db.add(order)
     db.commit()
 
-    await hub.emit(outlet.id, "order.incoming", {
+    await hub.emit(outlet.id, "order.new", {
         "id": str(order.id),
         "customer_name": order.customer_name,
+        "customer_phone": order.customer_phone,
         "total": float(order.total),
         "source": "WHATSAPP",
+        "table": None,
+        "payment_method": payment_method,
+        "delivery_address": delivery_address,
+        "upi_ref": "",
+        "prepaid": False,
+        "items": [{"name": i.name, "qty": i.qty} for i in order_items],
     })
 
     summary, _, _ = _cart_summary(cart)
@@ -360,7 +373,13 @@ async def _finalize_wa_booking(
         db.add(OutletState(outlet_id=outlet.id, key="reservations", data=[new_res]))
     db.commit()
 
-    await hub.emit(outlet.id, "state.updated", {"key": "reservations"})
+    await hub.emit(outlet.id, "state.updated", {
+        "key": "reservations",
+        "guest_name": new_res["guestName"],
+        "party_size": party_size,
+        "date": date_iso,
+        "time": time_val,
+    })
 
     time_label = next((lbl for v, lbl in TIME_SLOTS if v == time_val), time_val)
     await send_text(
@@ -446,6 +465,36 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                     )
                 elif mtype == "text":
                     text_body = (m.get("text", {}).get("body") or "").strip()
+
+                # DPDP / Meta WhatsApp Opt-Out & Opt-In
+                if text_body.lower() in ("stop", "unsubscribe", "optout", "opt out"):
+                    norm_sender = normalize_e164(sender) or sender
+                    _opted_out_phones.add(norm_sender)
+                    matched_u = find_user_by_phone(db, norm_sender, include_profile_fallback=True, customer_only_fallback=True)
+                    if matched_u:
+                        pdata = dict(matched_u.profile_data) if isinstance(matched_u.profile_data, dict) else {}
+                        pdata["whatsapp_opt_in"] = False
+                        pdata["whatsapp_opt_updated_at"] = datetime.now(timezone.utc).isoformat()
+                        matched_u.profile_data = pdata
+                        db.commit()
+                    sess["step"] = "idle"
+                    await send_text(
+                        pnid,
+                        sender,
+                        f"You have been unsubscribed from {outlet.name} WhatsApp messages. Reply *START* anytime to opt back in.",
+                    )
+                    continue
+
+                if text_body.lower() == "start":
+                    norm_sender = normalize_e164(sender) or sender
+                    _opted_out_phones.discard(norm_sender)
+                    matched_u = find_user_by_phone(db, norm_sender, include_profile_fallback=True, customer_only_fallback=True)
+                    if matched_u:
+                        pdata = dict(matched_u.profile_data) if isinstance(matched_u.profile_data, dict) else {}
+                        pdata["whatsapp_opt_in"] = True
+                        pdata["whatsapp_opt_updated_at"] = datetime.now(timezone.utc).isoformat()
+                        matched_u.profile_data = pdata
+                        db.commit()
 
                 # Reset keywords
                 if text_body.lower() in ("hi", "hello", "hey", "menu", "start", "cancel", "reset"):

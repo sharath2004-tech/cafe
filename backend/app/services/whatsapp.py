@@ -131,6 +131,11 @@ async def send_wa_confirmation(db, order: Order):
     """Utility template (pre-approved in Meta Business Manager): {{1}}=name {{2}}=order no {{3}}=total."""
     if not order.customer_phone:
         return
+    from .identity import find_user_by_phone
+    matched = find_user_by_phone(db, order.customer_phone, include_profile_fallback=True, customer_only_fallback=True)
+    if matched and isinstance(matched.profile_data, dict) and matched.profile_data.get("whatsapp_opt_in") is False:
+        print(f"[WA] confirmation skipped: user opted out phone={order.customer_phone}", flush=True)
+        return
     outlet = db.get(Outlet, order.outlet_id)
     await _post((outlet.wa_phone_number_id if outlet else "") or settings.wa_phone_number_id, {
         "messaging_product": "whatsapp", "to": normalize_phone(order.customer_phone), "type": "template",
@@ -139,3 +144,42 @@ async def send_wa_confirmation(db, order: Order):
                          {"type": "text", "text": order.customer_name or "Customer"},
                          {"type": "text", "text": str(order.id)[:8].upper()},
                          {"type": "text", "text": f"{float(order.total):.2f}"}]}]}})
+
+
+def _is_wa_opted_out(db, phone: str) -> bool:
+    from .identity import find_user_by_phone
+    matched = find_user_by_phone(db, phone, include_profile_fallback=True, customer_only_fallback=True)
+    return bool(matched and isinstance(matched.profile_data, dict) and matched.profile_data.get("whatsapp_opt_in") is False)
+
+
+async def send_wa_order_rejected(db, order: Order, reason: str = "") -> bool:
+    """Notify a WhatsApp customer inside the 24h session when the cashier rejects their order."""
+    if not order.customer_phone or _is_wa_opted_out(db, order.customer_phone):
+        return False
+    outlet = db.get(Outlet, order.outlet_id)
+    pnid = (outlet.wa_phone_number_id if outlet else "") or settings.wa_phone_number_id
+    short_id = str(order.id)[:8].upper()
+    reason_line = f"\nReason: {reason.strip()}" if reason and reason.strip() else ""
+    body = (
+        f"Sorry {order.customer_name or 'there'}, your order *#{short_id}* at "
+        f"*{outlet.name if outlet else 'Urban Crave'}* could not be accepted right now.{reason_line}\n\n"
+        "Please reply *hi* to modify your order or contact the cafe."
+    )
+    return await send_text(pnid, normalize_phone(order.customer_phone), body)
+
+
+async def send_wa_order_ready(db, order: Order) -> bool:
+    """Notify a WhatsApp customer inside the 24h session when Kitchen marks their KOT READY."""
+    if not order.customer_phone or _is_wa_opted_out(db, order.customer_phone):
+        return False
+    outlet = db.get(Outlet, order.outlet_id)
+    pnid = (outlet.wa_phone_number_id if outlet else "") or settings.wa_phone_number_id
+    short_id = str(order.id)[:8].upper()
+    otype = order.order_type.value if hasattr(order.order_type, "value") else str(order.order_type)
+    action = "out for delivery soon" if otype == "ONLINE" else "ready for pickup"
+    body = (
+        f"🍽️ *Order Ready! (#{short_id})*\n\n"
+        f"Hi {order.customer_name or 'there'}, your order at *{outlet.name if outlet else 'Urban Crave'}* "
+        f"is freshly prepared and {action}. Enjoy your meal!"
+    )
+    return await send_text(pnid, normalize_phone(order.customer_phone), body)

@@ -2,10 +2,12 @@ import { ArrowLeft } from 'lucide-react';
 
 export type LegalPageKind = 'privacy' | 'terms' | 'cookies';
 
-// TODO: replace with your real business details before launch.
-const COMPANY = 'Urban Crave';
-const CONTACT_EMAIL = 'support@urbancrave.example';
-const LAST_UPDATED = '19 December 2026';
+const COMPANY = 'M/S. Urban Crave';
+const PROPRIETOR = 'Kallepuram Ranjith';
+const FSSAI_LICENSE = '13625008000330';
+const BUSINESS_ADDRESS = 'Near Vivekananda Statue, Hyd Road, Nalgonda (Urban), Nalgonda, Telangana - 508001, India';
+const CONTACT_EMAIL = 'support@urbancrave.in';
+const LAST_UPDATED = '28 December 2026';
 
 type Section = { title: string; body: string[] };
 
@@ -33,11 +35,11 @@ const PAGES: Record<LegalPageKind, { title: string; intro: string; sections: Sec
         ],
       },
       {
-        title: '3. Who we share it with',
+        title: '3. Who we share it with (Data Processors)',
         body: [
-          'The cafe you order from (name, phone, address and order contents) so they can fulfil your order.',
-          'Service providers that run the platform, such as hosting, database, authentication (Firebase) and messaging providers, who may process data only on our instructions.',
-          'Authorities when required by law.',
+          'The outlet/kitchen fulfilling your order (name, phone, address and order contents).',
+          'Infrastructure and messaging providers: hosting (Vercel, Render), cloud database (Neon Postgres), authentication (Google / Firebase), and Meta Platforms (WhatsApp Cloud API for login OTPs, order confirmations, and WhatsApp ordering/bookings), who process data solely on our instructions.',
+          'Government or regulatory authorities when required by Indian law (including GST/tax authorities).',
         ],
       },
       {
@@ -47,28 +49,34 @@ const PAGES: Record<LegalPageKind, { title: string; intro: string; sections: Sec
         ],
       },
       {
-        title: '5. Retention',
+        title: '5. Retention & GST Compliance',
         body: [
-          'We keep account and order records for as long as your account is active and as needed for accounting and legal purposes, then delete or anonymise them.',
+          'We keep your personal account details for as long as your account is active or until you request deletion. When you delete your account, we erase your personal profile, phone, email, and saved addresses, and anonymize your name/contact details on historical orders while retaining anonymized invoice totals as required under Indian GST and accounting laws.',
         ],
       },
       {
-        title: '6. Your choices and rights',
+        title: '6. Your Rights under India’s DPDP Act, 2023',
         body: [
-          'You can view or update your profile and saved addresses in the app, deny location permission in your device settings, and ask us to access, correct or delete your data by emailing us.',
+          'Right to Access & Export: Sign in and open your Account / Privacy settings in the app or website to download a copy of your personal data and order history (JSON).',
+          'Right to Correction: Update your saved phone number and delivery addresses directly in your profile.',
+          'Right to Erasure (Account Deletion): Delete your account and erase personal data anytime from your Account / Privacy settings in the web or Android app, or by emailing our Grievance Officer.',
+          'Right to Withdraw Consent & WhatsApp Opt-Out: Reply "STOP" or "UNSUBSCRIBE" on WhatsApp at any time to opt out of WhatsApp messages (reply "START" to resume). You may also disable location permissions in your device settings.',
         ],
       },
       {
-        title: '7. Security and children',
+        title: '7. Security and Children (Under 18)',
         body: [
-          'We use reasonable safeguards, but no online service is perfectly secure. The service is not intended for children under 13.',
+          'We use industry-standard safeguards including HTTPS/TLS encryption, hashed passwords/PINs, HMAC-hashed OTPs, and rotating refresh tokens.',
+          'In accordance with the Digital Personal Data Protection Act, 2023, our services are not directed to individuals under 18 years of age without verifiable parental or guardian consent.',
         ],
       },
       {
-        title: '8. Changes and contact',
+        title: '8. Food Safety (FSSAI) & Grievance Officer',
         body: [
-          'We may update this policy and will change the "last updated" date above when we do.',
-          `Questions or requests: ${CONTACT_EMAIL}`,
+          `Entity: ${COMPANY} (Proprietor: ${PROPRIETOR})`,
+          `FSSAI State License No.: ${FSSAI_LICENSE} (Food Services - Food Vending Establishment)`,
+          `Registered & Authorized Premises: ${BUSINESS_ADDRESS}`,
+          `Grievance Officer: ${PROPRIETOR} · Email: ${CONTACT_EMAIL} (we acknowledge grievances within 48 hours and aim to resolve them within 15 days).`,
         ],
       },
     ],

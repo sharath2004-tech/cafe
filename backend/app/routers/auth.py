@@ -5,15 +5,15 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, field_validator
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete as sa_delete, or_, select, update as sa_update
+from sqlalchemy.orm import Session, selectinload
 
 from typing import Literal
 import uuid
 
 from ..config import settings
 from ..db import get_db
-from ..models import Organization, Outlet, Role, SubStatus, User
+from ..models import Order, Organization, Outlet, RefreshToken, Role, SubStatus, User
 from ..security import (Ctx, current_ctx, decode_signup_token, hash_password, hash_pin, make_signup_token,
                         make_token, require_role, verify_password, verify_pin)
 from ..services.authkit import (check_otp, client_ip, deliver_code, issue_otp, issue_refresh, rate_limit,
@@ -719,12 +719,136 @@ def link_phone(p: LinkPhoneIn, request: Request, ctx: Ctx = Depends(current_ctx)
     return _auth_payload(u, db)
 
 
+class ConsentIn(BaseModel):
+    consent_version: str = "2026-12-dpdp-v1"
+    accepted: bool = True
+    whatsapp_opt_in: bool | None = None
+
+
+@router.post("/me/consent")
+def record_consent(p: ConsentIn, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """Record explicit DPDP Act (2023) data processing & WhatsApp consent."""
+    u = db.get(User, ctx.user.id)
+    if not u:
+        raise HTTPException(404, "User not found")
+    pdata = dict(u.profile_data) if isinstance(u.profile_data, dict) else {}
+    now_iso = datetime.now(timezone.utc).isoformat()
+    pdata["consent_version"] = p.consent_version[:40]
+    pdata["consent_accepted"] = bool(p.accepted)
+    if p.accepted:
+        pdata["consent_accepted_at"] = now_iso
+        pdata.pop("consent_withdrawn_at", None)
+    else:
+        pdata["consent_withdrawn_at"] = now_iso
+    if p.whatsapp_opt_in is not None:
+        pdata["whatsapp_opt_in"] = bool(p.whatsapp_opt_in)
+        pdata["whatsapp_opt_updated_at"] = now_iso
+    u.profile_data = pdata
+    db.commit()
+    return {
+        "ok": True,
+        "consent_version": pdata.get("consent_version"),
+        "consent_accepted": pdata.get("consent_accepted"),
+        "consent_accepted_at": pdata.get("consent_accepted_at"),
+        "whatsapp_opt_in": pdata.get("whatsapp_opt_in", True),
+    }
+
+
+@router.get("/me/export")
+def export_my_data(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """DPDP Act Section 11: export all personal data & order history held for the signed-in user."""
+    u = db.get(User, ctx.user.id)
+    if not u:
+        raise HTTPException(404, "User not found")
+    pdata = u.profile_data if isinstance(u.profile_data, dict) else {}
+    orders = db.scalars(
+        select(Order)
+        .options(selectinload(Order.items))
+        .where(Order.created_by == u.id)
+        .order_by(Order.created_at.desc())
+        .limit(200)
+    ).all()
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {
+            "id": str(u.id),
+            "name": u.name,
+            "email": u.email,
+            "phone": u.phone,
+            "role": u.role.value if hasattr(u.role, "value") else str(u.role),
+            "auth_provider": u.auth_provider,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+        },
+        "consent": {
+            "version": pdata.get("consent_version"),
+            "accepted": pdata.get("consent_accepted"),
+            "accepted_at": pdata.get("consent_accepted_at"),
+            "whatsapp_opt_in": pdata.get("whatsapp_opt_in", True),
+        },
+        "saved_profile": {
+            "default_phone": pdata.get("default_phone", ""),
+            "addresses": pdata.get("addresses", []),
+        },
+        "orders": [
+            {
+                "id": str(o.id),
+                "bill_no": o.bill_no,
+                "source": o.source,
+                "status": o.status.value if hasattr(o.status, "value") else str(o.status),
+                "total": float(o.total),
+                "tax_amount": float(o.tax_amount),
+                "payment_method": o.payment_method,
+                "delivery_address": o.delivery_address,
+                "created_at": o.created_at.isoformat() if o.created_at else None,
+                "items": [{"name": i.name, "qty": i.qty, "unit_price": float(i.unit_price)} for i in o.items if not i.is_void],
+            }
+            for o in orders
+        ],
+    }
+
+
+@router.delete("/me")
+def delete_my_account(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """DPDP Right to Erasure & Google Play Account Deletion.
+
+    Erases personal data (account, email, phone, saved addresses, refresh tokens) while
+    anonymizing historical order PII so statutory GST invoice totals remain intact.
+    """
+    u = db.get(User, ctx.user.id)
+    if not u:
+        raise HTTPException(404, "User not found")
+    if u.role != Role.CUSTOMER:
+        raise HTTPException(
+            403,
+            "Staff and cafe owner accounts must be deactivated by your Cafe Admin or Platform Support to preserve audit trails.",
+        )
+    # Anonymize PII on historical orders (retaining anonymized tax/invoice totals for GST compliance)
+    db.execute(
+        sa_update(Order)
+        .where(Order.created_by == u.id)
+        .values(
+            customer_name="Deleted User",
+            customer_phone="",
+            delivery_address="",
+            created_by=None,
+        )
+    )
+    db.execute(sa_delete(RefreshToken).where(RefreshToken.user_id == u.id))
+    db.delete(u)
+    db.commit()
+    return {"ok": True, "status": "account_deleted"}
+
+
 @router.get("/me")
 def me(ctx: Ctx = Depends(current_ctx)):
+    pdata = ctx.user.profile_data if isinstance(ctx.user.profile_data, dict) else {}
     return {
         "id": str(ctx.user.id),
         "name": ctx.user.name,
         "email": ctx.user.email,
         "phone": ctx.user.phone,
         "role": ctx.user.role,
+        "consent_accepted": bool(pdata.get("consent_accepted", False)),
+        "consent_version": pdata.get("consent_version"),
+        "whatsapp_opt_in": pdata.get("whatsapp_opt_in", True),
     }
