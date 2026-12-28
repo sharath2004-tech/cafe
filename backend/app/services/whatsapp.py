@@ -9,6 +9,19 @@ from ..models import Order, Outlet
 log = logging.getLogger("whatsapp")
 GRAPH = "https://graph.facebook.com/v21.0"
 
+_http_client: httpx.AsyncClient | None = None
+
+
+def _get_client() -> httpx.AsyncClient:
+    """Reuse a single pooled AsyncClient so TCP/TLS to graph.facebook.com stays warm."""
+    global _http_client
+    if _http_client is None or _http_client.is_closed:
+        _http_client = httpx.AsyncClient(
+            timeout=10,
+            limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+        )
+    return _http_client
+
 
 async def _post(phone_number_id: str, payload: dict) -> bool:
     token = (settings.wa_access_token or "").strip()
@@ -17,15 +30,15 @@ async def _post(phone_number_id: str, payload: dict) -> bool:
         print(f"[WA] send skipped: missing WA_ACCESS_TOKEN={bool(token)} or phone_number_id={pnid!r}", flush=True)
         log.warning("WA token or phone_number_id not configured; skipping %s", payload.get("type"))
         return False
-    async with httpx.AsyncClient(timeout=10) as c:
-        r = await c.post(f"{GRAPH}/{pnid}/messages", json=payload,
-                         headers={"Authorization": f"Bearer {token}"})
-        if r.status_code >= 400:
-            print(f"[WA] send failed status={r.status_code} to={payload.get('to')} body={r.text}", flush=True)
-            log.error("WA send failed %s %s", r.status_code, r.text)
-            return False
-        print(f"[WA] send ok status={r.status_code} type={payload.get('type')} to={payload.get('to')}", flush=True)
-        return True
+    c = _get_client()
+    r = await c.post(f"{GRAPH}/{pnid}/messages", json=payload,
+                     headers={"Authorization": f"Bearer {token}"})
+    if r.status_code >= 400:
+        print(f"[WA] send failed status={r.status_code} to={payload.get('to')} body={r.text}", flush=True)
+        log.error("WA send failed %s %s", r.status_code, r.text)
+        return False
+    print(f"[WA] send ok status={r.status_code} type={payload.get('type')} to={payload.get('to')}", flush=True)
+    return True
 
 
 def normalize_phone(p: str) -> str:

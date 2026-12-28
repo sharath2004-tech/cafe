@@ -25,6 +25,81 @@ _sessions: dict[tuple, dict] = {}
 _opted_out_phones: set[str] = set()
 SESSION_TTL = 1800
 
+# Short 60s in-memory cache for outlet & menu reads so browsing replies need 0 DB round-trips
+CACHE_TTL = 60.0
+_outlet_cache: dict[str, tuple[float, dict]] = {}
+_menu_cache: dict[uuid.UUID, tuple[float, dict]] = {}
+
+
+def _resolve_outlet_cached(db: Session, pnid: str) -> dict | None:
+    now_ts = time.time()
+    cached = _outlet_cache.get(pnid)
+    if cached and now_ts - cached[0] < CACHE_TTL:
+        return cached[1]
+    outlet = db.scalar(select(Outlet).where(Outlet.wa_phone_number_id == pnid)) if pnid else None
+    env_pnid = (settings.wa_phone_number_id or "").strip()
+    if not outlet and (not env_pnid or pnid == env_pnid):
+        outlet = (
+            db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
+            or db.scalar(select(Outlet).order_by(Outlet.created_at.asc()))
+        )
+    if not outlet:
+        return None
+    snap = {
+        "id": outlet.id,
+        "name": outlet.name,
+        "slug": outlet.slug,
+        "upi_id": outlet.upi_id or "",
+        "wa_phone_number_id": outlet.wa_phone_number_id or "",
+        "default_gst_rate": float(outlet.default_gst_rate or 5),
+    }
+    _outlet_cache[pnid] = (now_ts, snap)
+    return snap
+
+
+def _get_menu_cached(db: Session, outlet_id: uuid.UUID) -> dict:
+    now_ts = time.time()
+    cached = _menu_cache.get(outlet_id)
+    if cached and now_ts - cached[0] < CACHE_TTL:
+        return cached[1]
+    cats = list(
+        db.scalars(
+            select(Category)
+            .where(Category.outlet_id == outlet_id)
+            .order_by(Category.sort, Category.name)
+        )
+    )
+    items = list(
+        db.scalars(
+            select(MenuItem)
+            .where(MenuItem.outlet_id == outlet_id, MenuItem.available.is_(True))
+            .order_by(MenuItem.name)
+        )
+    )
+    cat_list = [{"id": str(c.id), "name": c.name} for c in cats]
+    cat_names = {str(c.id): c.name for c in cats}
+    items_by_cat: dict[str, list[dict]] = {}
+    items_by_id: dict[str, dict] = {}
+    for it in items:
+        row = {
+            "id": str(it.id),
+            "category_id": str(it.category_id),
+            "name": it.name,
+            "description": it.description or "",
+            "is_veg": bool(it.is_veg),
+            "price": float(it.price),
+        }
+        items_by_cat.setdefault(row["category_id"], []).append(row)
+        items_by_id[row["id"]] = row
+    snap = {
+        "categories": cat_list,
+        "cat_names": cat_names,
+        "items_by_cat": items_by_cat,
+        "items_by_id": items_by_id,
+    }
+    _menu_cache[outlet_id] = (now_ts, snap)
+    return snap
+
 IST = timezone(timedelta(hours=5, minutes=30))
 TIME_SLOTS = [
     ("12:00", "12:00 PM"),
@@ -61,35 +136,30 @@ def _cart_summary(cart: dict[str, dict]) -> tuple[str, float, int]:
     return "\n".join(lines), sub, qty_total
 
 
-async def _send_welcome(pnid: str, to: str, outlet: Outlet, guest_name: str):
+async def _send_welcome(pnid: str, to: str, outlet: dict | Outlet, guest_name: str):
+    name = outlet["name"] if isinstance(outlet, dict) else outlet.name
     greeting = f"Hi {guest_name}! " if guest_name else "Hi! "
     await send_buttons(
         pnid,
         to,
-        f"{greeting}Welcome to *{outlet.name}* 🍕☕\nHow can we help you today?",
+        f"{greeting}Welcome to *{name}* 🍕☕\nHow can we help you today?",
         [
             ("act:order", "🍽️ Order Food"),
             ("act:book", "📅 Book a Table"),
             ("act:web", "🌐 Open Menu"),
         ],
-        header=outlet.name,
+        header=name,
         footer="Reply 'hi' anytime to restart",
     )
 
 
-async def _send_categories(db: Session, pnid: str, to: str, outlet: Outlet):
-    cats = list(
-        db.scalars(
-            select(Category)
-            .where(Category.outlet_id == outlet.id)
-            .order_by(Category.sort, Category.name)
-        )
-    )
+async def _send_categories(db: Session, pnid: str, to: str, outlet: dict):
+    cats = _get_menu_cached(db, outlet["id"])["categories"]
     if not cats:
         await send_text(pnid, to, f"Our menu is being updated. Visit {settings.public_web_url.rstrip('/')}/#/menu")
         return
     rows = [
-        {"id": f"cat:{c.id}:0", "title": c.name[:24], "description": "Tap to view dishes"}
+        {"id": f"cat:{c['id']}:0", "title": c["name"][:24], "description": "Tap to view dishes"}
         for c in cats[:10]
     ]
     await send_list(
@@ -98,24 +168,14 @@ async def _send_categories(db: Session, pnid: str, to: str, outlet: Outlet):
         "Choose a category to browse our fresh dishes:",
         "View Categories",
         [{"title": "Menu Categories", "rows": rows}],
-        header=f"{outlet.name} Menu",
+        header=f"{outlet['name']} Menu",
     )
 
 
-async def _send_category_items(db: Session, pnid: str, to: str, outlet: Outlet, cat_id: str, page: int = 0):
-    try:
-        cid = uuid.UUID(cat_id)
-    except ValueError:
-        await _send_categories(db, pnid, to, outlet)
-        return
-    cat = db.get(Category, cid)
-    items = list(
-        db.scalars(
-            select(MenuItem)
-            .where(MenuItem.outlet_id == outlet.id, MenuItem.category_id == cid, MenuItem.available.is_(True))
-            .order_by(MenuItem.name)
-        )
-    )
+async def _send_category_items(db: Session, pnid: str, to: str, outlet: dict, cat_id: str, page: int = 0):
+    menu_data = _get_menu_cached(db, outlet["id"])
+    cat_name = menu_data["cat_names"].get(cat_id)
+    items = menu_data["items_by_cat"].get(cat_id, [])
     if not items:
         await send_text(pnid, to, "No dishes available in this category right now.")
         await _send_categories(db, pnid, to, outlet)
@@ -126,12 +186,12 @@ async def _send_category_items(db: Session, pnid: str, to: str, outlet: Outlet, 
     chunk = items[start : start + page_size]
     rows = []
     for it in chunk:
-        veg_dot = "🟢" if it.is_veg else "🔴"
-        desc = (it.description or "Freshly prepared")[:60]
+        veg_dot = "🟢" if it["is_veg"] else "🔴"
+        desc = (it["description"] or "Freshly prepared")[:60]
         rows.append({
-            "id": f"add:{it.id}",
-            "title": f"{veg_dot} {it.name}"[:24],
-            "description": f"₹{int(round(float(it.price)))} · {desc}"[:72],
+            "id": f"add:{it['id']}",
+            "title": f"{veg_dot} {it['name']}"[:24],
+            "description": f"₹{int(round(it['price']))} · {desc}"[:72],
         })
     if start + page_size < len(items):
         rows.append({
@@ -142,10 +202,10 @@ async def _send_category_items(db: Session, pnid: str, to: str, outlet: Outlet, 
     await send_list(
         pnid,
         to,
-        f"Select a dish from *{cat.name if cat else 'Menu'}* to add to your basket:",
+        f"Select a dish from *{cat_name or 'Menu'}* to add to your basket:",
         "Select Dish",
-        [{"title": (cat.name if cat else "Dishes")[:24], "rows": rows}],
-        header=cat.name if cat else outlet.name,
+        [{"title": (cat_name or "Dishes")[:24], "rows": rows}],
+        header=cat_name or outlet["name"],
     )
 
 
@@ -287,7 +347,7 @@ async def _finalize_wa_order(
     sess.pop("delivery_address", None)
 
 
-async def _send_booking_dates(pnid: str, to: str, outlet: Outlet):
+async def _send_booking_dates(pnid: str, to: str, outlet: dict):
     now_ist = datetime.now(IST)
     d0 = now_ist.date()
     d1 = d0 + timedelta(days=1)
@@ -295,7 +355,7 @@ async def _send_booking_dates(pnid: str, to: str, outlet: Outlet):
     await send_buttons(
         pnid,
         to,
-        f"📅 *Book a Table at {outlet.name}*\nWhich day would you like to visit?",
+        f"📅 *Book a Table at {outlet['name']}*\nWhich day would you like to visit?",
         [
             (f"bdate:{d0.isoformat()}", f"Today ({d0.strftime('%d %b')})"[:20]),
             (f"bdate:{d1.isoformat()}", f"Tomorrow ({d1.strftime('%d %b')})"[:20]),
@@ -432,14 +492,9 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                     print(f"[WA] status update pnid={pnid} count={len(statuses)}", flush=True)
                 continue
 
-            outlet = db.scalar(select(Outlet).where(Outlet.wa_phone_number_id == pnid)) if pnid else None
-            env_pnid = (settings.wa_phone_number_id or "").strip()
-            if not outlet and (not env_pnid or pnid == env_pnid):
-                outlet = (
-                    db.scalar(select(Outlet).where(Outlet.slug == "urban-crave"))
-                    or db.scalar(select(Outlet).order_by(Outlet.created_at.asc()))
-                )
+            outlet = _resolve_outlet_cached(db, pnid)
             if not outlet:
+                env_pnid = (settings.wa_phone_number_id or "").strip()
                 print(f"[WA] no outlet matched pnid={pnid!r} env_pnid={env_pnid!r}", flush=True)
                 continue
 
@@ -448,9 +503,9 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                 sender = m.get("from", "")
                 if not sender:
                     continue
-                print(f"[WA] msg from={sender} type={m.get('type')} pnid={pnid} outlet={outlet.slug}", flush=True)
+                print(f"[WA] msg from={sender} type={m.get('type')} pnid={pnid} outlet={outlet['slug']}", flush=True)
                 guest_name = contacts.get(sender, "")
-                sess = _get_sess((outlet.id, sender))
+                sess = _get_sess((outlet["id"], sender))
                 mtype = m.get("type", "")
 
                 # Extract interactive reply ID or plain text
@@ -481,7 +536,7 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                     await send_text(
                         pnid,
                         sender,
-                        f"You have been unsubscribed from {outlet.name} WhatsApp messages. Reply *START* anytime to opt back in.",
+                        f"You have been unsubscribed from {outlet['name']} WhatsApp messages. Reply *START* anytime to opt back in.",
                     )
                     continue
 
@@ -519,7 +574,8 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
 
                 # Interactive actions
                 if action_id == "act:web":
-                    await send_order_link(outlet, sender)
+                    link = f"{settings.public_web_url.rstrip('/')}/#/menu"
+                    await send_text(pnid, sender, f"Welcome to {outlet['name']}! 🍽️\nOrder fresh food here: {link}")
                 elif action_id == "act:order":
                     sess["step"] = "ordering"
                     await _send_categories(db, pnid, sender, outlet)
@@ -535,17 +591,14 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                     await _send_category_items(db, pnid, sender, outlet, cat_id, page)
                 elif action_id.startswith("add:"):
                     item_id = action_id.split(":", 1)[1]
-                    try:
-                        mi = db.get(MenuItem, uuid.UUID(item_id))
-                    except ValueError:
-                        mi = None
-                    if mi and mi.outlet_id == outlet.id and mi.available:
+                    mi = _get_menu_cached(db, outlet["id"])["items_by_id"].get(item_id)
+                    if mi:
                         cur = sess["cart"].get(item_id)
                         if cur:
                             cur["qty"] += 1
                         else:
-                            sess["cart"][item_id] = {"name": mi.name, "price": float(mi.price), "qty": 1}
-                        await _send_cart_actions(pnid, sender, sess, added_name=mi.name)
+                            sess["cart"][item_id] = {"name": mi["name"], "price": mi["price"], "qty": 1}
+                        await _send_cart_actions(pnid, sender, sess, added_name=mi["name"])
                     else:
                         await _send_categories(db, pnid, sender, outlet)
                 elif action_id == "act:checkout":
@@ -583,7 +636,9 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                         )
                 elif action_id.startswith("pay:"):
                     pm = action_id.split(":", 1)[1]
-                    await _finalize_wa_order(db, pnid, sender, outlet, sess, guest_name, pm)
+                    db_outlet = db.get(Outlet, outlet["id"])
+                    if db_outlet:
+                        await _finalize_wa_order(db, pnid, sender, db_outlet, sess, guest_name, pm)
                 elif action_id == "act:book":
                     sess["step"] = "booking"
                     sess["booking"] = {}
@@ -598,7 +653,9 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                     await _send_booking_guests(pnid, sender, sess["booking"].get("date", ""), tval)
                 elif action_id.startswith("bguests:"):
                     guests = int(action_id.split(":", 1)[1])
-                    await _finalize_wa_booking(db, pnid, sender, outlet, sess, guest_name, guests)
+                    db_outlet = db.get(Outlet, outlet["id"])
+                    if db_outlet:
+                        await _finalize_wa_booking(db, pnid, sender, db_outlet, sess, guest_name, guests)
                 else:
                     # Any other message -> show welcome menu
                     await _send_welcome(pnid, sender, outlet, guest_name)
