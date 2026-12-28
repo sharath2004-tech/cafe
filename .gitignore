@@ -20,6 +20,9 @@ android/capacitor-cordova-android-plugins/build/
 .env
 .env.*
 !.env.example
+android/keystore.properties
+*.jks
+*.keystore
 
 # Local DB & uploads
 *.db
