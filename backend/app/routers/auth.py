@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete as sa_delete, or_, select, update as sa_update
 from sqlalchemy.orm import Session, selectinload
 
@@ -837,6 +837,54 @@ def delete_my_account(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get
     db.delete(u)
     db.commit()
     return {"ok": True, "status": "account_deleted"}
+
+
+class PushTokenIn(BaseModel):
+    token: str = Field(min_length=10, max_length=512)
+    platform: str = "android"
+
+
+@router.post("/me/push-token")
+def register_push_token(p: PushTokenIn, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    """Save the user's native Android/iOS FCM push token (up to 5 devices)."""
+    u = db.get(User, ctx.user.id)
+    if not u:
+        raise HTTPException(404, "User not found")
+    pdata = dict(u.profile_data) if isinstance(u.profile_data, dict) else {}
+    existing = [t for t in (pdata.get("fcm_tokens") or []) if isinstance(t, str) and t.strip()]
+    tok = p.token.strip()
+    updated = [tok] + [t for t in existing if t != tok]
+    pdata["fcm_tokens"] = updated[:5]
+    pdata["push_platform"] = p.platform[:20]
+    u.profile_data = pdata
+    db.commit()
+    return {"ok": True, "registered_devices": len(pdata["fcm_tokens"])}
+
+
+class BroadcastPushIn(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    body: str = Field(min_length=2, max_length=300)
+    image_url: str = Field(default="", max_length=500)
+    deep_link: str = Field(default="#/menu", max_length=120)
+
+
+@router.post("/notifications/broadcast")
+async def broadcast_offer_push(
+    p: BroadcastPushIn,
+    ctx: Ctx = Depends(require_role(Role.OWNER, Role.CAFE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Send a Zomato-style promotional push notification to all app customers of this cafe."""
+    from ..services.fcm import broadcast_push_to_outlet_customers
+    result = await broadcast_push_to_outlet_customers(
+        db,
+        ctx.outlet_id,
+        title=p.title.strip(),
+        body=p.body.strip(),
+        image_url=p.image_url.strip(),
+        deep_link=p.deep_link.strip() or "#/menu",
+    )
+    return {"ok": True, **result}
 
 
 @router.get("/me")

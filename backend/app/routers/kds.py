@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..db import get_db
 from ..models import DiningTable, Kot, MenuItem, Order, Role
 from ..security import Ctx, roles
+from ..services.fcm import send_push_order_update
 from ..services.hub import hub
 from ..services.whatsapp import send_wa_order_ready
 
@@ -90,6 +91,12 @@ async def update_kot_status(
         await hub.emit(ctx.outlet_id, "kds.ready", payload)
         if o and o.source == "WHATSAPP" and o.customer_phone:
             await send_wa_order_ready(db, o)
+        if o:
+            await send_push_order_update(
+                db, o,
+                title=f"Order Ready! (#{str(o.id)[:8].upper()}) 🔥",
+                body="Your freshly prepared Urban Crave order is ready!",
+            )
     return payload
 
 

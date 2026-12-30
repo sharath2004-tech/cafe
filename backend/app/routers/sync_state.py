@@ -12,6 +12,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import Category, DiningTable, MenuItem, Order, Outlet, OutletState, Role, User
 from ..security import Ctx, roles, tenant_ctx
+from ..services.fcm import send_push_table_assigned
 from ..services.hub import hub
 from ..services.storage_svc import get_storage
 from ..services.whatsapp import send_wa_table_assigned
@@ -334,5 +335,14 @@ async def put_state(key: str, p: StateIn, ctx: Ctx = Depends(staff), db: Session
                     date_iso=str(r.get("date") or ""),
                     time_val=str(r.get("time") or ""),
                     party_size=int(r["partySize"]) if r.get("partySize") else None,
+                )
+                await send_push_table_assigned(
+                    db,
+                    ctx.outlet_id,
+                    phone=phone,
+                    guest_name=str(r.get("guestName") or ""),
+                    table_label=label,
+                    date_iso=str(r.get("date") or ""),
+                    time_val=str(r.get("time") or ""),
                 )
     return {"ok": True}

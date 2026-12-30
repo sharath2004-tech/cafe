@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { api, API_BASE, getSession } from '../lib/backend';
-import { Clock, Download, Flame, LocateFixed, MapPin, TrendingUp, UserPlus, Users } from 'lucide-react';
+import { Bell, Clock, Download, Flame, LocateFixed, MapPin, TrendingUp, UserPlus, Users } from 'lucide-react';
 import type { Order } from '../types';
 import { CafeLoader3D } from './CafeLoader3D';
 import { DeliveryZoneMap } from './DeliveryZoneMap';
@@ -31,6 +31,12 @@ export function OwnerDashboardView({
   const [staffPassword, setStaffPassword] = useState('');
   const [staffRole, setStaffRole] = useState<'CASHIER' | 'KITCHEN'>('CASHIER');
   const [addingStaff, setAddingStaff] = useState(false);
+
+  // Zomato-style Promotional Push Broadcast
+  const [pushTitle, setPushTitle] = useState('');
+  const [pushBody, setPushBody] = useState('');
+  const [pushImage, setPushImage] = useState('');
+  const [sendingPush, setSendingPush] = useState(false);
 
   // Delivery Zone, Charges & UPI state (configurable per cafe)
   const [outletSettingsCache, setOutletSettingsCache] = useState<any>(null);
@@ -847,6 +853,81 @@ export function OwnerDashboardView({
             ))
           )}
         </div>
+      </div>
+
+      {/* Zomato-Style Customer Push Notification Broadcast */}
+      <div className="bg-white rounded-xl border border-[#E3D5BE] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#E3D5BE] flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[#6E1414]" />
+            <h2 className="font-semibold text-[15px]">Send App Offer Notification (Push Broadcast)</h2>
+          </div>
+          <span className="text-[11px] font-semibold text-[#6B584C]">Firebase FCM</span>
+        </div>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!pushTitle.trim() || !pushBody.trim()) return;
+            setSendingPush(true);
+            try {
+              const res = await api('/auth/notifications/broadcast', {
+                method: 'POST',
+                json: {
+                  title: pushTitle.trim(),
+                  body: pushBody.trim(),
+                  image_url: pushImage.trim(),
+                  deep_link: '#/menu',
+                },
+              });
+              onShowToast(
+                `Push sent to ${res.sent ?? 0} / ${res.targeted_devices ?? 0} customer devices`,
+                (res.sent ?? 0) > 0 ? 'success' : 'info'
+              );
+              setPushTitle('');
+              setPushBody('');
+              setPushImage('');
+            } catch (ex: any) {
+              onShowToast(ex?.message || 'Unable to send push broadcast', 'error');
+            } finally {
+              setSendingPush(false);
+            }
+          }}
+          className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-[#FAF6EC]/60"
+        >
+          <input
+            required
+            placeholder="Catchy title (e.g. Rainy evening? Hot Pizza 20% OFF 🍕)"
+            value={pushTitle}
+            onChange={(e) => setPushTitle(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px]"
+          />
+          <input
+            placeholder="Optional food photo URL (https://...)"
+            value={pushImage}
+            onChange={(e) => setPushImage(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px]"
+          />
+          <input
+            required
+            placeholder="Message body (e.g. Order Wood-Fired Margherita now & get free delivery!)"
+            value={pushBody}
+            onChange={(e) => setPushBody(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-[#E3D5BE] bg-white text-[13px] md:col-span-2"
+          />
+          <div className="md:col-span-2 flex items-center justify-between gap-2">
+            <span className="text-[11.5px] text-[#6B584C]">
+              Tapping the notification opens your Menu directly inside the Urban Crave Android app.
+            </span>
+            <button
+              type="submit"
+              disabled={sendingPush}
+              className="h-10 px-4 rounded-lg bg-[#6E1414] hover:bg-[#550E0E] disabled:opacity-60 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Bell className="w-4 h-4" />
+              {sendingPush ? 'Sending…' : 'Send to All App Users'}
+            </button>
+          </div>
+        </form>
       </div>
       </div>
     </div>

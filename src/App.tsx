@@ -61,6 +61,7 @@ import {
 } from './lib/roles';
 import { buildKot } from './lib/escpos';
 import { isPrinterReady, printBytes } from './lib/printer';
+import { initNativePushNotifications } from './lib/pushNotifications';
 
 const Landing = lazy(() =>
   import('./components/landing/Landing').then((m) => ({ default: m.Landing }))
@@ -348,6 +349,13 @@ export function App() {
     effectiveRole,
     lastBackAt: backStateRef.current.lastBackAt,
   };
+
+  useEffect(() => {
+    if (!cloudSession?.token) return;
+    void initNativePushNotifications((title, body) => {
+      showToast(`${title}: ${body}`, 'info');
+    });
+  }, [cloudSession?.token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let handle: { remove: () => Promise<void> } | null = null;

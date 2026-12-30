@@ -12,6 +12,7 @@ from ..models import (DiningTable, Kot, Order, OrderItem, OrderStatus, OrderType
 from ..security import Ctx, roles, tenant_ctx
 from ..services.gst import compute_totals
 from ..services.hub import hub
+from ..services.fcm import send_push_order_update
 from ..services.whatsapp import send_wa_confirmation, send_wa_order_rejected
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -228,6 +229,11 @@ async def accept(order_id: uuid.UUID, kot_id: uuid.UUID | None = None,
     await hub.emit(ctx.outlet_id, "order.accepted", data)
     if o.customer_phone:
         await send_wa_confirmation(db, o)
+    await send_push_order_update(
+        db, o,
+        title=f"Order Confirmed! (#{str(o.id)[:8].upper()}) 🍕",
+        body="Our kitchen has accepted your order and is preparing it fresh!",
+    )
     return data
 
 
@@ -240,4 +246,9 @@ async def reject(order_id: uuid.UUID, reason: str = "",
     await hub.emit(ctx.outlet_id, "order.updated", _serialize(o))
     if o.source == "WHATSAPP" and o.customer_phone:
         await send_wa_order_rejected(db, o, reason)
+    await send_push_order_update(
+        db, o,
+        title=f"Order Update (#{str(o.id)[:8].upper()})",
+        body=reason.strip() or "Sorry, your order could not be accepted right now. Please contact the cafe.",
+    )
     return {"ok": True}

@@ -1958,8 +1958,8 @@ export function StorefrontMenuPage({
                           isDineInTable
                             ? `/c/${activeSlug}?table=${encodeURIComponent(cleanTableLabel)}`
                             : isDefaultCafe
-                            ? '/menu'
-                            : `/c/${activeSlug}`
+                              ? '/menu'
+                              : `/c/${activeSlug}`
                         )}&cafe=${encodeURIComponent(activeSlug)}`}
                         className="w-full h-11 rounded-xl bg-[#6E1414] hover:bg-[#550E0E] text-white font-bold text-[14px] inline-flex items-center justify-center transition-colors"
                       >
