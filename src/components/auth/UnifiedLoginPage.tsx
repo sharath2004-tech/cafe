@@ -149,7 +149,9 @@ export function UnifiedLoginPage({
         provider: 'google',
         options: {
           scopes: ['email', 'profile'],
-        },
+          style: 'standard',
+          filterByAuthorizedAccounts: false,
+        } as any,
       });
       const idToken = (res?.result as any)?.idToken as string | undefined;
       if (!idToken) {

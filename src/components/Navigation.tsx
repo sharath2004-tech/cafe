@@ -22,6 +22,8 @@ import {
   ChartColumn,
   ChefHat,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Cloud,
   Grid2x2,
@@ -116,6 +118,24 @@ export function Navigation({
   children,
 }: NavigationProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('pos_sidebar_collapsed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('pos_sidebar_collapsed_v1', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const [soundEnabled, setSoundEnabled] = useState(() => isSoundAlertsEnabled());
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncCount());
@@ -204,27 +224,21 @@ export function Navigation({
     return null;
   };
 
-  const renderNavItems = (isDrawer: boolean) =>
-    NAV_GROUPS.map((group) => ({
+  const renderNavItems = (isDrawer: boolean) => {
+    const collapsed = !isDrawer && sidebarCollapsed;
+    return NAV_GROUPS.map((group) => ({
       ...group,
       items: allowedNavs ? group.items.filter((i) => allowedNavs.includes(i.id)) : group.items,
     }))
       .filter((group) => group.items.length > 0)
       .map((group, gIdx) => (
       <div key={group.title} className={gIdx > 0 ? 'mt-1' : ''}>
-        {isDrawer ? (
+        {collapsed ? (
+          gIdx > 0 && <div className="w-6 h-px bg-[#E3D5BE] mx-auto my-2" />
+        ) : (
           <div className="px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6B584C]">
             {group.title}
           </div>
-        ) : (
-          <>
-            <div className="hidden lg:block px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6B584C]">
-              {group.title}
-            </div>
-            {gIdx > 0 && (
-              <div className="hidden md:block lg:hidden w-6 h-px bg-[#E3D5BE] mx-auto my-2" />
-            )}
-          </>
         )}
 
         <div className="flex flex-col gap-0.5">
@@ -237,9 +251,11 @@ export function Navigation({
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                title={!isDrawer ? item.label : undefined}
+                title={collapsed ? item.label : undefined}
                 aria-current={isSelected ? 'page' : undefined}
-                className={`h-[44px] w-full rounded-md flex items-center px-3 gap-3 transition-colors relative text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${
+                className={`h-[44px] w-full rounded-md flex items-center ${
+                  collapsed ? 'justify-center px-0' : 'px-3 gap-3'
+                } transition-colors relative text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E1414] ${
                   isSelected
                     ? 'bg-[#FDF4E7] text-[#6E1414] font-semibold'
                     : 'text-[#2B1B12] hover:bg-[#FAF6EE] font-normal'
@@ -254,55 +270,44 @@ export function Navigation({
                       isSelected ? 'text-[#6E1414]' : 'text-[#6B584C]'
                     }`}
                   />
-                  {!isDrawer && badge && (
+                  {collapsed && badge && (
                     <span
                       aria-hidden="true"
-                      className={`hidden md:block lg:hidden absolute -top-1 -right-1 w-2 h-2 rounded-full ${badge.dotCls}`}
+                      className={`absolute -top-1 -right-1 w-2 h-2 rounded-full ${badge.dotCls}`}
                     />
                   )}
                 </span>
 
-                <span
-                  className={`text-[14px] truncate leading-none ${
-                    isDrawer ? 'inline' : 'md:hidden lg:inline'
-                  }`}
-                >
-                  {item.label}
-                </span>
+                {!collapsed && (
+                  <span className="text-[14px] truncate leading-none">
+                    {item.label}
+                  </span>
+                )}
 
-                {badge && badge.count !== null && (
+                {!collapsed && badge && badge.count !== null && (
                   <span
                     aria-label={badge.aria}
-                    className={`${
-                      isDrawer ? 'inline-flex' : 'hidden lg:inline-flex'
-                    } ml-auto text-[11px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
-                      badge.cls
-                    }`}
+                    className={`inline-flex ml-auto text-[11px] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${badge.cls}`}
                   >
                     {badge.count}
                   </span>
                 )}
 
-                {badge && badge.count === null && (
+                {!collapsed && badge && badge.count === null && (
                   <span
                     aria-label={badge.aria}
-                    className={`${
-                      isDrawer ? 'inline-block' : 'hidden lg:inline-block'
-                    } ml-auto w-1.5 h-1.5 rounded-full bg-[#6E1414]`}
+                    className="inline-block ml-auto w-1.5 h-1.5 rounded-full bg-[#6E1414]"
                   />
                 )}
 
-                {!isDrawer && (
-                  <span className="hidden md:inline lg:hidden sr-only">
-                    {item.label}
-                  </span>
-                )}
+                {collapsed && <span className="sr-only">{item.label}</span>}
               </button>
             );
           })}
         </div>
       </div>
     ));
+  };
 
   return (
     <div className="flex-1 flex flex-col w-full h-[100dvh] overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
@@ -439,8 +444,23 @@ export function Navigation({
       </header>
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* Desktop & Tablet Sidebar */}
-        <aside className="hidden md:flex flex-col md:w-[76px] lg:w-[216px] bg-[#FFFFFF] border-r border-[#E3D5BE] py-3 px-2.5 shrink-0 overflow-y-auto no-print">
+        {/* Desktop & Tablet Collapsible Sidebar */}
+        <aside
+          className={`hidden md:flex flex-col ${
+            sidebarCollapsed ? 'w-[68px] px-1.5' : 'w-[216px] px-2.5'
+          } bg-[#FFFFFF] border-r border-[#E3D5BE] py-2.5 shrink-0 overflow-y-auto transition-all duration-200 no-print`}
+        >
+          <div className={`flex items-center mb-1 ${sidebarCollapsed ? 'justify-center' : 'justify-end px-1'}`}>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="w-8 h-8 rounded-md border border-[#E3D5BE] bg-[#FAF6EE] hover:bg-[#FDF4E7] text-[#6E1414] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </button>
+          </div>
           <nav className="flex-1 flex flex-col" aria-label="Main navigation">
             {renderNavItems(false)}
           </nav>

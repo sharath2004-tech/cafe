@@ -234,8 +234,8 @@ export function App() {
   const salesCountByItem = useMemo(() => {
     const counts: Record<string, number> = {};
     const seenOrders = new Set<string>();
-    for (const ord of [...orderHistory, ...orders]) {
-      if (seenOrders.has(ord.id) || ord.serviceStatus === 'canceled') continue;
+    const addOrder = (ord: Order) => {
+      if (seenOrders.has(ord.id) || ord.serviceStatus === 'canceled') return;
       seenOrders.add(ord.id);
       for (const line of ord.lines || []) {
         if (line.voided) continue;
@@ -248,6 +248,13 @@ export function App() {
           const nameKey = `name:${lineLabel.toLowerCase()}`;
           counts[nameKey] = (counts[nameKey] || 0) + qty;
         }
+      }
+    };
+    // Only count completed/paid orders so Register tiles never jump around while taking an order
+    for (const ord of orderHistory) addOrder(ord);
+    for (const ord of orders) {
+      if (ord.serviceStatus === 'closed' || ord.paymentStatus === 'paid') {
+        addOrder(ord);
       }
     }
     return counts;
