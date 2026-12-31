@@ -144,8 +144,8 @@ async def deliver_code(identifier: str, code: str, purpose: str):
                 return
         if "@" not in identifier and settings.wa_access_token and settings.wa_phone_number_id:
             from .whatsapp import send_wa_otp
-            await send_wa_otp(identifier, code)
-            return
+            if await send_wa_otp(identifier, code):
+                return
         if identifier.startswith("+") and settings.twilio_account_sid:
             async with httpx.AsyncClient(timeout=15) as c:
                 await c.post(

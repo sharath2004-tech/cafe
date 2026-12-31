@@ -60,23 +60,40 @@ export function CustomersView({
     return customers.find((c) => c.id === selectedCustomerId) || customers[0] || null;
   }, [customers, selectedCustomerId]);
 
-  // Customer orders & due balance
+  const phoneTail10 = (raw?: string | null) => {
+    const d = (raw || '').replace(/\D/g, '');
+    return d.length >= 10 ? d.slice(-10) : '';
+  };
+
+  // Customer orders & due balance (matches by customerId OR normalized 10-digit mobile number)
   const customerOrders = useMemo(() => {
     if (!selectedCustomer) return [];
+    const custPhone = phoneTail10(selectedCustomer.phone);
     return orders
-      .filter((o) => o.customerId === selectedCustomer.id)
+      .filter((o) => {
+        if (o.customerId === selectedCustomer.id) return true;
+        if (custPhone && phoneTail10(o.customerPhone) === custPhone) return true;
+        return false;
+      })
       .sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime());
   }, [orders, selectedCustomer]);
 
   const dueByCustomerId = useMemo(() => {
     const map = new Map<string, number>();
+    const phoneToId = new Map<string, string>();
+    for (const c of customers) {
+      const tail = phoneTail10(c.phone);
+      if (tail) phoneToId.set(tail, c.id);
+    }
     for (const o of orders) {
-      if (!o.customerId || o.serviceStatus === 'canceled') continue;
+      if (o.serviceStatus === 'canceled') continue;
+      const cid = o.customerId || phoneToId.get(phoneTail10(o.customerPhone)) || null;
+      if (!cid) continue;
       const due = Math.max(0, o.totalDueCents - o.amountPaidCents);
-      if (due > 0) map.set(o.customerId, (map.get(o.customerId) || 0) + due);
+      if (due > 0) map.set(cid, (map.get(cid) || 0) + due);
     }
     return map;
-  }, [orders]);
+  }, [orders, customers]);
 
   const selectedDueOrders = useMemo(
     () => customerOrders.filter((o) => o.serviceStatus !== 'canceled' && o.totalDueCents > o.amountPaidCents),
@@ -453,7 +470,11 @@ export function CustomersView({
                               • {formatDateTime(ord.openedAt)}
                             </span>
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FAF6EE] text-[#6B584C] border border-[#E3D5BE]">
-                              {ord.type === 'dine_in' ? `Table ${ord.tableNumber}` : 'Takeaway'}
+                              {ord.type === 'dine_in'
+                                ? ord.tableNumber !== null
+                                  ? `Table ${ord.tableNumber}`
+                                  : 'Dine-In'
+                                : 'Takeaway'}
                             </span>
                           </div>
                           <p className="text-[13px] text-[#6B584C] mt-1 line-clamp-1">
@@ -480,14 +501,24 @@ export function CustomersView({
                             WhatsApp
                           </button>
                           {onUpdateOrder && ord.serviceStatus !== 'canceled' && ord.totalDueCents > ord.amountPaidCents && (
-                            <button
-                              onClick={() => handleMarkOrderPaid(ord, 'card_demo')}
-                              className="h-[32px] px-2.5 rounded border border-[#256044] text-[#256044] bg-[#EAF5EE] text-[12px] font-semibold hover:bg-[#d8efe1] flex items-center gap-1"
-                              title="Mark due as paid"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Mark Paid
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleMarkOrderPaid(ord, 'cash')}
+                                className="h-[32px] px-2.5 rounded border border-[#256044] text-[#256044] bg-[#EAF5EE] text-[12px] font-semibold hover:bg-[#d8efe1] flex items-center gap-1 cursor-pointer"
+                                title="Mark due as paid via Cash"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Paid Cash
+                              </button>
+                              <button
+                                onClick={() => handleMarkOrderPaid(ord, 'card_demo')}
+                                className="h-[32px] px-2.5 rounded border border-[#6E1414] text-[#6E1414] bg-[#FDF4E7] text-[12px] font-semibold hover:bg-[#f7e7cf] flex items-center gap-1 cursor-pointer"
+                                title="Mark due as paid via UPI"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Paid UPI
+                              </button>
+                            </>
                           )}
                           <button
                             onClick={() => onViewOrderDetail(ord)}

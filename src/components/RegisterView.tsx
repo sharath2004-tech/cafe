@@ -67,7 +67,7 @@ interface RegisterViewProps {
   onUpdateOrder: (updated: Order) => void;
   onHoldOrder: (order: Order) => void;
   onSendOrder: (order: Order, newlySentLines: OrderLine[]) => boolean;
-  onCloseOrder: (order: Order) => void;
+  onCloseOrder: (order: Order, opts?: { isPayLater?: boolean }) => void;
   onOpenReceipt: (order: Order) => void;
   onShowToast: (msg: string, type?: 'success' | 'warning' | 'error' | 'info') => void;
 }
@@ -1477,7 +1477,7 @@ export function RegisterView({
         onRecordPayment={handleRecordPayment}
         onCloseOrder={onCloseOrder}
         onKeepDue={(ord) => {
-          onCloseOrder(ord);
+          onCloseOrder(ord, { isPayLater: true });
           onShowToast(`Saved ${formatCents(Math.max(0, ord.totalDueCents - ord.amountPaidCents))} as Due under ${ord.customerName || 'customer'}. Send bill anytime from Customers.`, 'info');
         }}
         onOpenReceipt={onOpenReceipt}
@@ -1539,7 +1539,7 @@ export function RegisterView({
           <button
             type="button"
             onClick={() => {
-              onUpdateOrder({ ...currentOrder, customerId: null, customerName: 'Walk-in Guest' });
+              onUpdateOrder({ ...currentOrder, customerId: null, customerName: 'Walk-in Guest', customerPhone: null });
               setIsCustomerPickerOpen(false);
             }}
             className="w-full p-3 rounded-lg border-2 border-[#256044]/30 bg-[#EAF5EE] hover:bg-[#dceee2] text-left flex items-center justify-between gap-2 cursor-pointer"
@@ -1567,6 +1567,7 @@ export function RegisterView({
                   ...currentOrder,
                   customerId: null,
                   customerName: customerSearch.trim(),
+                  customerPhone: null,
                 });
                 setCustomerSearch('');
                 setIsCustomerPickerOpen(false);
@@ -1582,7 +1583,7 @@ export function RegisterView({
               <button
                 type="button"
                 onClick={() => {
-                  onUpdateOrder({ ...currentOrder, customerId: null, customerName: null });
+                  onUpdateOrder({ ...currentOrder, customerId: null, customerName: null, customerPhone: null });
                   setIsCustomerPickerOpen(false);
                 }}
                 className="w-full h-11 px-3 text-left text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
@@ -1600,7 +1601,7 @@ export function RegisterView({
                   key={c.id}
                   type="button"
                   onClick={() => {
-                    onUpdateOrder({ ...currentOrder, customerId: c.id, customerName: c.name });
+                    onUpdateOrder({ ...currentOrder, customerId: c.id, customerName: c.name, customerPhone: c.phone || null });
                     setIsCustomerPickerOpen(false);
                   }}
                   className="w-full min-h-[48px] px-3 py-2 text-left hover:bg-[#FAF6EE] flex items-center justify-between"

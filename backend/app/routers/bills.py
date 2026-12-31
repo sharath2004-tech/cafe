@@ -1,4 +1,5 @@
 """Restaurant Expenses, AI Bill Capture, Vendor Aliases, Stock Costing, and P&L Summary APIs."""
+import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -126,12 +127,23 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
             storage_provider = stored.storage_provider
             object_key = stored.object_key
 
+    def _safe_float(val, default: float = 0.0) -> float:
+        if val is None:
+            return default
+        if isinstance(val, (int, float)):
+            return float(val)
+        cleaned = re.sub(r"[^0-9.\-]", "", str(val).replace(",", ""))
+        try:
+            return float(cleaned) if cleaned else default
+        except ValueError:
+            return default
+
     ocr = await extract_bill_with_vision(raw, mime)
     vendor_name = (ocr.get("vendor_name") or "").strip()
     bill_dt = _parse_date(ocr.get("bill_date"))
-    subtotal = float(ocr.get("subtotal") or 0)
-    tax_amount = float(ocr.get("tax_amount") or 0)
-    total_amount = float(ocr.get("total_amount") or 0)
+    subtotal = _safe_float(ocr.get("subtotal"), 0.0)
+    tax_amount = _safe_float(ocr.get("tax_amount"), 0.0)
+    total_amount = _safe_float(ocr.get("total_amount"), 0.0)
     cost_type = CostType.OPEX if ocr.get("predicted_cost_type") == "OPEX" else CostType.COGS
     category = (ocr.get("predicted_category") or "Other")[:60]
 
@@ -146,16 +158,16 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
         raw_txt = (item.get("raw_text") or "").strip()[:240]
         if not raw_txt:
             continue
-        qty = float(item.get("quantity") or 1) or 1.0
-        up = float(item.get("unit_price") or 0)
-        lt = float(item.get("line_total") or 0)
+        qty = _safe_float(item.get("quantity"), 1.0) or 1.0
+        up = _safe_float(item.get("unit_price"), 0.0)
+        lt = _safe_float(item.get("line_total"), 0.0)
         if lt <= 0 and up > 0:
             lt = round(qty * up, 2)
         elif up <= 0 and lt > 0:
             up = round(lt / qty, 2)
         normalized_lines.append({**item, "raw_text": raw_txt, "quantity": qty, "unit_price": up, "line_total": lt})
     raw_lines = normalized_lines
-    lines_sum = round(sum(float(x.get("line_total") or 0) for x in raw_lines), 2)
+    lines_sum = round(sum(_safe_float(x.get("line_total"), 0.0) for x in raw_lines), 2)
     if subtotal <= 0 and lines_sum > 0:
         subtotal = lines_sum
     if total_amount <= 0 and lines_sum > 0:
@@ -289,25 +301,32 @@ def confirm_bill(bill_id: uuid.UUID, p: ConfirmBillIn, ctx: Ctx = Depends(staff)
 
     bill.line_items.clear()
     db.flush()
+    valid_master_ids = {
+        m.id for m in db.scalars(select(MasterItem).where(MasterItem.outlet_id == ctx.outlet_id))
+    }
+    pending_aliases: dict[str, VendorItemAlias] = {}
     for li in p.line_items:
+        safe_master_id = li.master_item_id if li.master_item_id in valid_master_ids else None
         bill.line_items.append(BillLineItem(
             outlet_id=ctx.outlet_id, bill_id=bill.id, raw_text=li.raw_text,
-            master_item_id=li.master_item_id, quantity=li.quantity, unit=li.unit,
+            master_item_id=safe_master_id, quantity=li.quantity, unit=li.unit,
             unit_price=li.unit_price, line_total=li.line_total,
             unit_multiplier=li.unit_multiplier, confidence_score=li.confidence_score,
         ))
-        if li.remember_alias and vendor and li.master_item_id:
+        if li.remember_alias and vendor and safe_master_id:
             norm = li.raw_text.strip().lower()[:240]
-            al = db.scalar(select(VendorItemAlias).where(
+            al = pending_aliases.get(norm) or db.scalar(select(VendorItemAlias).where(
                 VendorItemAlias.vendor_id == vendor.id, VendorItemAlias.raw_bill_text == norm
             ))
             if not al:
-                db.add(VendorItemAlias(
+                al = VendorItemAlias(
                     outlet_id=ctx.outlet_id, vendor_id=vendor.id, raw_bill_text=norm,
-                    master_item_id=li.master_item_id, unit_multiplier=li.unit_multiplier,
-                ))
+                    master_item_id=safe_master_id, unit_multiplier=li.unit_multiplier,
+                )
+                db.add(al)
+                pending_aliases[norm] = al
             else:
-                al.master_item_id, al.unit_multiplier = li.master_item_id, li.unit_multiplier
+                al.master_item_id, al.unit_multiplier = safe_master_id, li.unit_multiplier
 
     if p.cost_type == CostType.COGS:
         _apply_cogs_stock(db, ctx.outlet_id, p.line_items)

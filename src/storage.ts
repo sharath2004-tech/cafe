@@ -600,6 +600,16 @@ export function useStorage() {
                       ...recalculated,
                       id: o.id,
                       orderNumber: o.orderNumber || recalculated.orderNumber,
+                      customerId: recalculated.customerId ?? o.customerId,
+                      customerName: recalculated.customerName || o.customerName,
+                      customerPhone: recalculated.customerPhone || o.customerPhone,
+                      tableNumber: recalculated.tableNumber ?? o.tableNumber,
+                      guestCount: recalculated.guestCount || o.guestCount,
+                      closedAt: recalculated.closedAt || o.closedAt,
+                      serviceStatus:
+                        o.serviceStatus === 'closed' && recalculated.serviceStatus !== 'canceled'
+                          ? 'closed'
+                          : recalculated.serviceStatus,
                     }
                   : o
               )
@@ -633,6 +643,7 @@ export function useStorage() {
         guestCount,
         customerId: customer?.id || null,
         customerName: customer?.name || null,
+        customerPhone: customer?.phone || null,
         operatorId: activeOperator.id,
         operatorName: activeOperator.name,
         shiftId: currentShift?.id || null,
@@ -865,86 +876,84 @@ export function useStorage() {
       const opName = activeOperator?.name || 'Staff';
       const newLogs: StockLogEntry[] = [];
 
-      setMenuItemsState((prevItems) => {
-        const nextItems = prevItems.map((item) => {
-          const itemChanges = changes.filter((c) => c.menuItemId === item.id);
-          if (itemChanges.length === 0 || !item.trackStock) return item;
+      const nextItems = menuItems.map((item) => {
+        const itemChanges = changes.filter((c) => c.menuItemId === item.id);
+        if (itemChanges.length === 0 || !item.trackStock) return item;
 
-          let updated = { ...item };
-          for (const c of itemChanges) {
-            const prevQty = updated.stockOnHand;
-            let nextQty = prevQty;
-            let delta = 0;
-            if (c.setTo !== undefined) {
-              nextQty = Math.max(0, Math.round(c.setTo));
-              delta = nextQty - prevQty;
-            } else if (c.change !== undefined) {
-              nextQty = Math.max(0, prevQty + Math.round(c.change));
-              delta = nextQty - prevQty;
-            }
-            updated.stockOnHand = nextQty;
-            newLogs.push({
-              id: `slog-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              timestamp: nowIso,
-              menuItemId: updated.id,
-              itemName: updated.name,
-              change: delta,
-              balanceAfter: nextQty,
-              reason: c.reason,
-              note: c.note,
-              operatorName: opName,
-            });
+        let updated = { ...item };
+        for (const c of itemChanges) {
+          const prevQty = updated.stockOnHand;
+          let nextQty = prevQty;
+          let delta = 0;
+          if (c.setTo !== undefined) {
+            nextQty = Math.max(0, Math.round(c.setTo));
+            delta = nextQty - prevQty;
+          } else if (c.change !== undefined) {
+            nextQty = Math.max(0, prevQty + Math.round(c.change));
+            delta = nextQty - prevQty;
+          }
+          updated.stockOnHand = nextQty;
+          newLogs.push({
+            id: `slog-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            timestamp: nowIso,
+            menuItemId: updated.id,
+            itemName: updated.name,
+            change: delta,
+            balanceAfter: nextQty,
+            reason: c.reason,
+            note: c.note,
+            operatorName: opName,
+          });
 
-            if (nextQty === 0) {
-              if (updated.available || !updated.autoEightySixed) {
-                updated.available = false;
-                updated.autoEightySixed = true;
-                newLogs.push({
-                  id: `slog-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                  timestamp: nowIso,
-                  menuItemId: updated.id,
-                  itemName: updated.name,
-                  change: 0,
-                  balanceAfter: 0,
-                  reason: 'auto_86',
-                  note: 'Sold out: auto-86 at zero',
-                  operatorName: opName,
-                });
-              }
-            } else if (nextQty > 0 && updated.autoEightySixed) {
-              updated.available = true;
-              updated.autoEightySixed = false;
+          if (nextQty === 0) {
+            if (updated.available || !updated.autoEightySixed) {
+              updated.available = false;
+              updated.autoEightySixed = true;
               newLogs.push({
                 id: `slog-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                 timestamp: nowIso,
                 menuItemId: updated.id,
                 itemName: updated.name,
                 change: 0,
-                balanceAfter: nextQty,
-                reason: 'back_in_stock',
-                note: 'Back in stock',
+                balanceAfter: 0,
+                reason: 'auto_86',
+                note: 'Sold out: auto-86 at zero',
                 operatorName: opName,
               });
             }
+          } else if (nextQty > 0 && updated.autoEightySixed) {
+            updated.available = true;
+            updated.autoEightySixed = false;
+            newLogs.push({
+              id: `slog-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              timestamp: nowIso,
+              menuItemId: updated.id,
+              itemName: updated.name,
+              change: 0,
+              balanceAfter: nextQty,
+              reason: 'back_in_stock',
+              note: 'Back in stock',
+              operatorName: opName,
+            });
           }
-          return updated;
-        });
-
-        writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(nextItems));
-        pushCatalog(categories, nextItems, modifierGroups);
-        const stockMap: Record<string, any> = {};
-        for (const m of nextItems) {
-          stockMap[m.name.trim().toLowerCase()] = {
-            trackStock: m.trackStock,
-            stockOnHand: m.stockOnHand,
-            parLevel: m.parLevel,
-            lowStockAt: m.lowStockAt,
-            autoEightySixed: m.autoEightySixed,
-          };
         }
-        pushState('inventoryStock', stockMap);
-        return nextItems;
+        return updated;
       });
+
+      setMenuItemsState(nextItems);
+      writeKey(STORAGE_KEYS.MENU_ITEMS, JSON.stringify(nextItems));
+      pushCatalog(categories, nextItems, modifierGroups);
+      const stockMap: Record<string, any> = {};
+      for (const m of nextItems) {
+        stockMap[m.name.trim().toLowerCase()] = {
+          trackStock: m.trackStock,
+          stockOnHand: m.stockOnHand,
+          parLevel: m.parLevel,
+          lowStockAt: m.lowStockAt,
+          autoEightySixed: m.autoEightySixed,
+        };
+      }
+      pushState('inventoryStock', stockMap);
 
       if (newLogs.length > 0) {
         setStockLogState((prevLog) => {
@@ -956,7 +965,7 @@ export function useStorage() {
       }
       refreshStorageBytes();
     },
-    [activeOperator, refreshStorageBytes]
+    [menuItems, categories, modifierGroups, activeOperator, refreshStorageBytes]
   );
 
   const bumpLinesFn = useCallback(
@@ -965,48 +974,46 @@ export function useStorage() {
       const idSet = new Set(lineIds);
       let becameReady: Order | null = null;
 
-      setOrdersState((prev) => {
-        const next = prev.map((o) => {
-          if (o.id !== orderId) return o;
-          const nextLines = o.lines.map((l) =>
-            idSet.has(l.id) ? { ...l, bumpedAt: nowIso } : l
-          );
-          const sentNonVoided = nextLines.filter((l) => l.sent && !l.voided);
-          const allBumped = sentNonVoided.length > 0 && sentNonVoided.every((l) => l.bumpedAt !== null);
-          const anyBumped = sentNonVoided.some((l) => l.bumpedAt !== null);
-          let nextStatus = o.serviceStatus;
-          const nextTimeline = [...o.timeline];
+      const nextOrders = orders.map((o) => {
+        if (o.id !== orderId) return o;
+        const nextLines = o.lines.map((l) =>
+          idSet.has(l.id) ? { ...l, bumpedAt: nowIso } : l
+        );
+        const sentNonVoided = nextLines.filter((l) => l.sent && !l.voided);
+        const allBumped = sentNonVoided.length > 0 && sentNonVoided.every((l) => l.bumpedAt !== null);
+        const anyBumped = sentNonVoided.some((l) => l.bumpedAt !== null);
+        let nextStatus = o.serviceStatus;
+        const nextTimeline = [...o.timeline];
 
-          if (allBumped && (o.serviceStatus === 'sent' || o.serviceStatus === 'preparing')) {
-            nextStatus = 'ready';
-            nextTimeline.push({
-              timestamp: nowIso,
-              description: 'Kitchen marked all items ready',
-              operatorName: activeOperator?.name || 'Kitchen',
-            });
-          } else if (anyBumped && o.serviceStatus === 'sent') {
-            nextStatus = 'preparing';
-            nextTimeline.push({
-              timestamp: nowIso,
-              description: 'Kitchen started preparation',
-              operatorName: activeOperator?.name || 'Kitchen',
-            });
-          }
+        if (allBumped && (o.serviceStatus === 'sent' || o.serviceStatus === 'preparing')) {
+          nextStatus = 'ready';
+          nextTimeline.push({
+            timestamp: nowIso,
+            description: 'Kitchen marked all items ready',
+            operatorName: activeOperator?.name || 'Kitchen',
+          });
+        } else if (anyBumped && o.serviceStatus === 'sent') {
+          nextStatus = 'preparing';
+          nextTimeline.push({
+            timestamp: nowIso,
+            description: 'Kitchen started preparation',
+            operatorName: activeOperator?.name || 'Kitchen',
+          });
+        }
 
-          const updated = { ...o, lines: nextLines, serviceStatus: nextStatus, timeline: nextTimeline };
-          if (nextStatus === 'ready' && o.serviceStatus !== 'ready') {
-            becameReady = updated;
-          }
-          return updated;
-        });
-        writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(next));
-        return next;
+        const updated = { ...o, lines: nextLines, serviceStatus: nextStatus, timeline: nextTimeline };
+        if (nextStatus === 'ready' && o.serviceStatus !== 'ready') {
+          becameReady = updated;
+        }
+        return updated;
       });
 
+      setOrdersState(nextOrders);
+      writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(nextOrders));
       refreshStorageBytes();
       return becameReady as Order | null;
     },
-    [activeOperator, refreshStorageBytes]
+    [orders, activeOperator, refreshStorageBytes]
   );
 
   const unbumpLinesFn = useCallback(
@@ -1274,6 +1281,15 @@ export function useStorage() {
           });
         }
 
+        const knownCustomers: Customer[] = Array.isArray(stateRes.customers)
+          ? stateRes.customers
+          : customers;
+        const phoneToCustomer = new Map<string, Customer>();
+        for (const c of knownCustomers) {
+          const tail = (c.phone || '').replace(/\D/g, '').slice(-10);
+          if (tail.length === 10) phoneToCustomer.set(tail, c);
+        }
+
         setOrdersState((prev) => {
           const byId = new Map<string, Order>();
           const uuidToLocalId = new Map<string, string>();
@@ -1309,18 +1325,35 @@ export function useStorage() {
 
             if (!dirtyIds.has(co.id) && !dirtyIds.has(targetKey)) {
               const existing = byId.get(targetKey);
+              const coTail = (co.customerPhone || '').replace(/\D/g, '').slice(-10);
+              const matchedCustomer = coTail.length === 10 ? phoneToCustomer.get(coTail) : undefined;
               byId.set(
                 targetKey,
                 existing
                   ? {
                       ...existing,
-                      serviceStatus: co.serviceStatus,
-                      paymentStatus: co.paymentStatus,
+                      customerId: existing.customerId ?? matchedCustomer?.id ?? null,
+                      customerName: existing.customerName || co.customerName || matchedCustomer?.name || null,
+                      customerPhone: existing.customerPhone || co.customerPhone || matchedCustomer?.phone || null,
+                      serviceStatus:
+                        existing.serviceStatus === 'closed' && co.serviceStatus !== 'canceled'
+                          ? 'closed'
+                          : co.serviceStatus,
+                      closedAt: existing.closedAt || co.closedAt,
+                      paymentStatus:
+                        existing.paymentStatus === 'refunded' || existing.paymentStatus === 'partially_refunded'
+                          ? existing.paymentStatus
+                          : co.paymentStatus,
                       totalDueCents: co.totalDueCents || existing.totalDueCents,
                       amountPaidCents: Math.max(existing.amountPaidCents, co.amountPaidCents),
                       payments: co.payments.length > 0 ? co.payments : existing.payments,
                     }
-                  : co
+                  : {
+                      ...co,
+                      customerId: co.customerId ?? matchedCustomer?.id ?? null,
+                      customerName: co.customerName || matchedCustomer?.name || null,
+                      customerPhone: co.customerPhone || matchedCustomer?.phone || null,
+                    }
               );
             }
           }

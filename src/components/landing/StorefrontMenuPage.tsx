@@ -35,7 +35,7 @@ interface StorefrontMenuPageProps {
   session: BackendSession | null;
   initialAddSlug?: string | null;
   openCartInitially?: boolean;
-  onLogout: () => void;
+  onLogout: (skipConfirm?: boolean) => void;
 }
 
 interface RemoteDeliveryConfig {
@@ -521,7 +521,11 @@ export function StorefrontMenuPage({
 
   const totalItems = cart.reduce((s, c) => s + c.qty, 0);
   const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
-  const gst = Math.round(subtotal * 0.05);
+  const outletGstRate =
+    remoteOutlet && typeof (remoteOutlet as any).default_gst_rate === 'number'
+      ? Math.max(0, Number((remoteOutlet as any).default_gst_rate))
+      : 5;
+  const gst = Math.round(subtotal * (outletGstRate / 100));
 
   const deliveryCfg = remoteOutlet?.delivery || {
     lat: null,
@@ -658,8 +662,8 @@ export function StorefrontMenuPage({
           source: 'WEB',
           lines: backendLines,
           pay_online: false,
-          payment_method: paymentMethod,
-          upi_ref: upiRef.trim(),
+          payment_method: isDineInTable ? 'DINE_IN' : paymentMethod,
+          upi_ref: isDineInTable ? '' : upiRef.trim(),
           customer_lat: isDineInTable ? null : (customerCoords?.lat ?? null),
           customer_lng: isDineInTable ? null : (customerCoords?.lng ?? null),
           delivery_address: isDineInTable ? `Dine-In · ${cleanTableLabel}` : deliveryAddress.trim(),
@@ -685,8 +689,8 @@ export function StorefrontMenuPage({
         cafeSlug: activeSlug,
         cafeName: cafeDisplayName,
         createdAt: new Date().toISOString(),
-        status: paymentMethod === 'COD' ? 'PENDING_ACCEPT' : 'CONFIRMED',
-        paymentMethod,
+        status: 'PENDING_ACCEPT',
+        paymentMethod: isDineInTable ? 'DINE_IN' : paymentMethod,
         total: Number(data?.total) || grandTotal,
         address: deliveryAddress.trim(),
         phone: phoneDigits,
@@ -1920,7 +1924,7 @@ export function StorefrontMenuPage({
                                     if (!res.ok) throw new Error(data?.detail || 'Could not delete account.');
                                     setConfirmDeleteOpen(false);
                                     setAccountOpen(false);
-                                    onLogout();
+                                    onLogout(true);
                                   } catch (err: any) {
                                     setPrivacyMsg(err?.message || 'Unable to delete account.');
                                   } finally {
@@ -1975,10 +1979,9 @@ export function StorefrontMenuPage({
                         <button
                           type="button"
                           onClick={() => {
-                            clearStorefrontCart();
-                            setCart({});
+                            clearCart();
                             setCustomerPhone('');
-                            const cleared = saveCustomerProfile({ defaultPhone: '', addresses: [] }, profileUserKey);
+                            const cleared = saveCustomerProfile({ defaultPhone: '', addresses: [], orders: [] }, profileUserKey);
                             setProfile(cleared);
                             setPrivacyMsg('Cleared saved guest phone, addresses, and cart on this device.');
                           }}

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
-from ..models import DiningTable, Kot, MenuItem, Order, Role
+from ..models import DiningTable, Kot, MenuItem, Order, OrderStatus, Role
 from ..security import Ctx, roles
 from ..services.fcm import send_push_order_update
 from ..services.hub import hub
@@ -39,9 +39,11 @@ def list_active_kots(ctx: Ctx = Depends(kitchen_or_owner), db: Session = Depends
     out = []
     for k in kots:
         o = orders.get(k.order_id)
-        if not o:
+        if not o or o.status in (OrderStatus.CANCELLED, OrderStatus.REJECTED, OrderStatus.PAID):
             continue
         items = [i for i in o.items if i.kot_id == k.id and not i.is_void]
+        if not items:
+            continue
         out.append({
             "id": str(k.id),
             "kot_no": k.kot_no,
@@ -73,6 +75,7 @@ async def update_kot_status(
     kot = db.scalar(select(Kot).where(Kot.id == kot_id, Kot.outlet_id == ctx.outlet_id))
     if not kot:
         raise HTTPException(404, "KOT not found")
+    prev_status = kot.status
     kot.status = p.status
     o = db.get(Order, kot.order_id)
     table = db.get(DiningTable, o.table_id) if o and o.table_id else None
@@ -87,16 +90,15 @@ async def update_kot_status(
         "status": kot.status,
     }
     await hub.emit(ctx.outlet_id, "kds.updated", payload)
-    if p.status == "READY":
+    if p.status == "READY" and prev_status != "READY" and o and o.status not in (OrderStatus.CANCELLED, OrderStatus.REJECTED):
         await hub.emit(ctx.outlet_id, "kds.ready", payload)
-        if o and o.source == "WHATSAPP" and o.customer_phone:
+        if o.source == "WHATSAPP" and o.customer_phone:
             await send_wa_order_ready(db, o)
-        if o:
-            await send_push_order_update(
-                db, o,
-                title=f"Order Ready! (#{str(o.id)[:8].upper()}) 🔥",
-                body="Your freshly prepared Urban Crave order is ready!",
-            )
+        await send_push_order_update(
+            db, o,
+            title=f"Order Ready! (#{str(o.id)[:8].upper()}) 🔥",
+            body="Your freshly prepared Urban Crave order is ready!",
+        )
     return payload
 
 

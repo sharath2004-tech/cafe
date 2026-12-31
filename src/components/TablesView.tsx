@@ -298,7 +298,11 @@ export function TablesView({
       seatedAt: transferringTable.seatedAt || now,
     };
 
-    onUpdateTablesBatch([updatedSource, updatedTarget]);
+    onUpdateTablesBatch(
+      tables.map((t) =>
+        t.id === updatedSource.id ? updatedSource : t.id === updatedTarget.id ? updatedTarget : t
+      )
+    );
 
     // 3. Update order record with new table number and audit log entry
     if (sourceOrder) {

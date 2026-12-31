@@ -241,8 +241,8 @@ async def place_order(slug: str, p: PublicOrderIn, request: Request, db: Session
         new_items_added.append(oi)
     t = compute_totals(
         [{"qty": i.qty, "unit_price": i.unit_price, "tax_rate": i.tax_rate, "is_void": i.is_void} for i in order.items],
-        "FLAT",
-        0,
+        order.discount_type or "FLAT",
+        float(order.discount_value or 0),
     )
     dcfg = _delivery_config(outlet)
     delivery_fee = 0.0
@@ -277,7 +277,7 @@ async def place_order(slug: str, p: PublicOrderIn, request: Request, db: Session
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post("https://api.razorpay.com/v1/orders",
                              auth=(settings.razorpay_key_id, settings.razorpay_key_secret),
-                             json={"amount": int(order.total * 100), "currency": "INR", "receipt": str(oid)[:30]})
+                             json={"amount": int(round(float(order.total) * 100)), "currency": "INR", "receipt": str(oid)[:30]})
         if r.status_code >= 400:
             raise HTTPException(502, "Payment gateway error")
         order.razorpay_order_id = r.json()["id"]
@@ -330,10 +330,10 @@ def update_customer_profile(p: CustomerProfileIn, ctx: Ctx = Depends(current_ctx
     if not u:
         raise HTTPException(404, "User not found")
     raw_phone = p.default_phone.strip()[:25]
-    u.profile_data = {
-        "default_phone": raw_phone,
-        "addresses": p.addresses[:20],
-    }
+    existing_pdata = dict(u.profile_data) if isinstance(u.profile_data, dict) else {}
+    existing_pdata["default_phone"] = raw_phone
+    existing_pdata["addresses"] = p.addresses[:20]
+    u.profile_data = existing_pdata
     norm = normalize_e164(raw_phone)
     if norm and not u.phone:
         other = find_user_by_phone(db, norm, include_profile_fallback=False)
@@ -357,10 +357,6 @@ def customer_my_orders(slug: str, ctx: Ctx = Depends(current_ctx), db: Session =
     }
     for tail in phone_tails:
         conds.append(Order.customer_phone.like(f"%{tail}"))
-    if ctx.user.name and ctx.user.name.strip():
-        conds.append(
-            (Order.source.in_(["WEB", "WHATSAPP"])) & (func.lower(Order.customer_name) == ctx.user.name.strip().lower())
-        )
     rows = db.scalars(
         select(Order)
         .options(selectinload(Order.items), selectinload(Order.table))
@@ -459,5 +455,9 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
             o.payments = [{"mode": "UPI", "amount": float(o.total), "ref": pay["id"]}]
             db.commit()
             t = db.get(DiningTable, o.table_id) if o.table_id else None
-            await hub.emit(o.outlet_id, "order.new", announce(o, t.label if t else None))
+            await hub.emit(
+                o.outlet_id,
+                "order.new",
+                announce(o, t.label if t else None, o.payment_method or "UPI", o.delivery_address or "", o.upi_ref or ""),
+            )
     return {"ok": True}

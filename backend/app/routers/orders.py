@@ -99,8 +99,8 @@ def upsert_order(db: Session, ctx: Ctx, p: OrderIn) -> Order:
                   created_at=p.created_at or datetime.now(timezone.utc))
         db.add(o)
         db.flush()
-    if o.status in (OrderStatus.PAID, OrderStatus.CANCELLED) and p.status == o.status:
-        return o  # already final; replay is a no-op
+    if o.status in (OrderStatus.PAID, OrderStatus.CANCELLED, OrderStatus.REJECTED):
+        return o  # already final; stale offline replay is a no-op
 
     # KOTs
     have_kots = {k.id for k in db.scalars(select(Kot).where(Kot.order_id == o.id))}
@@ -123,27 +123,36 @@ def upsert_order(db: Session, ctx: Ctx, p: OrderIn) -> Order:
                 raise HTTPException(409, "Item ID conflict")
             row = OrderItem(id=it.id, outlet_id=oid, order_id=o.id)
             o.items.append(row)
+        existing_kot_id = row.kot_id
         became_void = it.is_void and not row.is_void
-        if became_void and (row.kot_id or it.kot_id):
+        if became_void and (existing_kot_id or it.kot_id):
             if it.id not in reasons:
                 raise HTTPException(422, f"Reason required to void '{it.name}' after KOT")
-            db.add(VoidLog(outlet_id=oid, order_id=o.id, order_item_id=it.id, item_name=it.name,
-                           qty=it.qty, amount=it.unit_price * it.qty, reason=reasons[it.id],
+            logged_qty = row.qty if row.qty is not None else it.qty
+            logged_price = float(row.unit_price) if row.unit_price is not None else float(it.unit_price)
+            db.add(VoidLog(outlet_id=oid, order_id=o.id, order_item_id=it.id, item_name=row.name or it.name,
+                           qty=logged_qty, amount=logged_price * logged_qty, reason=reasons[it.id],
                            user_id=ctx.user.id))
-        row.menu_item_id, row.kot_id = it.menu_item_id, it.kot_id
+        row.menu_item_id = it.menu_item_id
+        row.kot_id = existing_kot_id or it.kot_id
         row.name, row.variant, row.addons = it.name, it.variant, it.addons
         # price/qty of a KOT-sent item are immutable (only voidable)
-        if not row.kot_id or row.qty is None:
+        if not existing_kot_id or row.qty is None:
             row.qty, row.unit_price, row.tax_rate = it.qty, it.unit_price, it.tax_rate
         row.is_void = it.is_void
+
+    prev_extra_fees = 0.0
+    if o.source in ("WEB", "WHATSAPP") and o.total is not None and o.subtotal is not None:
+        base_prev = float(o.subtotal) - float(o.discount_amount or 0) + float(o.tax_amount or 0)
+        prev_extra_fees = round(max(0.0, float(o.total) - base_prev), 2)
 
     o.table_id, o.order_type = p.table_id, p.order_type
     o.customer_name, o.customer_phone = p.customer_name, p.customer_phone
     o.discount_type, o.discount_value = p.discount_type, p.discount_value
     t = compute_totals([{"qty": i.qty, "unit_price": i.unit_price, "tax_rate": i.tax_rate,
                          "is_void": i.is_void} for i in o.items], p.discount_type, p.discount_value)
-    o.subtotal, o.discount_amount, o.tax_amount, o.total = (
-        t["subtotal"], t["discount_amount"], t["tax_amount"], t["total"])
+    o.subtotal, o.discount_amount, o.tax_amount = t["subtotal"], t["discount_amount"], t["tax_amount"]
+    o.total = round(float(t["total"]) + prev_extra_fees, 2)
     o.status = p.status
     if p.bill_no and not o.bill_no:
         o.bill_no = p.bill_no
@@ -155,8 +164,8 @@ def upsert_order(db: Session, ctx: Ctx, p: OrderIn) -> Order:
         paid = round(sum(float(x.get("amount", 0)) for x in p.payments), 2)
         if paid <= 0 and float(o.total) > 0:
             raise HTTPException(422, f"Payments ({paid}) do not match total ({o.total})")
-        if paid > 0 and abs(paid - float(o.total)) > 0.5:
-            o.total = paid
+        if float(o.total) > 0 and abs(paid - float(o.total)) > 0.5:
+            raise HTTPException(422, f"Payments ({paid}) do not match total ({o.total})")
         o.payments, o.paid_at = p.payments, o.paid_at or datetime.now(timezone.utc)
     return o
 
@@ -243,7 +252,23 @@ async def accept(order_id: uuid.UUID, kot_id: uuid.UUID | None = None,
 async def reject(order_id: uuid.UUID, reason: str = "",
                  ctx: Ctx = Depends(roles(Role.OWNER, Role.CAFE_ADMIN, Role.CASHIER)), db: Session = Depends(get_db)):
     o = _get_pending(db, ctx, order_id)
-    o.status = OrderStatus.REJECTED
+    has_accepted_items = any(i.kot_id is not None and not i.is_void for i in o.items)
+    if has_accepted_items:
+        # Running table tab: reject only the newly added un-KOT'd items and keep the active tab RUNNING
+        for i in o.items:
+            if i.kot_id is None and not i.is_void:
+                i.is_void = True
+        t = compute_totals(
+            [{"qty": i.qty, "unit_price": i.unit_price, "tax_rate": i.tax_rate, "is_void": i.is_void} for i in o.items],
+            o.discount_type or "FLAT",
+            float(o.discount_value or 0),
+        )
+        o.subtotal, o.discount_amount, o.tax_amount, o.total = (
+            t["subtotal"], t["discount_amount"], t["tax_amount"], t["total"],
+        )
+        o.status = OrderStatus.RUNNING
+    else:
+        o.status = OrderStatus.REJECTED
     db.commit()
     await hub.emit(ctx.outlet_id, "order.updated", _serialize(o))
     if o.source == "WHATSAPP" and o.customer_phone:

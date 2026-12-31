@@ -96,6 +96,7 @@ export function closedOrdersInRange(
 ): Order[] {
   return allOrders.filter((o) => {
     if (o.serviceStatus !== 'closed') return false;
+    if (o.paymentStatus === 'unpaid') return false;
     const dk = orderBusinessDateKey(o);
     return dk >= fromKey && dk <= toKey;
   });
@@ -194,11 +195,13 @@ export function computePeriodReport(
     }
 
     const openHour = new Date(o.openedAt).getHours();
-    const hBucket = hourlyMap.get(openHour);
-    if (hBucket) {
-      hBucket.netCents += orderNet;
-      hBucket.checks += 1;
+    let hBucket = hourlyMap.get(openHour);
+    if (!hBucket) {
+      hBucket = { netCents: 0, checks: 0 };
+      hourlyMap.set(openHour, hBucket);
     }
+    hBucket.netCents += orderNet;
+    hBucket.checks += 1;
 
     for (const l of o.lines) {
       if (l.voided) {

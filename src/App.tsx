@@ -527,17 +527,24 @@ export function App() {
     return true;
   };
 
-  const handleCloseOrder = (order: Order) => {
+  const handleCloseOrder = (order: Order, opts?: { isPayLater?: boolean }) => {
     const nowIso = new Date().toISOString();
+    const attachedCustomer = order.customerId
+      ? customers.find((c) => c.id === order.customerId)
+      : undefined;
+    const dueCents = Math.max(0, order.totalDueCents - order.amountPaidCents);
     const closedOrder: Order = {
       ...order,
+      customerPhone: order.customerPhone || attachedCustomer?.phone || null,
       serviceStatus: 'closed',
       closedAt: nowIso,
       timeline: [
         ...order.timeline,
         {
           timestamp: nowIso,
-          description: 'Order closed and finalized',
+          description: opts?.isPayLater
+            ? `Saved as Due (Pay Later) — ${formatCents(dueCents)}`
+            : 'Order closed and finalized',
           operatorName: activeOperator.name,
         },
       ],
@@ -559,7 +566,14 @@ export function App() {
       }
     }
 
-    showToast(`Order ${order.orderNumber} closed. Table set to Needs cleaning.`, 'success');
+    if (!opts?.isPayLater) {
+      showToast(
+        order.type === 'dine_in' && order.tableNumber !== null
+          ? `Order ${order.orderNumber} closed. Table set to Needs cleaning.`
+          : `Order ${order.orderNumber} closed.`,
+        'success'
+      );
+    }
     const newDraft = createDraftOrder('dine_in', null, 2);
     setCurrentOrder(newDraft);
     setCurrentRegisterOrderId(newDraft.id);
@@ -580,7 +594,7 @@ export function App() {
     waitlistId?: string;
   }) => {
     const table = tables.find((t) => t.number === params.tableNumber);
-    if (!table || table.status !== 'available') {
+    if (!table || (table.status !== 'available' && !(table.status === 'seated' && !table.currentOrderId))) {
       showToast(`Table ${params.tableNumber} is already occupied.`, 'error');
       return;
     }
@@ -848,7 +862,7 @@ export function App() {
             session={cloudSession}
             initialAddSlug={route.addSlug}
             openCartInitially={Boolean(route.openCart)}
-            onLogout={() => requestLogoutCloud(false)}
+            onLogout={(skipConfirm) => (skipConfirm ? performLogoutCloud(false) : requestLogoutCloud(false))}
           />
         </Suspense>
         {logoutConfirmModalNode}
@@ -985,7 +999,24 @@ export function App() {
               activeOperator={activeOperator}
               currentShift={currentShift}
               onSelectOrderForRegister={handleSelectOrderForRegister}
-              onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
+              onUpdateOrder={(ord) => {
+                const s = saveOrder(ord);
+                markOrderDirty(s);
+                syncDirtyOrders(settings).catch(() => undefined);
+                if (s.serviceStatus === 'canceled' && s.tableNumber !== null) {
+                  const tbl = tables.find((t) => t.number === s.tableNumber && t.currentOrderId === s.id);
+                  if (tbl) {
+                    saveTable({
+                      ...tbl,
+                      status: 'available',
+                      currentOrderId: null,
+                      currentGuestCount: null,
+                      seatedAt: null,
+                    });
+                  }
+                }
+                return s;
+              }}
               onOpenReceipt={(ord) => setReceiptOrder(ord)}
               onRefreshCloud={() => hydrateFromCloud().catch(() => undefined)}
               onShowToast={showToast}
@@ -1021,7 +1052,12 @@ export function App() {
               settings={settings}
               onUpdateTable={(t) => saveTable(t)}
               onUpdateTablesBatch={(batch) => saveTablesBatch(batch)}
-              onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
+              onUpdateOrder={(ord) => {
+                const s = saveOrder(ord);
+                markOrderDirty(s);
+                syncDirtyOrders(settings).catch(() => undefined);
+                return s;
+              }}
               onSeatParty={handleSeatParty}
               onOpenOrderInRegister={handleSelectOrderForRegister}
               onShowToast={showToast}
@@ -1090,7 +1126,12 @@ export function App() {
               settings={settings}
               activeOperator={activeOperator}
               onSaveCustomer={(c) => saveCustomer(c)}
-              onUpdateOrder={(ord) => { const s = saveOrder(ord); markOrderDirty(s); return s; }}
+              onUpdateOrder={(ord) => {
+                const s = saveOrder(ord);
+                markOrderDirty(s);
+                syncDirtyOrders(settings).catch(() => undefined);
+                return s;
+              }}
               onStartOrderForCustomer={handleStartOrderForCustomer}
               onViewOrderDetail={(ord) => setReceiptOrder(ord)}
               onShowToast={showToast}

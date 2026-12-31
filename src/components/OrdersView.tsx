@@ -434,9 +434,16 @@ export function OrdersView({
     }
   };
 
-  const renderPaymentBadge = (status: PaymentStatus) => {
+  const renderPaymentBadge = (status: PaymentStatus, isClosed = false) => {
     switch (status) {
       case 'unpaid':
+        if (isClosed) {
+          return (
+            <span className="px-2 py-0.5 rounded text-[12px] font-semibold bg-[#FFF2D1] text-[#825400] border border-[#825400]/30">
+              Due (Pay Later)
+            </span>
+          );
+        }
         return (
           <span className="px-2 py-0.5 rounded text-[12px] font-semibold bg-[#FDECEC] text-[#AD3030] border border-[#AD3030]/20">
             Unpaid
@@ -906,7 +913,7 @@ export function OrdersView({
                     </div>
                     <div className="flex items-center gap-1.5">
                       {renderStatusBadge(order.serviceStatus)}
-                      {renderPaymentBadge(order.paymentStatus)}
+                      {renderPaymentBadge(order.paymentStatus, order.serviceStatus === 'closed')}
                     </div>
                   </div>
 
@@ -1006,7 +1013,7 @@ export function OrdersView({
                         {itemCount}
                       </td>
                       <td className="p-3.5">{renderStatusBadge(order.serviceStatus)}</td>
-                      <td className="p-3.5">{renderPaymentBadge(order.paymentStatus)}</td>
+                      <td className="p-3.5">{renderPaymentBadge(order.paymentStatus, order.serviceStatus === 'closed')}</td>
                       <td className="p-3.5 text-right font-bold tabular-nums text-[#2B1B12]">
                         {formatCents(order.totalDueCents)}
                       </td>
@@ -1091,7 +1098,7 @@ export function OrdersView({
                   Order {selectedOrder.orderNumber}
                 </span>
                 {renderStatusBadge(selectedOrder.serviceStatus)}
-                {renderPaymentBadge(selectedOrder.paymentStatus)}
+                {renderPaymentBadge(selectedOrder.paymentStatus, selectedOrder.serviceStatus === 'closed')}
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}

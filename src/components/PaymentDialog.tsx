@@ -577,7 +577,8 @@ export function PaymentDialog({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!order.customerId) {
+                    const hasPhone = (order.customerPhone || '').replace(/\D/g, '').length >= 10;
+                    if (!order.customerId && !hasPhone) {
                       setErrorMessage('Attach a customer (with mobile number) to this order first to keep it as Due (Pay Later).');
                       return;
                     }

@@ -287,7 +287,11 @@ export function BillReviewModal({
                         value={li.quantity}
                         onChange={(e) => {
                           const qty = Number(e.target.value);
-                          updateLine(idx, { quantity: qty, line_total: Number((qty * li.unit_price).toFixed(2)) });
+                          const nextPatch: Partial<BillLineItemRecord> = { quantity: qty };
+                          if (li.unit_price > 0) {
+                            nextPatch.line_total = Number((qty * li.unit_price).toFixed(2));
+                          }
+                          updateLine(idx, nextPatch);
                         }}
                         className="w-16 h-8 px-2 bg-white border border-[#DEDFD8] rounded tabular-nums"
                       />
@@ -302,7 +306,11 @@ export function BillReviewModal({
                         step="0.01"
                         title="Line Total ₹"
                         value={li.line_total}
-                        onChange={(e) => updateLine(idx, { line_total: Number(e.target.value) })}
+                        onChange={(e) => {
+                          const total = Number(e.target.value);
+                          const unitPrice = li.quantity > 0 ? Number((total / li.quantity).toFixed(2)) : 0;
+                          updateLine(idx, { line_total: total, unit_price: unitPrice });
+                        }}
                         className="w-20 h-8 px-2 bg-white border border-[#DEDFD8] rounded font-semibold tabular-nums"
                       />
                       <button type="button" onClick={() => removeLine(idx)} className="text-[#AD3030] p-1 cursor-pointer">

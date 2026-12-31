@@ -255,7 +255,7 @@ function mapOrderToBackend(o: Order, settings: RestaurantSettings) {
       ? 'CANCELLED'
       : o.paymentStatus === 'paid' || (o.payments.length > 0 && o.amountPaidCents >= o.totalDueCents)
       ? 'PAID'
-      : o.serviceStatus === 'closed' || o.serviceStatus === 'ready' || o.serviceStatus === 'served'
+      : o.serviceStatus === 'closed'
       ? 'BILLED'
       : 'RUNNING';
 
@@ -590,7 +590,7 @@ export function mapBackendOrderToPosOrder(
       station: 'grill' as const,
       addedAt: r?.created_at || now,
       sent: true,
-      sentAt: now,
+      sentAt: r?.created_at || now,
       bumpedAt: null,
       voided: Boolean(i.is_void),
       voidReason: null,
@@ -609,7 +609,7 @@ export function mapBackendOrderToPosOrder(
 
   const statusMap: Record<string, Order['serviceStatus']> = {
     RUNNING: 'sent',
-    BILLED: 'served',
+    BILLED: 'closed',
     PAID: 'closed',
     CANCELLED: 'canceled',
     REJECTED: 'canceled',

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Category, DiningTable, MenuItem, Order, Outlet, OutletState, Role, User
+from ..models import Category, DiningTable, MenuItem, Order, OrderStatus, Outlet, OutletState, Role, User
 from ..security import Ctx, roles, tenant_ctx
 from ..services.fcm import send_push_table_assigned
 from ..services.hub import hub
@@ -155,6 +155,10 @@ async def sync_catalog(p: CatalogSyncIn, ctx: Ctx = Depends(manager), db: Sessio
         row.price, row.tax_rate = it.price, it.tax_rate
         row.variants, row.addons = it.variants, it.addons
         row.image_url, row.available = it.image_url, it.available
+    # Mark removed POS items unavailable so they don't stay live on Storefront/WhatsApp
+    for old_code, old_row in existing_items.items():
+        if old_code not in used_codes:
+            old_row.available = False
     db.commit()
     await hub.emit(ctx.outlet_id, "state.updated", {"key": "menu"})
     return {"ok": True, "items": len(p.items)}
@@ -237,13 +241,18 @@ def get_all_state(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db))
             "createdAt": u.created_at.isoformat() if u.created_at else None,
         })
 
-    # Add customers who placed phone/web orders with a phone number
+    # Add customers who placed phone/web orders with a phone number (aggregating repeat orders)
     order_rows = db.scalars(
         select(Order)
         .where(Order.outlet_id == ctx.outlet_id, Order.customer_name != "")
         .order_by(Order.created_at.desc())
         .limit(300)
     ).all()
+    by_phone_ref: dict[str, dict[str, Any]] = {}
+    for c in merged_customers:
+        cph = "".join(ch for ch in str(c.get("phone") or "") if ch.isdigit())[-10:]
+        if cph:
+            by_phone_ref[cph] = c
     for o in order_rows:
         ph_raw = (o.customer_phone or "").strip()
         ph = "".join(ch for ch in ph_raw if ch.isdigit())[-10:]
@@ -251,12 +260,24 @@ def get_all_state(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db))
         nm = nm_raw.lower()
         if not nm_raw or nm in ("walk-in guest", "guest customer", "online guest"):
             continue
-        if (ph and ph in seen_phones) or (not ph and nm in seen_names):
+        order_cents = int(round(float(o.total or 0) * 100)) if o.status not in (OrderStatus.CANCELLED, OrderStatus.REJECTED) else 0
+        if ph and ph in by_phone_ref:
+            rec = by_phone_ref[ph]
+            if str(rec.get("id", "")).startswith(("ord-cust-", "user-")):
+                rec["orderCount"] = int(rec.get("orderCount") or 0) + 1
+                rec["totalOrdersCount"] = int(rec.get("totalOrdersCount") or 0) + 1
+                rec["netPaidCents"] = int(rec.get("netPaidCents") or 0) + order_cents
+                rec["totalSpendCents"] = int(rec.get("totalSpendCents") or 0) + order_cents
+                if not rec.get("lastVisit") and o.created_at:
+                    rec["lastVisit"] = o.created_at.isoformat()
+                    rec["lastVisitAt"] = o.created_at.isoformat()
+            continue
+        if not ph and nm in seen_names:
             continue
         if ph:
             seen_phones.add(ph)
         seen_names.add(nm)
-        merged_customers.append({
+        rec = {
             "id": f"ord-cust-{ph or o.id}",
             "name": nm_raw,
             "phone": ph_raw,
@@ -264,12 +285,15 @@ def get_all_state(ctx: Ctx = Depends(tenant_ctx), db: Session = Depends(get_db))
             "serviceNotes": "Online order customer",
             "orderCount": 1,
             "totalOrdersCount": 1,
-            "netPaidCents": int(round(float(o.total or 0) * 100)),
-            "totalSpendCents": int(round(float(o.total or 0) * 100)),
+            "netPaidCents": order_cents,
+            "totalSpendCents": order_cents,
             "lastVisit": o.created_at.isoformat() if o.created_at else None,
             "lastVisitAt": o.created_at.isoformat() if o.created_at else None,
             "createdAt": o.created_at.isoformat() if o.created_at else None,
-        })
+        }
+        merged_customers.append(rec)
+        if ph:
+            by_phone_ref[ph] = rec
 
     out["customers"] = merged_customers
     return out

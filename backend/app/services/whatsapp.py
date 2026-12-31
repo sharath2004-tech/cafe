@@ -43,6 +43,8 @@ async def _post(phone_number_id: str, payload: dict) -> bool:
 
 def normalize_phone(p: str) -> str:
     d = "".join(ch for ch in p if ch.isdigit())
+    if len(d) == 11 and d.startswith("0"):
+        d = d[1:]
     return d if len(d) > 10 else "91" + d
 
 
@@ -159,7 +161,23 @@ async def send_wa_confirmation(db, order: Order):
                          {"type": "text", "text": f"{float(order.total):.2f}"}]}]}})
 
 
+_wa_opted_out_tails: set[str] = set()
+
+
+def set_wa_opt_out(phone: str, opted_out: bool) -> None:
+    tail = "".join(ch for ch in (phone or "") if ch.isdigit())[-10:]
+    if not tail:
+        return
+    if opted_out:
+        _wa_opted_out_tails.add(tail)
+    else:
+        _wa_opted_out_tails.discard(tail)
+
+
 def _is_wa_opted_out(db, phone: str) -> bool:
+    tail = "".join(ch for ch in (phone or "") if ch.isdigit())[-10:]
+    if tail and tail in _wa_opted_out_tails:
+        return True
     from .identity import find_user_by_phone
     matched = find_user_by_phone(db, phone, include_profile_fallback=True, customer_only_fallback=True)
     return bool(matched and isinstance(matched.profile_data, dict) and matched.profile_data.get("whatsapp_opt_in") is False)

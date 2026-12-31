@@ -301,6 +301,10 @@ async def _finalize_wa_order(
     db.add(order)
     db.commit()
 
+    # Clear cart immediately after commit so double-tapping payment buttons cannot create duplicate orders
+    sess["cart"] = {}
+    sess["step"] = "idle"
+
     await hub.emit(outlet.id, "order.new", {
         "id": str(order.id),
         "customer_name": order.customer_name,
@@ -315,7 +319,10 @@ async def _finalize_wa_order(
         "items": [{"name": i.name, "qty": i.qty} for i in order_items],
     })
 
-    summary, _, _ = _cart_summary(cart)
+    summary = "\n".join(
+        f"• {i.qty}× {i.name} — ₹{int(round(float(i.unit_price) * i.qty))}"
+        for i in order_items
+    )
     short_id = str(order.id)[:8].upper()
     total_int = int(round(float(order.total)))
     msg = (
@@ -544,6 +551,8 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                 if text_body.lower() in ("stop", "unsubscribe", "optout", "opt out"):
                     norm_sender = normalize_e164(sender) or sender
                     _opted_out_phones.add(norm_sender)
+                    from ..services.whatsapp import set_wa_opt_out
+                    set_wa_opt_out(norm_sender, True)
                     matched_u = find_user_by_phone(db, norm_sender, include_profile_fallback=True, customer_only_fallback=True)
                     if matched_u:
                         pdata = dict(matched_u.profile_data) if isinstance(matched_u.profile_data, dict) else {}
@@ -562,6 +571,8 @@ async def incoming(request: Request, db: Session = Depends(get_db)):
                 if text_body.lower() == "start":
                     norm_sender = normalize_e164(sender) or sender
                     _opted_out_phones.discard(norm_sender)
+                    from ..services.whatsapp import set_wa_opt_out
+                    set_wa_opt_out(norm_sender, False)
                     matched_u = find_user_by_phone(db, norm_sender, include_profile_fallback=True, customer_only_fallback=True)
                     if matched_u:
                         pdata = dict(matched_u.profile_data) if isinstance(matched_u.profile_data, dict) else {}

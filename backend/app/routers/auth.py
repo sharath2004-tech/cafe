@@ -229,6 +229,8 @@ async def register(p: RegisterIn, request: Request, db: Session = Depends(get_db
             phone = _norm_phone(p.phone)
         except ValueError:
             phone = None
+    if phone and db.scalar(select(User).where(User.phone == phone)):
+        raise HTTPException(409, "An account with this mobile number already exists. Please sign in with WhatsApp OTP.")
     u = User(
         outlet_id=cafe.id if cafe else None,
         name=p.name,
@@ -326,12 +328,15 @@ def create_cafe_staff(p: StaffCreateIn, ctx: Ctx = Depends(require_role(Role.CAF
     """CAFE_ADMIN creates CASHIER or KITCHEN staff bound automatically to their cafe_id."""
     if db.scalar(select(User).where(User.email == p.email)):
         raise HTTPException(409, "Email already in use")
+    staff_phone = p.phone.strip() if p.phone and p.phone.strip() else None
+    if staff_phone and db.scalar(select(User).where(User.phone == staff_phone)):
+        raise HTTPException(409, "Phone number already in use by another account")
     u = User(
         outlet_id=ctx.outlet_id,
         name=p.name.strip()[:100],
         username=_unique_username(db, p.email.split("@")[0]),
         email=p.email,
-        phone=p.phone.strip() if p.phone and p.phone.strip() else None,
+        phone=staff_phone,
         email_verified=True,
         auth_provider="password",
         password_hash=hash_password(p.password),
@@ -822,10 +827,18 @@ def delete_my_account(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get
             403,
             "Staff and cafe owner accounts must be deactivated by your Cafe Admin or Platform Support to preserve audit trails.",
         )
-    # Anonymize PII on historical orders (retaining anonymized tax/invoice totals for GST compliance)
+    # Anonymize PII on historical orders (both user-linked and phone-matched guest/WhatsApp orders)
+    from sqlalchemy import or_
+    from ..services.identity import phone_tail10
+    pdata = u.profile_data if isinstance(u.profile_data, dict) else {}
+    anon_conds = [Order.created_by == u.id]
+    for raw_ph in (u.phone, str(pdata.get("default_phone") or "")):
+        tail = phone_tail10(raw_ph)
+        if tail:
+            anon_conds.append(Order.customer_phone.like(f"%{tail}"))
     db.execute(
         sa_update(Order)
-        .where(Order.created_by == u.id)
+        .where(or_(*anon_conds))
         .values(
             customer_name="Deleted User",
             customer_phone="",

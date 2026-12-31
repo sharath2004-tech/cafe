@@ -817,7 +817,9 @@ export function ShiftsView({
                 <>
                   <div className="flex justify-between pt-2 border-t border-[#E3D5BE]">
                     <span className="text-[#6B584C]">Counted Cash:</span>
-                    <span className="tabular-nums font-bold">{formatCents(selectedShift.closingCountedCashCents)}</span>
+                    <span className="tabular-nums font-bold">
+                      {formatCents((selectedShift.closingCountedCashCents ?? selectedShift.countedCashCents) || 0)}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-[#6B584C]">Variance:</span>
@@ -827,9 +829,9 @@ export function ShiftsView({
                   </div>
                 </>
               )}
-              {selectedShift.closingNotes && (
+              {(selectedShift.closingNotes || selectedShift.varianceNote) && (
                 <div className="pt-2 border-t border-[#E3D5BE] text-[12px] text-[#6B584C]">
-                  <strong>Closing Notes:</strong> {selectedShift.closingNotes}
+                  <strong>Closing Notes:</strong> {selectedShift.closingNotes || selectedShift.varianceNote}
                 </div>
               )}
             </div>
