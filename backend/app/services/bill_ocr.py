@@ -34,6 +34,9 @@ Return ONLY valid JSON with no markdown fences and no extra commentary matching 
   ]
 }
 Rules:
+- Extract EVERY product / item row from the bill (both printed and handwritten Indian kirana/wholesale/supermarket receipts).
+- For every line item: if line_total is missing, compute quantity * unit_price; if unit_price is missing, compute line_total / quantity.
+- If grand total_amount is missing or cut off, compute sum(line_total) + tax_amount.
 - COGS = raw ingredients, food, beverages, dairy, meat, vegetables, packaging.
 - OPEX = LPG gas, rent, electricity/utilities, salaries, repairs, cleaning, internet.
 - Set confidence between 0.0 and 1.0 per line item; use < 0.75 when blurry or handwritten.
@@ -71,26 +74,32 @@ async def extract_bill_with_vision(content: bytes, mime_type: str) -> dict:
     b64 = base64.b64encode(content).decode("ascii")
 
     if settings.gemini_api_key:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={settings.gemini_api_key}"
         body = {
             "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{
                 "parts": [
-                    {"text": "Extract all fields and line items from this vendor bill."},
+                    {"text": "Extract vendor, date, tax, grand total, and EVERY single product line item from this bill."},
                     {"inlineData": {"mimeType": mime_type, "data": b64}},
                 ]
             }],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
         }
-        try:
-            async with httpx.AsyncClient(timeout=45) as c:
-                r = await c.post(url, json=body)
-                r.raise_for_status()
-                text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                return json.loads(_strip_fences(text)) | {"ocr_error": ""}
-        except Exception as exc:
-            log.warning("Gemini OCR failed: %s", exc)
-            return _empty_payload("Could not auto-read bill (blurry or API error). Please enter details manually.")
+        last_err = ""
+        for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={settings.gemini_api_key.strip()}"
+            try:
+                async with httpx.AsyncClient(timeout=45) as c:
+                    r = await c.post(url, json=body)
+                    r.raise_for_status()
+                    text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    parsed = json.loads(_strip_fences(text))
+                    print(f"[OCR] {model} ok vendor={parsed.get('vendor_name')!r} items={len(parsed.get('line_items') or [])} total={parsed.get('total_amount')}", flush=True)
+                    return parsed | {"ocr_error": ""}
+            except Exception as exc:
+                last_err = str(exc)
+                print(f"[OCR] {model} failed: {exc}", flush=True)
+                log.warning("Gemini OCR (%s) failed: %s", model, exc)
+        return _empty_payload(f"Could not auto-read bill ({last_err[:120]}). Please enter details manually.")
 
     if settings.openai_api_key and mime_type.startswith("image/"):
         body = {

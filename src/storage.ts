@@ -17,7 +17,7 @@ import {
 } from './types';
 import { buildSeed, normalizeDishImageUrl } from './demoData';
 import { formatCents, recalculateOrderTotals } from './lib/totals';
-import { fetchCloudSnapshot, getDirtyOrderIds, mapBackendOrderToPosOrder, pushCatalog, pushSettings, pushState, pushTables } from './lib/backend';
+import { fetchCloudSnapshot, getDirtyOrderIds, getMappedUuid, mapBackendOrderToPosOrder, pushCatalog, pushSettings, pushState, pushTables } from './lib/backend';
 
 export { formatCents, recalculateOrderTotals };
 
@@ -586,10 +586,24 @@ export function useStorage() {
       const ruleMap = new Map<string, DiscountRule>(discountRules.map((r) => [r.id, r]));
       const recalculated = recalculateOrderTotals(order, settings, menuMap, ruleMap);
       setOrdersState((prev) => {
-        const exists = prev.some((o) => o.id === recalculated.id);
-        const next = exists
-          ? prev.map((o) => (o.id === recalculated.id ? recalculated : o))
-          : [recalculated, ...prev];
+        const matchIdx = prev.findIndex(
+          (o) =>
+            o.id === recalculated.id ||
+            getMappedUuid(o.id) === recalculated.id ||
+            (recalculated.id && getMappedUuid(recalculated.id) === o.id)
+        );
+        const next =
+          matchIdx >= 0
+            ? prev.map((o, idx) =>
+                idx === matchIdx
+                  ? {
+                      ...recalculated,
+                      id: o.id,
+                      orderNumber: o.orderNumber || recalculated.orderNumber,
+                    }
+                  : o
+              )
+            : [recalculated, ...prev];
         writeKey(STORAGE_KEYS.ORDERS, JSON.stringify(next));
         return next;
       });
@@ -609,7 +623,10 @@ export function useStorage() {
     ): Order => {
       const ordNum = `${settings.receiptPrefix}${settings.nextReceiptNumber}`;
       const newOrder: Order = {
-        id: `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        id:
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         orderNumber: ordNum,
         type,
         tableNumber,
@@ -1259,16 +1276,41 @@ export function useStorage() {
 
         setOrdersState((prev) => {
           const byId = new Map<string, Order>();
-          // Keep existing local orders (especially closed history & offline dirty orders)
+          const uuidToLocalId = new Map<string, string>();
+          const orderNumToLocalId = new Map<string, string>();
+
+          // First pass: register legacy `ord-...` orders and their mapped backend UUIDs so any existing duplicates collapse cleanly
+          const legacyMappedUuids = new Set<string>();
           for (const o of prev) {
-            byId.set(o.id, o);
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.id)) {
+              const mapped = getMappedUuid(o.id);
+              if (mapped) legacyMappedUuids.add(mapped);
+            }
           }
+
+          // Keep existing local orders (skipping any stale UUID duplicate of a local legacy `ord-...` order)
+          for (const o of prev) {
+            if (legacyMappedUuids.has(o.id)) continue;
+            byId.set(o.id, o);
+            const mapped = getMappedUuid(o.id);
+            if (mapped) uuidToLocalId.set(mapped, o.id);
+            if (o.orderNumber) orderNumToLocalId.set(o.orderNumber, o.id);
+          }
+
           // Overlay authoritative cloud orders (unless locally dirty waiting to sync)
           for (const co of cloudOrders) {
-            if (!dirtyIds.has(co.id)) {
-              const existing = byId.get(co.id);
+            const localKey =
+              (byId.has(co.id) ? co.id : null) ??
+              uuidToLocalId.get(co.id) ??
+              (co.orderNumber && !/^(WEB|WA|POS)-/i.test(co.orderNumber)
+                ? orderNumToLocalId.get(co.orderNumber) ?? null
+                : null);
+            const targetKey = localKey ?? co.id;
+
+            if (!dirtyIds.has(co.id) && !dirtyIds.has(targetKey)) {
+              const existing = byId.get(targetKey);
               byId.set(
-                co.id,
+                targetKey,
                 existing
                   ? {
                       ...existing,

@@ -2,6 +2,8 @@
 import { Capacitor } from '@capacitor/core';
 import { API_BASE, getSession } from './backend';
 
+declare const __HAS_GOOGLE_SERVICES__: boolean;
+
 let initialized = false;
 let latestToken: string | null = null;
 
@@ -28,7 +30,8 @@ async function syncTokenToBackend(fcmToken: string) {
 export async function initNativePushNotifications(
   onForegroundNotice?: (title: string, body: string) => void
 ): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  // Never invoke PushNotifications.register() without google-services.json — Firebase throws a fatal native IllegalStateException.
+  if (!Capacitor.isNativePlatform() || typeof __HAS_GOOGLE_SERVICES__ === 'undefined' || !__HAS_GOOGLE_SERVICES__) return;
   if (latestToken) {
     await syncTokenToBackend(latestToken);
   }

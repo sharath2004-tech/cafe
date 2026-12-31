@@ -145,8 +145,10 @@ def upsert_order(db: Session, ctx: Ctx, p: OrderIn) -> Order:
     o.subtotal, o.discount_amount, o.tax_amount, o.total = (
         t["subtotal"], t["discount_amount"], t["tax_amount"], t["total"])
     o.status = p.status
+    if p.bill_no and not o.bill_no:
+        o.bill_no = p.bill_no
     if p.status in (OrderStatus.BILLED, OrderStatus.PAID):
-        o.bill_no = o.bill_no or p.bill_no or next_bill_no(db, oid)
+        o.bill_no = o.bill_no or next_bill_no(db, oid)
     if p.payments:
         o.payments = p.payments
     if p.status == OrderStatus.PAID:

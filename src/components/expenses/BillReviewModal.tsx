@@ -41,10 +41,30 @@ export function BillReviewModal({
   const [busy, setBusy] = useState(false);
 
   const linesSum = lines.reduce((s, l) => s + Number(l.line_total || 0), 0);
-  const mathMismatch = lines.length > 0 && Math.abs(linesSum + Number(taxAmount || 0) - Number(totalAmount || 0)) > 1.0;
+  const computedTotal = Number((linesSum + Number(taxAmount || 0)).toFixed(2));
+  const mathMismatch = lines.length > 0 && Math.abs(computedTotal - Number(totalAmount || 0)) > 1.0;
+
+  const syncTotalFromLines = (nextLines: BillLineItemRecord[], nextTax = taxAmount) => {
+    const sum = nextLines.reduce((s, l) => s + Number(l.line_total || 0), 0);
+    setTotalAmount(String(Number((sum + Number(nextTax || 0)).toFixed(2))));
+  };
 
   const updateLine = (idx: number, patch: Partial<BillLineItemRecord>) => {
-    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
+    setLines((prev) => {
+      const next = prev.map((l, i) => (i === idx ? { ...l, ...patch } : l));
+      if ('line_total' in patch || 'quantity' in patch || 'unit_price' in patch) {
+        syncTotalFromLines(next);
+      }
+      return next;
+    });
+  };
+
+  const removeLine = (idx: number) => {
+    setLines((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      if (next.length > 0) syncTotalFromLines(next);
+      return next;
+    });
   };
 
   const addBlankLine = () => {
@@ -156,9 +176,18 @@ export function BillReviewModal({
                   </div>
                 )}
                 {mathMismatch && (
-                  <div className="p-3 rounded-lg bg-[#FDECEC] border border-[#AD3030]/30 text-[#AD3030] text-[12px] flex gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>Math mismatch: Line items (₹{linesSum.toFixed(2)}) + Tax (₹{Number(taxAmount || 0).toFixed(2)}) ≠ Total (₹{Number(totalAmount || 0).toFixed(2)}).</span>
+                  <div className="p-3 rounded-lg bg-[#FDECEC] border border-[#AD3030]/30 text-[#AD3030] text-[12px] flex items-center justify-between gap-2">
+                    <div className="flex gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>Math mismatch: Products (₹{linesSum.toFixed(2)}) + Tax (₹{Number(taxAmount || 0).toFixed(2)}) = ₹{computedTotal.toFixed(2)} ≠ Total (₹{Number(totalAmount || 0).toFixed(2)}).</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTotalAmount(String(computedTotal))}
+                      className="px-2.5 py-1 rounded bg-[#AD3030] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Use ₹{computedTotal.toFixed(2)}
+                    </button>
                   </div>
                 )}
                 {bill.is_duplicate && (
@@ -204,7 +233,17 @@ export function BillReviewModal({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Tax (₹)</label>
-                <input type="number" step="0.01" value={taxAmount} onChange={(e) => setTaxAmount(e.target.value)} className="w-full h-9 px-2.5 border border-[#DEDFD8] rounded tabular-nums" />
+                <input
+                  type="number"
+                  step="0.01"
+                  value={taxAmount}
+                  onChange={(e) => {
+                    const nextTax = e.target.value;
+                    setTaxAmount(nextTax);
+                    if (lines.length > 0) syncTotalFromLines(lines, nextTax);
+                  }}
+                  className="w-full h-9 px-2.5 border border-[#DEDFD8] rounded tabular-nums"
+                />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-[#63635D] mb-1">Total Amount (₹)</label>
@@ -266,7 +305,7 @@ export function BillReviewModal({
                         onChange={(e) => updateLine(idx, { line_total: Number(e.target.value) })}
                         className="w-20 h-8 px-2 bg-white border border-[#DEDFD8] rounded font-semibold tabular-nums"
                       />
-                      <button type="button" onClick={() => setLines((p) => p.filter((_, i) => i !== idx))} className="text-[#AD3030] p-1">
+                      <button type="button" onClick={() => removeLine(idx)} className="text-[#AD3030] p-1 cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -323,10 +362,14 @@ export function BillReviewModal({
           <button
             disabled={busy || bill.status === 'APPROVED'}
             onClick={confirm}
-            className="h-10 px-5 rounded-md bg-[#3D580B] text-white text-[13px] font-semibold flex items-center gap-2 disabled:opacity-40"
+            className="h-10 px-5 rounded-md bg-[#3D580B] text-white text-[13px] font-semibold flex items-center gap-2 disabled:opacity-40 cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
-            {busy ? 'Approving…' : bill.status === 'APPROVED' ? 'Already Approved' : 'Approve & Update Stock'}
+            {busy
+              ? 'Saving…'
+              : bill.status === 'APPROVED'
+              ? 'Already Saved'
+              : `Save Bill · ₹${Number(totalAmount || 0).toFixed(2)}`}
           </button>
         </div>
       </div>

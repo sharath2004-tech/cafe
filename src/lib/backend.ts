@@ -226,6 +226,17 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
   return r.headers.get('content-type')?.includes('json') ? r.json() : (r.text() as any);
 }
 
+/** Look up the backend UUID previously assigned to a legacy local `ord-...` ID without creating a new mapping. */
+export function getMappedUuid(localId: string): string | null {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(localId)) return localId;
+  try {
+    const map: Record<string, string> = JSON.parse(localStorage.getItem(UUID_MAP_KEY) ?? '{}');
+    return map[localId] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Deterministic UUID per local string ID so offline retries are always idempotent on the server. */
 function toUuid(localId: string): string {
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(localId)) return localId;
@@ -619,8 +630,8 @@ export function mapBackendOrderToPosOrder(
     id: String(r.id),
     orderNumber:
       r?.bill_no ||
-      `${source === 'WHATSAPP' ? 'WA' : 'WEB'}-${String(r.id).slice(0, 6).toUpperCase()}`,
-    type: tableLabel ? 'dine_in' : 'takeaway',
+      `${source === 'WHATSAPP' ? 'WA' : source === 'POS' ? 'POS' : 'WEB'}-${String(r.id).slice(0, 6).toUpperCase()}`,
+    type: tableLabel || String(r?.order_type || '').toUpperCase() === 'DINE_IN' ? 'dine_in' : 'takeaway',
     tableNumber: parsedTableNum,
     guestCount: 1,
     customerId: null,

@@ -40,6 +40,12 @@ function GoogleIcon() {
   );
 }
 
+function extractOtp6(raw: string): string {
+  const exact6 = raw.match(/\b(\d{6})\b/);
+  if (exact6) return exact6[1];
+  return raw.replace(/\D/g, '').slice(0, 6);
+}
+
 export function getPostLoginHash(role: BackendSession['role'], redirectPath?: string | null): string {
   switch (role) {
     case 'SUPER_ADMIN':
@@ -141,14 +147,14 @@ export function UnifiedLoginPage({
           google: {
             webClientId: googleClientId,
             mode: 'online',
-          },
+            skipAuthOnlyAuthorizationAfterSignIn: true,
+          } as any,
         });
         nativeGoogleInitRef.current = true;
       }
       const res = await SocialLogin.login({
         provider: 'google',
         options: {
-          scopes: ['email', 'profile'],
           style: 'standard',
           filterByAuthorizedAccounts: false,
         } as any,
@@ -601,14 +607,37 @@ export function UnifiedLoginPage({
                     <input
                       type="text"
                       inputMode="numeric"
-                      maxLength={6}
+                      autoComplete="one-time-code"
                       required
                       autoFocus
                       value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onChange={(e) => setOtpCode(extractOtp6(e.target.value))}
+                      onPaste={(e) => {
+                        const text = e.clipboardData?.getData('text') || '';
+                        const digits = extractOtp6(text);
+                        if (digits) {
+                          e.preventDefault();
+                          setOtpCode(digits);
+                        }
+                      }}
                       placeholder="123456"
-                      className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] font-mono tracking-[0.35em] text-[16px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414]"
+                      className="w-full h-12 pl-10 pr-20 rounded-xl border border-[#E3D5BE] font-mono tracking-[0.35em] text-[16px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414]"
                     />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const text = await navigator.clipboard.readText();
+                          const digits = extractOtp6(text);
+                          if (digits) setOtpCode(digits);
+                        } catch {
+                          // ignore if clipboard permission is unavailable
+                        }
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#FAF6EC] hover:bg-[#F1E8D6] border border-[#E3D5BE] text-[11px] font-bold text-[#6E1414] cursor-pointer"
+                    >
+                      Paste
+                    </button>
                   </div>
                 </div>
 
@@ -722,14 +751,37 @@ export function UnifiedLoginPage({
                     <input
                       type="text"
                       inputMode="numeric"
-                      maxLength={6}
+                      autoComplete="one-time-code"
                       required
                       autoFocus
                       value={phoneOtpCode}
-                      onChange={(e) => setPhoneOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onChange={(e) => setPhoneOtpCode(extractOtp6(e.target.value))}
+                      onPaste={(e) => {
+                        const text = e.clipboardData?.getData('text') || '';
+                        const digits = extractOtp6(text);
+                        if (digits) {
+                          e.preventDefault();
+                          setPhoneOtpCode(digits);
+                        }
+                      }}
                       placeholder="123456"
-                      className="w-full h-12 pl-10 pr-4 rounded-xl border border-[#E3D5BE] font-mono tracking-[0.35em] text-[16px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414]"
+                      className="w-full h-12 pl-10 pr-20 rounded-xl border border-[#E3D5BE] font-mono tracking-[0.35em] text-[16px] focus:outline-none focus:ring-2 focus:ring-[#6E1414]/30 focus:border-[#6E1414]"
                     />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const text = await navigator.clipboard.readText();
+                          const digits = extractOtp6(text);
+                          if (digits) setPhoneOtpCode(digits);
+                        } catch {
+                          // ignore if clipboard permission is unavailable
+                        }
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#FAF6EC] hover:bg-[#F1E8D6] border border-[#E3D5BE] text-[11px] font-bold text-[#6E1414] cursor-pointer"
+                    >
+                      Paste
+                    </button>
                   </div>
                 </div>
 

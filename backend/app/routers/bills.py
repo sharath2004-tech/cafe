@@ -139,9 +139,27 @@ async def extract_bill(file: UploadFile = File(...), ctx: Ctx = Depends(staff), 
         Vendor.outlet_id == ctx.outlet_id, func.lower(Vendor.name) == vendor_name.lower()
     )) if vendor_name else None
 
-    # Guardrail 1: Math Check
+    # Guardrail 1: Normalize line math & auto-fill total if bill grand total was missing
     raw_lines = ocr.get("line_items") or []
-    lines_sum = sum(float(x.get("line_total") or 0) for x in raw_lines)
+    normalized_lines = []
+    for item in raw_lines:
+        raw_txt = (item.get("raw_text") or "").strip()[:240]
+        if not raw_txt:
+            continue
+        qty = float(item.get("quantity") or 1) or 1.0
+        up = float(item.get("unit_price") or 0)
+        lt = float(item.get("line_total") or 0)
+        if lt <= 0 and up > 0:
+            lt = round(qty * up, 2)
+        elif up <= 0 and lt > 0:
+            up = round(lt / qty, 2)
+        normalized_lines.append({**item, "raw_text": raw_txt, "quantity": qty, "unit_price": up, "line_total": lt})
+    raw_lines = normalized_lines
+    lines_sum = round(sum(float(x.get("line_total") or 0) for x in raw_lines), 2)
+    if subtotal <= 0 and lines_sum > 0:
+        subtotal = lines_sum
+    if total_amount <= 0 and lines_sum > 0:
+        total_amount = round(lines_sum + tax_amount, 2)
     has_math_mismatch = bool(raw_lines) and abs((lines_sum + tax_amount) - total_amount) > 1.0
 
     # Guardrail 2: Duplicate Check
