@@ -581,10 +581,11 @@ export function useStorage() {
   }, [refreshStorageBytes]);
 
   const saveOrderFn = useCallback(
-    (order: Order) => {
+    (order: Order, opts?: { preserveLocalMetadata?: boolean }) => {
       const menuMap = new Map<string, MenuItem>(menuItems.map((m) => [m.id, m]));
       const ruleMap = new Map<string, DiscountRule>(discountRules.map((r) => [r.id, r]));
       const recalculated = recalculateOrderTotals(order, settings, menuMap, ruleMap);
+      const preserve = Boolean(opts?.preserveLocalMetadata);
       setOrdersState((prev) => {
         const matchIdx = prev.findIndex(
           (o) =>
@@ -600,10 +601,10 @@ export function useStorage() {
                       ...recalculated,
                       id: o.id,
                       orderNumber: o.orderNumber || recalculated.orderNumber,
-                      customerId: recalculated.customerId ?? o.customerId,
-                      customerName: recalculated.customerName || o.customerName,
-                      customerPhone: recalculated.customerPhone || o.customerPhone,
-                      tableNumber: recalculated.tableNumber ?? o.tableNumber,
+                      customerId: preserve ? (recalculated.customerId ?? o.customerId) : recalculated.customerId,
+                      customerName: preserve ? (recalculated.customerName || o.customerName) : recalculated.customerName,
+                      customerPhone: preserve ? (recalculated.customerPhone || o.customerPhone) : recalculated.customerPhone,
+                      tableNumber: preserve ? (recalculated.tableNumber ?? o.tableNumber) : recalculated.tableNumber,
                       guestCount: recalculated.guestCount || o.guestCount,
                       closedAt: recalculated.closedAt || o.closedAt,
                       serviceStatus:

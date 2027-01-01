@@ -1095,19 +1095,39 @@ export function RegisterView({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setCustomerSearch('');
-                setIsCustomerPickerOpen(true);
-              }}
-              className="h-11 px-3 rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[#2B1B12] font-medium hover:bg-[#ecebe6] flex items-center gap-1.5 truncate max-w-[180px]"
-            >
-              <User className="w-3.5 h-3.5 text-[#6B584C] shrink-0" />
-              <span className="truncate">
-                {currentOrder.customerName || 'Guest'}
-              </span>
-            </button>
+            <div className="flex items-center gap-1 max-w-[210px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomerSearch('');
+                  setIsCustomerPickerOpen(true);
+                }}
+                className="h-11 px-3 rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[#2B1B12] font-medium hover:bg-[#ecebe6] flex items-center gap-1.5 truncate min-w-0"
+              >
+                <User className="w-3.5 h-3.5 text-[#6B584C] shrink-0" />
+                <span className="truncate">
+                  {currentOrder.customerName || 'Guest'}
+                </span>
+              </button>
+              {(currentOrder.customerId || currentOrder.customerName) && (
+                <button
+                  type="button"
+                  title="Clear linked customer"
+                  aria-label="Clear linked customer"
+                  onClick={() =>
+                    onUpdateOrder({
+                      ...currentOrder,
+                      customerId: null,
+                      customerName: null,
+                      customerPhone: null,
+                    })
+                  }
+                  className="h-11 w-9 shrink-0 rounded border border-[#E3D5BE] bg-[#FAF6EE] text-[#6B584C] hover:bg-[#FDECEC] hover:text-[#AD3030] hover:border-[#AD3030]/40 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1539,7 +1559,7 @@ export function RegisterView({
           <button
             type="button"
             onClick={() => {
-              onUpdateOrder({ ...currentOrder, customerId: null, customerName: 'Walk-in Guest', customerPhone: null });
+              onUpdateOrder({ ...currentOrder, customerId: null, customerName: null, customerPhone: null });
               setIsCustomerPickerOpen(false);
             }}
             className="w-full p-3 rounded-lg border-2 border-[#256044]/30 bg-[#EAF5EE] hover:bg-[#dceee2] text-left flex items-center justify-between gap-2 cursor-pointer"
@@ -1548,7 +1568,9 @@ export function RegisterView({
               <div className="text-[14px] font-bold text-[#256044]">Walk-in Guest (No Details Needed)</div>
               <div className="text-[11px] text-[#256044]/80">Fast counter billing for random cafe visitors</div>
             </div>
-            {!currentOrder.customerId && <Check className="w-4 h-4 text-[#256044] shrink-0" />}
+            {!currentOrder.customerId && !currentOrder.customerName && (
+              <Check className="w-4 h-4 text-[#256044] shrink-0" />
+            )}
           </button>
 
           <input
@@ -1579,14 +1601,14 @@ export function RegisterView({
           )}
 
           <div className="divide-y divide-[#E3D5BE] border border-[#E3D5BE] rounded-lg max-h-60 overflow-y-auto">
-            {currentOrder.customerId && (
+            {(currentOrder.customerId || currentOrder.customerName) && (
               <button
                 type="button"
                 onClick={() => {
                   onUpdateOrder({ ...currentOrder, customerId: null, customerName: null, customerPhone: null });
                   setIsCustomerPickerOpen(false);
                 }}
-                className="w-full h-11 px-3 text-left text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC]"
+                className="w-full h-11 px-3 text-left text-[13px] font-semibold text-[#AD3030] hover:bg-[#FDECEC] cursor-pointer"
               >
                 Clear guest link
               </button>

@@ -1209,7 +1209,7 @@ export function App() {
         settings={settings}
         activeNav={effectiveAppNav}
         onViewOrders={() => navigateTo('orders')}
-        onAcceptOrder={(o) => saveOrder(o)}
+        onAcceptOrder={(o) => saveOrder(o, { preserveLocalMetadata: true })}
         onShowToast={showToast}
       />
       {loginModalNode}
