@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, BackendSession, getSession, mapBackendOrderToPosOrder, setSession, wsUrl } from '../lib/backend';
+import { api, BackendSession, ensureFreshToken, forceLogout, mapBackendOrderToPosOrder, setSession, tryRefresh, wsUrl } from '../lib/backend';
 import { playKotAlert, playOrderAlert, sendPushNotification } from '../lib/alerts';
 import { buildKot } from '../lib/escpos';
 import { isPrinterReady, printBytes } from '../lib/printer';
@@ -119,10 +119,10 @@ export function IncomingOrdersBanner({
 
     fetchPending();
     pollTimer = window.setInterval(fetchPending, 12_000);
-    const connect = () => {
+    const connect = async () => {
       if (stop) return;
-      const freshToken = getSession()?.token || session.token;
-      if (!freshToken) return;
+      const freshToken = await ensureFreshToken();
+      if (stop || !freshToken) return;
       let opened = false;
       ws = new WebSocket(wsUrl(freshToken));
       ws.onmessage = (m) => {
@@ -180,13 +180,25 @@ export function IncomingOrdersBanner({
         failures = 0;
         ping = window.setInterval(() => ws && ws.readyState === 1 && ws.send('ping'), 25_000);
       };
-      ws.onclose = (ev) => {
+      ws.onclose = async (ev) => {
         window.clearInterval(ping);
-        if (ev.code === 4401 || ev.code === 4403) {
+        if (stop) return;
+        if (ev.code === 4403) {
           setSession(null);
           return;
         }
-        if (stop) return;
+        if (ev.code === 4401) {
+          const refreshed = await tryRefresh();
+          if (refreshed === false) {
+            forceLogout();
+            return;
+          }
+          if (refreshed === true && !stop) {
+            failures = 0;
+            retryTimer = window.setTimeout(connect, 500);
+            return;
+          }
+        }
         if (!opened) {
           failures += 1;
           if (failures >= 4) return;

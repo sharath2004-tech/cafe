@@ -148,9 +148,29 @@ export const wsUrl = (token: string) =>
     ? BASE.replace(/^http/, 'ws')
     : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${BASE}`) + `/ws?token=${token}`;
 
+/** Decode JWT `exp` claim (seconds) without external libs; returns null if malformed. */
+function jwtExp(token: string): number | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.exp === 'number' ? payload.exp : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isTokenExpiringSoon(token: string, skewSeconds = 30): boolean {
+  const exp = jwtExp(token);
+  if (exp === null) return false;
+  return exp <= Math.floor(Date.now() / 1000) + skewSeconds;
+}
+
 /** Single-flight refresh. Resolves true (new tokens saved), false (refresh token rejected) or null (network down). */
 let refreshing: Promise<boolean | null> | null = null;
-function tryRefresh(): Promise<boolean | null> {
+export function tryRefresh(): Promise<boolean | null> {
   const s = getSession();
   if (!s?.refresh_token) return Promise.resolve(false);
   if (!refreshing) {
@@ -178,6 +198,20 @@ function tryRefresh(): Promise<boolean | null> {
   return refreshing;
 }
 
+/** Ensure we have a non-expired access token before opening WebSockets or making direct fetch calls. */
+export async function ensureFreshToken(): Promise<string | null> {
+  const s = getSession();
+  if (!s?.token) return null;
+  if (!isTokenExpiringSoon(s.token)) return s.token;
+  const refreshed = await tryRefresh();
+  if (refreshed === true) return getSession()?.token ?? null;
+  if (refreshed === false) {
+    forceLogout();
+    return null;
+  }
+  return null;
+}
+
 /** Session is dead: clear it and send the user to the login screen. */
 export function forceLogout() {
   setSession(null);
@@ -185,7 +219,19 @@ export function forceLogout() {
 }
 
 export async function api<T = any>(path: string, init: RequestInit & { json?: unknown; silentAuth?: boolean } = {}, retried = false): Promise<T> {
-  const s = getSession();
+  let s = getSession();
+  if (s && !path.startsWith('/auth/') && !retried && isTokenExpiringSoon(s.token)) {
+    const refreshed = await tryRefresh();
+    if (refreshed === true) {
+      s = getSession();
+    } else if (refreshed === false) {
+      if (init.silentAuth) setSession(null);
+      else forceLogout();
+      throw new ApiError('Your session has expired. Please sign in again.', 401, 'unauthorized');
+    } else {
+      throw new ApiError("Can't reach the server. Check your internet connection.", 0, 'network');
+    }
+  }
   const headers: Record<string, string> = { ...(init.headers as any) };
   if (s) headers.Authorization = `Bearer ${s.token}`;
   const body = init.json !== undefined ? JSON.stringify(init.json) : init.body;
@@ -380,12 +426,13 @@ export function startAutoSync(getSettings: () => RestaurantSettings, ms = 10_000
 export async function uploadImage(file: File): Promise<string> {
   const s = getSession();
   if (!s?.outlet) throw new Error('Sign in to Cloud POS to upload images');
+  const token = (await ensureFreshToken()) ?? s.token;
   const form = new FormData();
   form.set('file', file);
   const r = await fetch(`${BASE}/upload`, {
     method: 'POST',
     body: form,
-    headers: { Authorization: `Bearer ${s.token}` },
+    headers: { Authorization: `Bearer ${token}` },
   });
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
